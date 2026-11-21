@@ -4,4 +4,5 @@ namespace: rustfs
 resources:
   - namespace.yaml
   - rustfs-admin.sops.yaml
+  - certificate.yaml
   - rustfs.yaml
