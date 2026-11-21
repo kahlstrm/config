@@ -15,6 +15,16 @@
   # read the account's Amp token (infra/docs/adr/2026-11-14-temporary-compute-runners.md).
   # Revert this to stop sharing.
   local.ampRunner.share = true;
+  # The private-app proof of concept's rustfs key, as shell exports in `env`, from the Secret disk
+  # private-app-s3 (infra/local-kubernetes/apps/compute-runners/klusse-w2.yaml).
+  fileSystems."/run/keys/private-app-s3" = {
+    device = "/dev/disk/by-id/virtio-private-app-s3";
+    fsType = "iso9660";
+    options = [
+      "ro"
+      "nofail"
+    ];
+  };
   # Portals start their proxy with node, and threads open them with the runner's amp CLI.
   environment.systemPackages = [
     config.local.ampRunner.package
