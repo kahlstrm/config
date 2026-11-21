@@ -16,8 +16,9 @@
   # Revert this to stop sharing.
   local.ampRunner.share = true;
   # The private-app proof of concept's rustfs key, as shell exports in `env`, from the Secret disk
-  # private-app-s3 (infra/local-kubernetes/apps/compute-runners/klusse-w2.yaml).
-  fileSystems."/run/keys/private-app-s3" = {
+  # private-app-s3 (infra/local-kubernetes/apps/compute-runners/klusse-w2.yaml). Not under
+  # /run/keys, which only root and the keys group can enter: threads run as amp.
+  fileSystems."/run/private-app-s3" = {
     device = "/dev/disk/by-id/virtio-private-app-s3";
     fsType = "iso9660";
     options = [
