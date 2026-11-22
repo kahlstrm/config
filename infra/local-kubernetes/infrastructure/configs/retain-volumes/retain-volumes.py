@@ -13,7 +13,7 @@ import ssl
 import urllib.request
 
 API = "https://kubernetes.default.svc"
-EXEMPT_CLASSES = {"ephemeral-workspaces"}
+EXEMPT_CLASSES = {"ephemeral-workspaces", "ci-scratch"}
 ACCOUNT = "/var/run/secrets/kubernetes.io/serviceaccount"
 
 with open(f"{ACCOUNT}/token") as file:
