@@ -44,7 +44,8 @@ Removing a volume from Git, by mistake or on purpose, leaves its data on the nod
 - `local-storage` provisions volumes with reclaim policy `Retain`, and the
   `retain-volumes` Job in `infrastructure/configs` sets every other volume to
   `Retain` within an hour. A chart's claims, which Helm deletes when its release
-  goes, keep their data this way. The exception is `katalyst-threads`, which keeps `Delete`.
+  goes, keep their data this way. The exceptions are `katalyst-threads`,
+  `ci-scratch`. These classes keep `Delete` for disposable volumes.
 
 The [destructive-change guard](../destroy-guard/main.go) fails a pull request
 that removes one of these protections or a stateful object, unless it carries
