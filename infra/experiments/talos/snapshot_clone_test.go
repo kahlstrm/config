@@ -67,6 +67,7 @@ func TestSnapshotClone(t *testing.T) {
 		},
 	})
 	b.installLVM()
+	b.wholeDisk()
 	b.snapshotClones()
 }
 
@@ -340,4 +341,153 @@ func logField(log, name string) string {
 		return ""
 	}
 	return strings.TrimSpace(matches[len(matches)-1][1])
+}
+
+// Store paths from nixpkgs-unstable, fetched from cache.nixos.org: hello is
+// what the whole-disk bake installs, and util-linux gives the pods mount.
+const (
+	helloPath     = "/nix/store/sd779x86bjaqxj2lzh2jsir4h0zjz6d1-hello-2.12.3"
+	utilLinuxPath = "/nix/store/8x4c8zah3fbnyckaic4sskjbw7d2y98n-util-linux-2.42.4-bin"
+)
+
+// overlayRoot mounts the claim at /data as the upper layer of an overlay over
+// the container's root at $R, the shape a whole-disk copy has. /whiteout-me
+// is a lower file the bake deletes.
+const overlayRoot = `set -euo pipefail
+nix-store -r $UTIL >/dev/null
+export PATH=$UTIL/bin:$PATH
+echo lower > /whiteout-me
+mkdir -p /lower /mnt/root /data/upper /data/work
+mount --bind / /lower
+mount -t overlay overlay -o lowerdir=/lower,upperdir=/data/upper,workdir=/data/work /mnt/root
+R=/mnt/root
+home_sum() { cd $R/root && find .cache/uv .local/share/pnpm -type f -print0 | sort -z | xargs -0 md5sum | md5sum | cut -d' ' -f1; }
+`
+
+// rootBake installs a package into the root's Nix store and database, writes
+// under the home directory as katalyst's setup does (uv's and pnpm's
+// caches), changes /etc and deletes a lower file.
+const rootBake = overlayRoot + `start=$(date +%s%N)
+nix-store --store $R -r $HELLO >/dev/null
+mkdir -p $R/root/.cache/uv $R/root/.local/share/pnpm
+head -c 62914560 /dev/urandom > $R/root/.cache/uv/blob
+for i in $(seq 0 1999); do echo "$i" > $R/root/.local/share/pnpm/$i; done
+echo baked > $R/etc/bake-os-change
+rm $R/whiteout-me
+sync
+hello=$(chroot $R $HELLO/bin/hello)
+sum=$(home_sum)
+upper=$(du -sb /data/upper | cut -f1)
+echo hello=$hello
+echo home-sum=$sum
+echo upper-bytes=$upper
+echo bake-ms=$(( ($(date +%s%N) - start) / 1000000 ))
+umount $R /lower
+`
+
+// rootCheck verifies the merged root's store against the database in the
+// clone, runs the baked package, and checks the bake's home, /etc and
+// whiteout before it leaves its own marker.
+const rootCheck = overlayRoot + `start=$(date +%s%N)
+nix-store --store $R --verify --check-contents
+echo verify-ok
+hello=$(chroot $R $HELLO/bin/hello)
+sum=$(home_sum)
+echo hello=$hello
+echo home-sum=$sum
+echo os-change=$(cat $R/etc/bake-os-change 2>/dev/null || echo missing)
+if [ -e $R/whiteout-me ]; then echo whiteout=visible; else echo whiteout=gone; fi
+if [ -e $R/root/marker ]; then echo marker=$(cat $R/root/marker); else echo marker=none; fi
+echo ${NAME} > $R/root/marker
+sync
+echo check-ms=$(( ($(date +%s%N) - start) / 1000000 ))
+umount $R /lower
+`
+
+// wholeDisk bakes a root-overlay upper layer into a thin claim, snapshots
+// it, and restores it twice: into a claim of its own (S5), and through a
+// generic ephemeral volume in the pod spec, as a runner template would
+// declare it (S11). The ephemeral claim must go with its pod.
+func (b *bench) wholeDisk() {
+	b.t.Helper()
+	disk := b.labDisk()
+	b.claim("root", "")
+	before := b.diskstats(disk)
+	bake := b.rootPod("root-bake", rootBake, "persistentVolumeClaim: {claimName: root}")
+	baked := b.diskstats(disk).written - before.written
+	fmt.Fprintf(b.results, "== root bake wrote %d bytes to %s\n", baked, disk)
+	hello, sum := logField(bake, "hello"), logField(bake, "home-sum")
+	if hello != "Hello, world!" || sum == "" {
+		b.t.Fatalf("the root bake printed hello=%q home-sum=%q", hello, sum)
+	}
+	b.kubectl("", "-n", "snapshot-clone", "delete", "pod/root-bake")
+	b.lvClosed(b.kubectl("", "-n", "snapshot-clone", "get", "pvc", "root", "-o", "jsonpath={.spec.volumeName}"))
+	b.snapshot("root-1", "root")
+
+	check := func(name, log string, written int64) {
+		want := map[string]string{"hello": hello, "home-sum": sum, "os-change": "baked", "whiteout": "gone", "marker": "none"}
+		for field, value := range want {
+			if got := logField(log, field); got != value {
+				b.t.Errorf("%s: %s=%q, want %q", name, field, got, value)
+			}
+		}
+		if !strings.Contains(log, "verify-ok") {
+			b.t.Errorf("%s: the merged root's store does not verify against the clone's database", name)
+		}
+		// Clones in the store rows wrote about 100 MB each whatever the
+		// bake's size, so a short bake gets a fixed budget, not a ratio.
+		if written > 256<<20 {
+			b.t.Errorf("%s wrote %d bytes, more than 256 MiB: restoring copies instead of sharing", name, written)
+		}
+	}
+
+	// S5: a claim of its own.
+	start := time.Now()
+	before = b.diskstats(disk)
+	b.claim("root-clone", "root-1")
+	log := b.rootPod("root-clone", strings.ReplaceAll(rootCheck, "${NAME}", "root-clone"), "persistentVolumeClaim: {claimName: root-clone}")
+	written := b.diskstats(disk).written - before.written
+	fmt.Fprintf(b.results, "== root-clone from root-1: claim to completed pod %s (check %s ms), %d bytes written\n", time.Since(start).Round(time.Millisecond), logField(log, "check-ms"), written)
+	check("root-clone", log, written)
+
+	// S11: the clone comes from the pod spec and is deleted with the pod.
+	start = time.Now()
+	before = b.diskstats(disk)
+	log = b.rootPod("root-eph", strings.ReplaceAll(rootCheck, "${NAME}", "root-eph"), fmt.Sprintf(`ephemeral:
+        volumeClaimTemplate:
+          spec:
+            storageClassName: lvm-thin
+            accessModes: [ReadWriteOnce]
+            resources: {requests: {storage: %s}}
+            dataSourceRef: {apiGroup: snapshot.storage.k8s.io, kind: VolumeSnapshot, name: root-1}`, cloneSize))
+	written = b.diskstats(disk).written - before.written
+	fmt.Fprintf(b.results, "== root-eph from root-1 (ephemeral volume): pod created to completed %s (check %s ms), %d bytes written\n", time.Since(start).Round(time.Millisecond), logField(log, "check-ms"), written)
+	check("root-eph", log, written)
+	b.kubectl("", "-n", "snapshot-clone", "delete", "pod/root-eph", "--timeout=3m")
+	b.volumeGone("root-eph-data")
+	b.thinPool("after the whole-disk rows")
+}
+
+// rootPod runs script in a privileged nixos/nix pod on the worker with volume
+// mounted at /data, and returns its log.
+func (b *bench) rootPod(name, script, volume string) string {
+	b.t.Helper()
+	return b.runPod("snapshot-clone", name, nixImage, fmt.Sprintf(`apiVersion: v1
+kind: Pod
+metadata: {name: %s, namespace: snapshot-clone}
+spec:
+  nodeSelector: {kubernetes.io/hostname: %s}
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  containers:
+    - name: main
+      image: %s
+      command: [bash, -c, %q]
+      env: [{name: HELLO, value: %s}, {name: UTIL, value: %s}]
+      securityContext: {privileged: true}
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+    - name: data
+      %s
+`, name, b.worker, nixImage, script, helloPath, utilLinuxPath, volume))
 }

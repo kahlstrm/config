@@ -13,7 +13,19 @@ The test installs OpenEBS LVM-LocalPV, whose chart brings the snapshot CRDs
 and controller, with the thin class and snapshot class in
 [manifests/snapshot-clone.yaml](../../manifests/snapshot-clone.yaml).
 
-The test:
+The test first runs the whole-disk rows. A privileged pod mounts an 8 GiB
+thin claim as the upper layer of an overlay over the container's root, as a
+whole-disk copy for CI, orbs and thread machines would be. Into it, the pod
+installs `hello` into the root's Nix store and database, writes 60 MiB and
+2,000 files under `~/.cache/uv` and `~/.local/share/pnpm`, changes `/etc` and
+deletes a file of the image. After a snapshot, two clones must show all of it
+over a fresh container: the store verifies against the clone's database,
+`hello` runs, the home files match a checksum, and the deleted file stays
+deleted. One clone has a claim of its own. The other comes from a generic
+ephemeral volume in the pod spec, the shape a runner template uses, and
+its claim must go with its pod. Each clone must write under 256 MiB.
+
+Then it runs the store rows:
 
 - **Bakes** an 8 GiB thin claim with the `nixos/nix` image's store and its
   database, and 100,000 small files.
