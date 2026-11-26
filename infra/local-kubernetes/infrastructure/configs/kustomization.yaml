@@ -11,3 +11,4 @@ resources:
   - cloudflare-api-token.yaml
   - sops-age.yaml
   - kubevirt.yaml
+  - kata-pool.yaml
