@@ -182,6 +182,7 @@ pkgs.testers.runNixOSTest {
     os.environ["KLUSSE_ORBS_DISK"] = str(orbs_disk)
 
     internet.wait_for_unit("listener.service")
+    internet.wait_for_unit("small-listener.service")
     lan.wait_for_unit("listener.service")
     lan.wait_for_open_port(8080)
     lan.wait_for_unit("udp-listener.service")
