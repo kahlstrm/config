@@ -187,6 +187,9 @@ in
             storage-driver = "overlay2";
             storage-opts = [ "overlay2.size=${cfg.diskLimit}" ];
             dns = runner.resolvers;
+            # The pod network's MTU, below Docker's default of 1500: orbs on the default bridge
+            # advertise TCP segments that fit it, as some servers lose larger ones for good.
+            mtu = 1450;
           };
         };
         # After the disk is formatted and mounted, and never on the runner's claim, which a

@@ -50,6 +50,9 @@ Kubernetes cannot stop a pod and keep its filesystem.
   an orb is root in the VM, as for the runner's threads. The boundary stays the
   VM and the namespace's internet-only NetworkPolicy, which the VM checks at
   each boot before the provider starts.
+- **Docker uses the pod network's MTU of 1450**, not its default of 1500, so
+  orbs advertise TCP segments that fit it. Some servers, GitHub among them,
+  lose larger segments for good on the pod network.
 - **An orb's bootstrap output is kept in the orb**, and the next spawn copies
   its end to the VM's console.
 - **Docker's data has its own claim**, the disk `orbs`, so orbs cannot fill the
