@@ -112,7 +112,7 @@ run "w3_orb_storage" {
         yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.install.image,
         [for doc in split("\n---\n", nonsensitive(config)) : yamldecode(doc).name if try(yamldecode(doc).kind, "") == "CRICustomizationConfig"],
         sort([for f in try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.files, []) : f.path if startswith(f.path, "/var/etc/kata-pool") || f.path == "/etc/cri/conf.d/20-customization.part"]),
-      ]) == jsonencode(hostname == "w3.k8s.kalski.xyz" ? [
+        ]) == jsonencode(hostname == "w3.k8s.kalski.xyz" ? [
         "factory.talos.dev/metal-installer/kata-schematic:v1.14.6",
         ["kata-pool", "kata-pool-reclaim"],
         ["/etc/cri/conf.d/20-customization.part", "/var/etc/kata-pool-reclaim/configuration.toml", "/var/etc/kata-pool/configuration.toml"],
