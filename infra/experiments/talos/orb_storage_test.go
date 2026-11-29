@@ -150,6 +150,13 @@ spec:
 	if volume != "" {
 		manifest += "      volumeMounts: [{name: data, mountPath: /data}]\n  volumes:\n    - name: data\n      " + volume + "\n"
 	}
+	return b.runPod(namespace, name, image, manifest)
+}
+
+// runPod creates the pod in manifest, waits for it to succeed, and returns
+// its log.
+func (b *bench) runPod(namespace, name, image, manifest string) string {
+	b.t.Helper()
 	b.kubectl(manifest, "create", "-f", "-")
 	start := time.Now()
 	_, waitErr := b.cluster.Kubectl(b.ctx, "", "-n", namespace, "wait", "--for=jsonpath={.status.phase}=Succeeded", "pod/"+name, "--timeout=10m")
