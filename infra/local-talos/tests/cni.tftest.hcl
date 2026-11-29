@@ -43,6 +43,16 @@ override_data {
 }
 
 override_resource {
+  target = talos_image_factory_schematic.kata_worker
+  values = { id = "kata-schematic" }
+}
+
+override_data {
+  target = data.talos_image_factory_urls.kata_worker
+  values = { urls = { installer = "factory.talos.dev/metal-installer/kata-schematic:v1.14.6" } }
+}
+
+override_resource {
   target = module.cluster.talos_machine.controlplane
 }
 
@@ -88,19 +98,28 @@ run "default_stays_on_flannel" {
   }
 }
 
-# Every worker installs the plain worker image and declares no extra runtime
-# handler, and only w3's user volume has project quotas and allows exec.
+# w1 and w2 install the plain worker image and declare no extra runtime handler;
+# w3 installs the Kata image with the kata-pool handlers and their configuration
+# files. Every worker keeps the containerd customization file, and only w3's user
+# volume has project quotas and allows exec.
 run "w3_orb_storage" {
   command = apply
 
   assert {
     condition = alltrue([
       for hostname, config in module.cluster.machine_configurations :
-      yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.install.image == "factory.talos.dev/metal-installer/schematic:v1.14.6"
-      && !contains([for doc in split("\n---\n", nonsensitive(config)) : try(yamldecode(doc).kind, "")], "CRICustomizationConfig")
+      jsonencode([
+        yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.install.image,
+        [for doc in split("\n---\n", nonsensitive(config)) : yamldecode(doc).name if try(yamldecode(doc).kind, "") == "CRICustomizationConfig"],
+        sort([for f in try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.files, []) : f.path if startswith(f.path, "/var/etc/kata-pool") || f.path == "/etc/cri/conf.d/20-customization.part"]),
+      ]) == jsonencode(hostname == "w3.k8s.kalski.xyz" ? [
+        "factory.talos.dev/metal-installer/kata-schematic:v1.14.6",
+        ["kata-pool", "kata-pool-reclaim"],
+        ["/etc/cri/conf.d/20-customization.part", "/var/etc/kata-pool-reclaim/configuration.toml", "/var/etc/kata-pool/configuration.toml"],
+      ] : ["factory.talos.dev/metal-installer/schematic:v1.14.6", [], ["/etc/cri/conf.d/20-customization.part"]])
       if startswith(hostname, "w")
     ])
-    error_message = "Every worker must install the plain worker image without a CRICustomizationConfig."
+    error_message = "w1 and w2 must install the plain worker image without a CRICustomizationConfig; w3 must install the Kata image with the kata-pool and kata-pool-reclaim handlers and their configuration files, and every worker must keep the containerd customization file."
   }
 
   # Only w3's user volume has project quotas and allows exec, and it keeps its disk selector.
