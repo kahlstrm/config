@@ -386,9 +386,10 @@ umount $R /lower
 `
 
 // rootCheck verifies the merged root's store against the database in the
-// clone, runs the baked package, and checks the bake's home, /etc and
+// clone, which must register the baked package, runs it, and checks the bake's home, /etc and
 // whiteout before it leaves its own marker.
 const rootCheck = overlayRoot + `start=$(date +%s%N)
+nix-store --store $R --query --hash $HELLO >/dev/null
 nix-store --store $R --verify --check-contents
 echo verify-ok
 hello=$(chroot $R $HELLO/bin/hello)
@@ -434,10 +435,9 @@ func (b *bench) wholeDisk() {
 		if !strings.Contains(log, "verify-ok") {
 			b.t.Errorf("%s: the merged root's store does not verify against the clone's database", name)
 		}
-		// Clones in the store rows wrote about 100 MB each whatever the
-		// bake's size, so a short bake gets a fixed budget, not a ratio.
-		if written > 256<<20 {
-			b.t.Errorf("%s wrote %d bytes, more than 256 MiB: restoring copies instead of sharing", name, written)
+		// A copy of the bake's 63 MB upper layer would exceed this.
+		if written > baked/10 {
+			b.t.Errorf("%s wrote %d bytes, more than a tenth of the bake's %d", name, written, baked)
 		}
 	}
 
@@ -464,6 +464,7 @@ func (b *bench) wholeDisk() {
 	fmt.Fprintf(b.results, "== root-eph from root-1 (ephemeral volume): pod created to completed %s (check %s ms), %d bytes written\n", time.Since(start).Round(time.Millisecond), logField(log, "check-ms"), written)
 	check("root-eph", log, written)
 	b.kubectl("", "-n", "snapshot-clone", "delete", "pod/root-eph", "--timeout=3m")
+	b.kubectl("", "-n", "snapshot-clone", "wait", "--for=delete", "pvc/root-eph-data", "--timeout=3m")
 	b.volumeGone("root-eph-data")
 	b.thinPool("after the whole-disk rows")
 }

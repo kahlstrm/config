@@ -23,7 +23,8 @@ over a fresh container: the store verifies against the clone's database,
 `hello` runs, the home files match a checksum, and the deleted file stays
 deleted. One clone has a claim of its own. The other comes from a generic
 ephemeral volume in the pod spec, the shape a runner template uses, and
-its claim must go with its pod. Each clone must write under 256 MiB.
+its claim must go with its pod. Each clone must register `hello` in its own
+store database and write under a tenth of the bake's bytes.
 
 Then it runs the store rows:
 
