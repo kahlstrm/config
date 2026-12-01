@@ -70,6 +70,18 @@ output "poenttoe_zerotier_private_key" {
   sensitive   = true
 }
 
+output "stationary_wg_outer_public_key" {
+  description = "WireGuard public key of stationary's wg-outer interface for poenttoe"
+  value       = module.wireguard.stationary_outer_public_key
+  sensitive   = true
+}
+
+output "stationary_wg_direct_public_key" {
+  description = "WireGuard public key of stationary's wg-direct interface for the break-glass client"
+  value       = module.wireguard.stationary_direct_public_key
+  sensitive   = true
+}
+
 # The ops VM's kuberack REST password. ops-routeros on ops reads it with ops' GCP key, which
 # reads this layer's state for local-talos' remote state anyway.
 output "ops_routeros_password" {

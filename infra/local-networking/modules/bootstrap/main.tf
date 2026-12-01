@@ -106,3 +106,8 @@ output "script" {
   description = "The commissioning script rendered from this module's site settings."
   value       = local.script
 }
+
+output "input_drop_rule_id" {
+  description = "RouterOS ID of the input drop-not-LAN firewall rule."
+  value       = routeros_ip_firewall_filter.ipv4_filter["input_drop_all_not_coming_from_lan"].id
+}
