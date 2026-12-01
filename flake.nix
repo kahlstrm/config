@@ -221,6 +221,7 @@
           nixarr-sso = import ./tests/nixarr-sso.nix { inherit pkgs; };
           backup = import ./tests/backup.nix { inherit pkgs; };
           vpn-layer1-relay = import ./tests/vpn-layer1-relay.nix { inherit pkgs; };
+          btrfs-ready-retrigger = import ./tests/btrfs-ready-retrigger.nix { inherit pkgs; };
           agent-store = import ./tests/agent-store.nix { inherit pkgs; };
           agent-microvm = import ./tests/agent-microvm.nix { inherit pkgs inputs; };
           agent-store-seed =
