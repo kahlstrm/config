@@ -43,7 +43,8 @@ The target requirements are:
   platforms, zero user/device caps, and strict isolation from the LAN and router
   DNS.
 - **Declarative IaC**: networking topology, routes, DNS, and policies managed in
-  Terraform under `infra/`, with secrets in `kahlstrm/secrets` via `sops-nix`.
+  Terraform under `infra/`, with secrets managed via the repository's `sops-nix`
+  workflow.
 
 ## Decision
 
@@ -53,7 +54,7 @@ ZeroTier, MikroTik Back-to-Home, and Headscale after prototype verification.
 ### Layer 1 — Site-to-site fallback and break-glass (RouterOS WireGuard)
 
 Managed in `infra/local-networking/` Terraform and `machines/poenttoe.nix` (with
-keys in `kahlstrm/secrets`):
+keys managed via the repository's `sops-nix` workflow):
 
 - **Undocked site-to-site (`stationary` ↔ `kuberack`)**: replace ZeroTier with
   native RouterOS WireGuard in two tiers behind the wired transit link
@@ -63,17 +64,21 @@ keys in `kahlstrm/secrets`):
     latency whenever `stationary` has a public IP.
   - **Zero-trust `poenttoe` UDP relay (distance 200)**: `stationary` maintains
     one outbound outer WireGuard tunnel to `poenttoe`. `poenttoe` forwards
-    incoming UDP on its relay port via kernel DNAT to `stationary`'s inner
-    WireGuard port over that outer tunnel. `kuberack` terminates its inner
-    WireGuard session directly against `stationary`'s public key, so `poenttoe`
-    only ever sees WireGuard ciphertext and cannot read or forge LAN traffic.
-    `stationary`'s firewall permits only UDP to the inner WireGuard port from
-    the outer tunnel interface.
+    incoming UDP on its relay port via kernel **DNAT + SNAT/MASQUERADE** over
+    that outer tunnel to `stationary`'s inner WireGuard port (so return packets
+    route back through `poenttoe`'s conntrack state rather than `stationary`'s
+    default WAN). `kuberack` terminates its inner WireGuard session directly
+    against `stationary`'s public key, so `poenttoe` only ever sees WireGuard
+    ciphertext and cannot read or forge LAN traffic. `stationary`'s firewall
+    permits only UDP to the inner WireGuard port from the outer tunnel
+    interface.
 - **Break-glass admin peer**: one static WireGuard peer configured directly on
-  `stationary` in `infra/local-networking/` Terraform, with its `.conf` stored
-  in Bitwarden (never on disk or in messaging apps). It provides direct access
-  to routers and JetKVM (`10.1.1.11`) if `poenttoe`, `zima`, and `pannu` are
-  simultaneously unavailable.
+  `stationary` in `infra/local-networking/` Terraform (credential stored in the
+  operator's offline/password vault, never on disk or in chat). When
+  `stationary` has a reachable public IP (the normal ISP setup), it provides
+  direct access to routers and management hosts if `poenttoe`, `zima`, and
+  `pannu` are simultaneously unavailable. If `stationary` is behind CGNAT *and*
+  `poenttoe` is simultaneously down, recovery falls back to local physical access.
 
 ### Layer 2 — Daily admin and external users (self-hosted NetBird)
 
@@ -92,18 +97,20 @@ layer (`infra/netbird/`) using the official `netbirdio/netbird` provider:
     Caddy to the private WireGuard/LAN network.
   - Back up NetBird's SQLite state via `local.backup` on `poenttoe`.
 - **HA subnet routing & exit nodes**: enroll `zima` and `pannu` as NixOS
-  NetBird clients (`sops-nix` setup keys) in a `lan-routers` peer group. Bind
-  network routes for `10.1.1.0/24`, `10.10.10.0/24`, and an optional exit node
-  (`0.0.0.0/0`) to that peer group (`zima` primary metric, `pannu` failover).
-  Direct peer-to-peer kernel WireGuard to `pannu` also serves Moonlight game
-  streaming with zero relay hop.
+  NetBird clients (`sops-nix` setup keys) and attach them as **individual
+  routing peers with distinct metrics** (`zima` primary, `pannu` failover) for
+  `10.1.1.0/24`, `10.10.10.0/24`, and an optional exit node (`0.0.0.0/0`),
+  since NetBird peer groups share a single metric. Direct peer-to-peer kernel
+  WireGuard to `pannu` also serves Moonlight game streaming with zero relay
+  hop.
 - **Optional Phase 2b — `kuberack` (`klusse`) subnet router**: deploy a
-  lightweight NetBird routing pod in `infra/local-kubernetes/` (setup key from
-  `kahlstrm/secrets` via Flux, masquerade enabled to avoid asymmetric routing on
-  `kuberack`'s RB5009) advertising `10.10.10.0/24`. When `kuberack` is undocked,
-  this provides direct P2P access to `10.10.10.0/24` without hairpinning through
-  `stationary` and keeps `kuberack` reachable even if home WAN is down; when
-  docked, it adds a third failover path if both `zima` and `pannu` are offline.
+  lightweight NetBird routing pod in `infra/local-kubernetes/` (setup key via
+  the cluster's SOPS/Flux workflow, masquerade enabled to avoid asymmetric
+  routing on `kuberack`'s RB5009) advertising `10.10.10.0/24`. When `kuberack`
+  is undocked, this provides direct P2P access to `10.10.10.0/24` without
+  hairpinning through `stationary` and keeps `kuberack` reachable even if home
+  WAN is down; when docked, it adds a third failover path if both `zima` and
+  `pannu` are offline.
 - **Groups, policies, and per-group DNS (in `infra/netbird/` Terraform)**:
   - **`group:media`**: Google OIDC, no user limits, ACLs restricted to
     `zima:443` and `pannu` game ports, with isolated DNS (never routed to
@@ -116,16 +123,12 @@ layer (`infra/netbird/`) using the official `netbirdio/netbird` provider:
 
 ### Hardening and defense-in-depth
 
-- **`poenttoe`**: keep SSH (`:22`) closed on the public Hetzner firewall
-  (WireGuard-only for normal operations), enforce `PasswordAuthentication = false`
-  and `KbdInteractiveAuthentication = false` on OpenSSH while retaining a local
-  user password for emergency Hetzner Web Console (TTY) recovery, protect the
-  Hetzner Cloud account with FIDO2/Passkey MFA, and remove unneeded public
-  services (`iperf3`, ZeroTier, Headscale).
+- **`poenttoe`**: restrict administrative SSH to the private WireGuard
+  interface with key-only authentication, remove unneeded public services, and
+  keep host-provider console recovery details in private maintainer notes.
 - **LAN targets**: treat the VPN as one layer rather than the sole boundary;
-  enforce HTTPS with valid certificates and strong authentication (key-only SSH,
-  Kubernetes mTLS, app/router auth) across routers, hosts, cluster ingresses,
-  and JetKVM.
+  enforce HTTPS with valid certificates and strong authentication across
+  internal routers, hosts, and cluster ingresses.
 
 ## Prototype and verification gates
 
@@ -209,7 +212,7 @@ Hetzner test VM) alongside Headscale and verify:
   LAN-level HTTPS/auth defense-in-depth.
 - Running NetBird's combined server in OCI containers on `poenttoe` is a larger
   runtime and upgrade footprint than Headscale's single native NixOS binary.
-- The single Bitwarden-stored break-glass WireGuard key is a non-expiring
+- The single vault-stored break-glass WireGuard key is a non-expiring
   static credential and should be tested periodically to prevent bitrot.
 
 ## Alternatives considered
