@@ -422,7 +422,7 @@ pkgs.testers.runNixOSTest {
     client.fail("nc -z -w 2 198.51.100.10 22")
     # Verify only publickey authentication is advertised (no password or keyboard-interactive).
     ssh_out = stationary.succeed(
-        "ssh -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
+        "ssh -F /dev/null -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
         "-o PubkeyAuthentication=no root@10.255.255.2 true 2>&1 || true"
     )
     assert "Permission denied (publickey)" in ssh_out, f"unexpected ssh output: {ssh_out!r}"
