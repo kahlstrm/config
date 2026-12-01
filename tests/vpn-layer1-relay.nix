@@ -101,6 +101,7 @@ pkgs.testers.runNixOSTest {
         # SSH is closed on WAN and reachable only over wg-outer.
         interfaces.wg-outer.allowedTCPPorts = [ 22 ];
         extraCommands = ''
+          iptables -P FORWARD DROP
           iptables -t nat -A PREROUTING -i eth1 -p udp --dport 51822 -j DNAT --to-destination 10.255.255.1:51822
           iptables -t nat -A POSTROUTING -o wg-outer -p udp -d 10.255.255.1 --dport 51822 -j MASQUERADE
           iptables -A FORWARD -i eth1 -o wg-outer -p udp -d 10.255.255.1 --dport 51822 -j ACCEPT
@@ -193,6 +194,7 @@ pkgs.testers.runNixOSTest {
         interfaces.wg-direct.allowedTCPPorts = [ 8080 ];
         interfaces.wg-relay.allowedTCPPorts = [ 8080 ];
         extraCommands = ''
+          iptables -P FORWARD DROP
           iptables -A FORWARD -i wg-direct -o wg-direct -j ACCEPT
           iptables -A FORWARD -i wg-relay -o wg-relay -j ACCEPT
           iptables -A FORWARD -i wg-direct -o eth2 -j ACCEPT
@@ -206,7 +208,8 @@ pkgs.testers.runNixOSTest {
         wantedBy = [ "multi-user.target" ];
         after = [ "network-addresses-eth2.service" ];
         requires = [ "network-addresses-eth2.service" ];
-        serviceConfig.ExecStart = "${lanHttpServer} 10.1.1.1 stationary-router";
+        # Bind 0.0.0.0 so 10.255.255.1:8080 would answer if stationary's wg-outer firewall failed open.
+        serviceConfig.ExecStart = "${lanHttpServer} 0.0.0.0 stationary-router";
       };
 
       # Outbound outer tunnel to poenttoe (CGNAT-proof anchor).
@@ -415,11 +418,12 @@ pkgs.testers.runNixOSTest {
     stationary.succeed("curl -sf http://10.255.255.2:8080/ | grep -q '^ok:/$'")
 
     # 3. Verify poenttoe SSH is closed on WAN, reachable on wg-outer, and rejects password auth.
+    stationary.wait_until_succeeds("ssh-keyscan -T 3 -t ed25519 10.255.255.2 2>/dev/null | grep -q 'ssh-ed25519'")
     client.fail("nc -z -w 2 198.51.100.10 22")
     stationary.succeed("nc -z -w 2 10.255.255.2 22")
     # Verify only publickey authentication is advertised (no password or keyboard-interactive).
     stationary.succeed(
-        "(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
+        "(ssh -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
         "-o PubkeyAuthentication=no root@10.255.255.2 true 2>&1 || true) | grep -q 'Permission denied (publickey)'"
     )
 
@@ -435,10 +439,16 @@ pkgs.testers.runNixOSTest {
         "curl -sf --max-time 3 --interface 10.1.1.1 http://10.10.10.1:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^kuberack-router$'"
     )
 
-    # 5. Zero-trust negative check: poenttoe CANNOT reach stationary LAN or forwarded host jetkvm over wg-outer.
+    # 5. Zero-trust negative check: simulate a compromised poenttoe explicitly routing 10.1.1.0/24
+    # into wg-outer and verify stationary's INPUT and FORWARD firewall drops every probe.
+    poenttoe.succeed(
+        "wg set wg-outer peer ${keys.stationaryOuter.pub} allowed-ips 10.255.255.1/32,10.1.1.0/24"
+    )
+    poenttoe.succeed("ip route replace 10.1.1.0/24 dev wg-outer")
+    poenttoe.succeed("ip route get 10.1.1.11 | grep -q 'dev wg-outer'")
+    poenttoe.fail("curl -sf --max-time 2 http://10.255.255.1:8080")
     poenttoe.fail("curl -sf --max-time 2 http://10.1.1.1:8080")
     poenttoe.fail("curl -sf --max-time 2 http://10.1.1.11:8080")
-    poenttoe.fail("nc -z -w 2 10.255.255.1 8080")
 
     # 6. Simulate CGNAT / direct WG down: failover from metric 150 -> metric 200 zero-trust poenttoe relay.
     kuberack.succeed("ip link set wg-direct down")
