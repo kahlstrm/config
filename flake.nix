@@ -24,8 +24,8 @@
 
     nixpkgs-unstable-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     nixpkgs-unstable-nixos.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs-stable-nixos.url = "github:nixos/nixpkgs/nixos-26.05";
-    nixpkgs-stable-darwin.url = "github:nixos/nixpkgs/nixpkgs-25.11-darwin";
+    nixpkgs-stable-nixos.url = "github:nixos/nixpkgs/nixos-26.11";
+    nixpkgs-stable-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.11";
     nixpkgs-bambuddy.url = "github:NixOS/nixpkgs/b6ec51384c7827a48d6d5570f008201c25d603f4";
     bambuddy-src = {
       url = "github:kahlstrm/bambuddy/feature/process-overrides";
@@ -50,12 +50,12 @@
     };
 
     home-manager-stable-nixos = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs-stable-nixos";
     };
 
     home-manager-stable-darwin = {
-      url = "github:nix-community/home-manager/release-25.11";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs-stable-darwin";
     };
 
@@ -75,7 +75,7 @@
     };
 
     darwin-stable = {
-      url = "github:nix-darwin/nix-darwin/nix-darwin-25.11";
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs-stable-darwin";
     };
 

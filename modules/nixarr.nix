@@ -55,9 +55,8 @@
 
     jellyfin = {
       enable = true;
-      # Stays on stable's Jellyfin 10.11 for now. Jellyfin 12 (unstable's `jellyfin`) migrates
-      # its database one way, so its upgrade starts with state-snapshot.service on zima
-      # (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md).
+      # Jellyfin 12 (nixos-26.11) migrates its database one way; run state-snapshot.service
+      # on zima before major upgrades (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md).
       expose.https = {
         enable = true;
         domainName = "jellyfin.${acmeHost}";
@@ -68,9 +67,8 @@
 
     seerr = {
       enable = true;
-      # Stays on stable's Seerr 3.2 with Jellyfin 10.11. Seerr 3.5.0+ is needed to log in to
-      # Jellyfin 12, and moves with it: one of its migrations remaps media statuses with no way
-      # back.
+      # Seerr 3.5+ (nixos-26.11) pairs with Jellyfin 12 and has one-way migrations; snapshot
+      # alongside jellyfin via state-snapshot.service before major upgrades.
       # Preserve the existing state when migrating from the jellyseerr option namespace.
       stateDir = "${stateDir}/jellyseerr";
       expose.https = {
