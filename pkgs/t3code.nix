@@ -1,38 +1,51 @@
-# T3 Code 0.1.11 until nixpkgs ships it
+# T3 Code 0.1.13 until nixpkgs ships it
 {
   lib,
   t3code,
   fetchFromGitHub,
 }:
 let
+  needsBump = !lib.versionAtLeast t3code.version "0.1.13";
   unwrapped =
-    if lib.versionAtLeast t3code.version "0.1.11" then
+    if !needsBump then
       t3code.unwrapped
     else
       t3code.unwrapped.overrideAttrs (
         finalAttrs: old: {
-          version = "0.1.11";
+          version = "0.1.13";
           src = fetchFromGitHub {
             owner = "pingdotgg";
             repo = "t3code";
             tag = "v${finalAttrs.version}";
-            hash = "sha256-oI8gyTWFgtTmVK+0cVQaEcfO8EzxUUOW5s8JFG/z/U8=";
+            hash = "sha256-Frk9YQmkR5MrIo0+eMmYqFkit/Y2tf3JkOXy1c6srbs=";
           };
           pnpmDeps = old.pnpmDeps.overrideAttrs {
-            outputHash = "sha256-s/vm8Ox4o/AYpNC/amYP1KFWwh7SY5bCmVBuIJn9f/c=";
+            outputHash = "sha256-5ncmrXOIU3sxrB6XaauC/6PPL4YyHaUO62ST1y1O2B8=";
           };
         }
       );
+  patched = t3code.override {
+    t3code-unwrapped = unwrapped.overrideAttrs (old: {
+      patches = old.patches or [ ] ++ [
+        # Lets the host provide the preview browser instead of T3 downloading one,
+        # which needs libraries NixOS does not expose to downloaded binaries.
+        ./t3code-preview-browser-path.patch
+        # Wake PR watches on new comments, not edits; review bots rewrite summaries
+        # in place (pingdotgg/t3code#36046).
+        ./t3code-pr-watch-ignore-edits.patch
+      ];
+    });
+  };
 in
-t3code.override {
-  t3code-unwrapped = unwrapped.overrideAttrs (old: {
-    patches = old.patches or [ ] ++ [
-      # Lets the host provide the preview browser instead of T3 downloading one,
-      # which needs libraries NixOS does not expose to downloaded binaries.
-      ./t3code-preview-browser-path.patch
-      # Wake PR watches on new comments, not edits; review bots rewrite summaries
-      # in place (pingdotgg/t3code#36046).
-      ./t3code-pr-watch-ignore-edits.patch
-    ];
-  });
-}
+if !needsBump then
+  patched
+else
+  patched.override {
+    t3code-resource-monitor = patched.resourceMonitor.overrideAttrs (old: {
+      cargoDeps = old.cargoDeps.overrideAttrs (oldDeps: {
+        vendorStaging = oldDeps.vendorStaging.overrideAttrs {
+          outputHash = "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk=";
+        };
+      });
+    });
+  }
