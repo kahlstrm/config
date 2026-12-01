@@ -86,15 +86,19 @@ Managed via NixOS on `poenttoe` (`machines/poenttoe.nix`) and a new Terraform
 layer (`infra/netbird/`) using the official `netbirdio/netbird` provider:
 
 - **Control plane on `poenttoe`**: run NetBird's combined `netbird-server`
-  (Management, Signal, Relay/STUN, Dashboard, SQLite) behind native NixOS
-  **Caddy** (memory-safe Go, automatic Let's Encrypt TLS; no nginx).
+  (Management, Signal, Relay, STUN, SQLite) behind native NixOS **Caddy**
+  (memory-safe Go, automatic Let's Encrypt TLS). Because the Dashboard UI is a
+  separate `netbirdio/dashboard` container (which bundles its own web server),
+  it is either omitted in favor of Terraform-only management or kept strictly
+  behind Caddy on the private WireGuard/LAN interface—never exposed on the
+  public internet.
   - **Public paths on `:443`**: `/oauth2/*` (OIDC browser login),
     `/management.ManagementService/*` (gRPC `h2c`),
     `/signalexchange.SignalExchange/*` (gRPC `h2c`), and `/relay*` (WebSocket
     NAT-traversal fallback), plus UDP `3478` (STUN).
   - **Private paths (`403` from public WAN)**: `/api/*` (REST Management API for
-    Terraform), `/*` (Dashboard Web UI), and `/ws-proxy/*` are restricted in
-    Caddy to the private WireGuard/LAN network.
+    Terraform), `/*` (optional Dashboard UI), and `/ws-proxy/*` are restricted
+    in Caddy to the private WireGuard/LAN network.
   - Back up NetBird's SQLite state via `local.backup` on `poenttoe`.
 - **HA subnet routing & exit nodes**: enroll `zima` and `pannu` as NixOS
   NetBird clients (`sops-nix` setup keys) and attach them as **individual
@@ -115,8 +119,10 @@ layer (`infra/netbird/`) using the official `netbirdio/netbird` provider:
   - **`group:media`**: Google OIDC, no user limits, ACLs restricted to
     `zima:443` and `pannu` game ports, with isolated DNS (never routed to
     `10.1.1.1`).
-  - **`group:admin`**: Google OIDC with Passkey/FIDO2 MFA enforced, NetBird
-    peer approval, periodic login expiration, and client/OS posture checks.
+  - **`group:admin`**: Google OIDC with Passkey/FIDO2 MFA enforced, explicit
+    OIDC user allow-listing, periodic login expiration, and client/OS posture
+    checks (all supported in self-hosted Community Edition; NetBird's built-in
+    peer approval requires a commercial Enterprise license and is not assumed).
     Receives `10.1.1.0/24`, `10.10.10.0/24`, optional exit node, and a
     per-group Nameserver Group pointing DNS to `10.1.1.1` (eliminating
     duplicate DNS records).
@@ -166,7 +172,7 @@ Hetzner test VM) alongside Headscale and verify:
 1. **Surface & Terraform check**: `/api/*` and `/` return `403` from the public
    internet while `infra/netbird/` Terraform applies cleanly over the private
    WireGuard path.
-2. **Auth & onboarding check**: Google OIDC + Passkey/MFA + peer approval
+2. **Auth & onboarding check**: Google OIDC + Passkey/MFA + login expiration
    succeed from public WAN on Linux (`frame-work`), macOS, and mobile without
    blocking `/oauth2/*`.
 3. **Isolation & per-group DNS check**:
@@ -208,8 +214,8 @@ Hetzner test VM) alongside Headscale and verify:
 
 - Placing daily `group:admin` peer distribution on NetBird makes `poenttoe`'s
   control plane a high-trust component; this is mitigated by Passkey/MFA OIDC,
-  peer approval, posture checks, `/api/*` restriction, Caddy (no nginx), and
-  LAN-level HTTPS/auth defense-in-depth.
+  login expiration, posture checks, `/api/*` and Dashboard WAN restriction,
+  Caddy on `:443`, and LAN-level HTTPS/auth defense-in-depth.
 - Running NetBird's combined server in OCI containers on `poenttoe` is a larger
   runtime and upgrade footprint than Headscale's single native NixOS binary.
 - The single vault-stored break-glass WireGuard key is a non-expiring
