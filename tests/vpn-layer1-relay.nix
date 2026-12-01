@@ -420,12 +420,12 @@ pkgs.testers.runNixOSTest {
     # 3. Verify poenttoe SSH is closed on WAN, reachable on wg-outer, and rejects password auth.
     stationary.wait_until_succeeds("ssh-keyscan -T 3 -t ed25519 10.255.255.2 2>/dev/null | grep -q 'ssh-ed25519'")
     client.fail("nc -z -w 2 198.51.100.10 22")
-    stationary.succeed("nc -z -w 2 10.255.255.2 22")
     # Verify only publickey authentication is advertised (no password or keyboard-interactive).
-    stationary.succeed(
-        "(ssh -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
-        "-o PubkeyAuthentication=no root@10.255.255.2 true 2>&1 || true) | grep -q 'Permission denied (publickey)'"
+    ssh_out = stationary.succeed(
+        "ssh -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
+        "-o PubkeyAuthentication=no root@10.255.255.2 true 2>&1 || true"
     )
+    assert "Permission denied (publickey)" in ssh_out, f"unexpected ssh output: {ssh_out!r}"
 
     # 4. Verify Direct WG (metric 150) carries 32 KiB payload to stationary AND forwarded LAN host jetkvm.
     kuberack.wait_until_succeeds(
