@@ -61,7 +61,11 @@ keys managed via the repository's `sops-nix` workflow):
   (distance 1):
   - **Direct WireGuard (distance 150)**: `kuberack` connects directly to
     `stationary`'s public WireGuard UDP port for full WAN throughput and minimal
-    latency whenever `stationary` has a public IP.
+    latency whenever `stationary` has a public IP. Because WireGuard interfaces
+    remain operationally up when a peer stops answering, the distance-150
+    routes use RouterOS `check-gateway=ping` against the peer's WireGuard
+    tunnel IP so dead direct paths are withdrawn automatically instead of
+    blackholing traffic.
   - **Zero-trust `poenttoe` UDP relay (distance 200)**: `stationary` maintains
     one outbound outer WireGuard tunnel to `poenttoe`. `poenttoe` forwards
     incoming UDP on its relay port via kernel **DNAT + SNAT/MASQUERADE** over
@@ -71,7 +75,8 @@ keys managed via the repository's `sops-nix` workflow):
     against `stationary`'s public key, so `poenttoe` only ever sees WireGuard
     ciphertext and cannot read or forge LAN traffic. `stationary`'s firewall
     permits only UDP to the inner WireGuard port from the outer tunnel
-    interface.
+    interface. The distance-200 relay routes keep `check-gateway=none` so they
+    take over immediately whenever the distance-150 ping check fails.
 - **Break-glass admin peer**: one static WireGuard peer configured directly on
   `stationary` in `infra/local-networking/` Terraform (credential stored in the
   operator's offline/password vault, never on disk or in chat). When
