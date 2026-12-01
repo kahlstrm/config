@@ -164,13 +164,23 @@ pkgs.testers.runNixOSTest {
 
     stationary = {
       imports = [ commonBase ];
+      virtualisation.vlans = pkgs.lib.mkForce [
+        1
+        2
+      ];
       networking.interfaces.eth1.ipv4.addresses = [
         {
           address = "198.51.100.20";
           prefixLength = 24;
         }
       ];
-      # Simulated stationary LAN (10.1.1.1 router + 10.1.1.11 JetKVM).
+      # Real LAN interface (VLAN 2) with downstream host jetkvm (10.1.1.11).
+      networking.interfaces.eth2.ipv4.addresses = [
+        {
+          address = "10.1.1.1";
+          prefixLength = 24;
+        }
+      ];
       systemd.network.enable = false;
       boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
       networking.firewall = {
@@ -185,39 +195,18 @@ pkgs.testers.runNixOSTest {
         extraCommands = ''
           iptables -A FORWARD -i wg-direct -o wg-direct -j ACCEPT
           iptables -A FORWARD -i wg-relay -o wg-relay -j ACCEPT
+          iptables -A FORWARD -i wg-direct -o eth2 -j ACCEPT
+          iptables -A FORWARD -i eth2 -o wg-direct -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+          iptables -A FORWARD -i wg-relay -o eth2 -j ACCEPT
+          iptables -A FORWARD -i eth2 -o wg-relay -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
         '';
-      };
-
-      systemd.services.lan-dummy = {
-        wantedBy = [ "multi-user.target" ];
-        before = [
-          "router-http.service"
-          "jetkvm-http.service"
-        ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = pkgs.writeShellScript "setup-stationary-lan" ''
-            ${pkgs.iproute2}/bin/ip link add lan0 type dummy
-            ${pkgs.iproute2}/bin/ip addr add 10.1.1.1/24 dev lan0
-            ${pkgs.iproute2}/bin/ip addr add 10.1.1.11/24 dev lan0
-            ${pkgs.iproute2}/bin/ip link set lan0 up
-          '';
-        };
       };
 
       systemd.services.router-http = {
         wantedBy = [ "multi-user.target" ];
-        after = [ "lan-dummy.service" ];
-        requires = [ "lan-dummy.service" ];
+        after = [ "network-addresses-eth2.service" ];
+        requires = [ "network-addresses-eth2.service" ];
         serviceConfig.ExecStart = "${lanHttpServer} 10.1.1.1 stationary-router";
-      };
-
-      systemd.services.jetkvm-http = {
-        wantedBy = [ "multi-user.target" ];
-        after = [ "lan-dummy.service" ];
-        requires = [ "lan-dummy.service" ];
-        serviceConfig.ExecStart = "${lanHttpServer} 10.1.1.11 jetkvm";
       };
 
       # Outbound outer tunnel to poenttoe (CGNAT-proof anchor).
@@ -360,6 +349,26 @@ pkgs.testers.runNixOSTest {
       };
     };
 
+    # Downstream LAN host behind stationary (VLAN 2) so tests exercise real FORWARD routing.
+    jetkvm = {
+      networking.useDHCP = false;
+      virtualisation.vlans = [ 2 ];
+      networking.interfaces.eth1.ipv4.addresses = [
+        {
+          address = "10.1.1.11";
+          prefixLength = 24;
+        }
+      ];
+      networking.defaultGateway = "10.1.1.1";
+      networking.firewall.allowedTCPPorts = [ 8080 ];
+      systemd.services.jetkvm-http = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "network-addresses-eth1.service" ];
+        requires = [ "network-addresses-eth1.service" ];
+        serviceConfig.ExecStart = "${lanHttpServer} 10.1.1.11 jetkvm";
+      };
+    };
+
     client = {
       imports = [ commonBase ];
       networking.interfaces.eth1.ipv4.addresses = [
@@ -389,12 +398,13 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     start_all()
-    for m in (poenttoe, stationary, kuberack, client):
+    for m in (poenttoe, stationary, jetkvm, kuberack, client):
         m.wait_for_unit("multi-user.target")
 
     # 1. Wait for outer tunnel (stationary -> poenttoe) and Caddy/SSH readiness.
     stationary.wait_until_succeeds("curl -sf http://10.255.255.2:8080/api/peers | grep -q '^ok:/api/peers$'")
     poenttoe.wait_for_unit("sshd.service")
+    jetkvm.wait_for_unit("jetkvm-http.service")
 
     # 2. Verify Caddy path isolation: public WAN gets /oauth2 & /relay, but 403 on /api & /.
     client.succeed("curl -sf http://198.51.100.10:8080/oauth2/authorize | grep -q '^ok:/oauth2/authorize$'")
@@ -413,16 +423,19 @@ pkgs.testers.runNixOSTest {
         "-o PubkeyAuthentication=no root@10.255.255.2 true 2>&1 || true) | grep -q 'Permission denied (publickey)'"
     )
 
-    # 4. Verify Direct WG (metric 150) carries 32 KiB payload between kuberack and stationary.
+    # 4. Verify Direct WG (metric 150) carries 32 KiB payload to stationary AND forwarded LAN host jetkvm.
     kuberack.wait_until_succeeds(
         "curl -sf --max-time 3 --interface 10.10.10.1 http://10.1.1.1:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^stationary-router$'"
     )
-    kuberack.succeed("ip route get 10.1.1.1 | grep -q 'dev wg-direct'")
+    kuberack.succeed("ip route get 10.1.1.11 | grep -q 'dev wg-direct'")
+    kuberack.succeed(
+        "curl -sf --max-time 3 --interface 10.10.10.1 http://10.1.1.11:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^jetkvm$'"
+    )
     stationary.succeed(
         "curl -sf --max-time 3 --interface 10.1.1.1 http://10.10.10.1:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^kuberack-router$'"
     )
 
-    # 5. Zero-trust negative check: poenttoe CANNOT reach stationary LAN or spoof into it over wg-outer.
+    # 5. Zero-trust negative check: poenttoe CANNOT reach stationary LAN or forwarded host jetkvm over wg-outer.
     poenttoe.fail("curl -sf --max-time 2 http://10.1.1.1:8080")
     poenttoe.fail("curl -sf --max-time 2 http://10.1.1.11:8080")
     poenttoe.fail("nc -z -w 2 10.255.255.1 8080")
@@ -431,10 +444,10 @@ pkgs.testers.runNixOSTest {
     kuberack.succeed("ip link set wg-direct down")
     stationary.succeed("ip link set wg-direct down")
     kuberack.wait_until_succeeds(
-        "curl -sf --max-time 3 --interface 10.10.10.1 http://10.1.1.1:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^stationary-router$'"
+        "curl -sf --max-time 3 --interface 10.10.10.1 http://10.1.1.11:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^jetkvm$'"
     )
-    kuberack.succeed("ip route get 10.1.1.1 | grep -q 'dev wg-relay'")
-    # Verify full 32 KiB body survives double-encapsulated MTU (1340) over poenttoe UDP DNAT.
+    kuberack.succeed("ip route get 10.1.1.11 | grep -q 'dev wg-relay'")
+    # Verify full 32 KiB body survives double-encapsulated MTU (1340) over poenttoe UDP DNAT + stationary FORWARD.
     kuberack.succeed("test $(wc -c < /tmp/r) -gt 32768")
     stationary.succeed(
         "curl -sf --max-time 3 --interface 10.1.1.1 http://10.10.10.1:8080 -o /tmp/r && head -n1 /tmp/r | grep -q '^kuberack-router$'"
