@@ -135,14 +135,12 @@ module "wireguard" {
     routeros.stationary = routeros.stationary
     routeros.kuberack   = routeros.kuberack
   }
-  stationary_lan_cidr           = local.stationary_lan.network
-  kuberack_lan_cidr             = local.kuberack_network.network
-  stationary_wan_interface      = local.stationary.wan_interface
-  stationary_input_drop_rule_id = module.bootstrap_stationary.input_drop_rule_id
-  poenttoe_endpoint             = "head.kalski.xyz"
-  poenttoe_outer_public_key     = try(local.config["wireguard"]["poenttoe_outer_public_key"], null)
-  stationary_endpoint           = try(local.config["wireguard"]["stationary_endpoint"], null)
-  breakglass_public_key         = try(local.config["wireguard"]["breakglass_public_key"], null)
+  stationary_lan_cidr       = local.stationary_lan.network
+  kuberack_lan_cidr         = local.kuberack_network.network
+  poenttoe_endpoint         = "head.kalski.xyz"
+  poenttoe_outer_public_key = try(local.config["wireguard"]["poenttoe_outer_public_key"], null)
+  stationary_endpoint       = try(local.config["wireguard"]["stationary_endpoint"], null)
+  breakglass_public_key     = try(local.config["wireguard"]["breakglass_public_key"], null)
 }
 
 module "mktxp_kuberack" {

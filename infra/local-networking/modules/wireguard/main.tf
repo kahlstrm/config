@@ -156,6 +156,10 @@ resource "routeros_ip_route" "stationary_kuberack_direct" {
   check_gateway = "ping"
   comment       = "Fallback route to Kuberack LAN via direct WireGuard"
   depends_on    = [routeros_ip_address.stationary_direct]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "routeros_ip_route" "kuberack_stationary_direct" {
@@ -166,6 +170,10 @@ resource "routeros_ip_route" "kuberack_stationary_direct" {
   check_gateway = "ping"
   comment       = "Fallback route to Stationary LAN via direct WireGuard"
   depends_on    = [routeros_ip_address.kuberack_direct]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # --- Relayed inner WireGuard (distance 200, MTU 1340, zero-trust via poenttoe) ---
@@ -253,42 +261,26 @@ resource "routeros_ip_route" "stationary_kuberack_relay" {
   provider      = routeros.stationary
   dst_address   = var.kuberack_lan_cidr
   gateway       = local.relay_kuberack_ip
-  distance      = 200
-  check_gateway = "none"
+  distance      = 175
+  check_gateway = "ping"
   comment       = "CGNAT fallback route to Kuberack LAN via relayed WireGuard"
   depends_on    = [routeros_ip_address.stationary_relay]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "routeros_ip_route" "kuberack_stationary_relay" {
   provider      = routeros.kuberack
   dst_address   = var.stationary_lan_cidr
   gateway       = local.relay_stationary_ip
-  distance      = 200
-  check_gateway = "none"
+  distance      = 175
+  check_gateway = "ping"
   comment       = "CGNAT fallback route to Stationary LAN via relayed WireGuard"
   depends_on    = [routeros_ip_address.kuberack_relay]
-}
 
-# --- Stationary input firewall rules (placed before bootstrap drop-not-LAN rule) ---
-
-resource "routeros_ip_firewall_filter" "stationary_accept_wg_direct" {
-  provider     = routeros.stationary
-  chain        = "input"
-  action       = "accept"
-  protocol     = "udp"
-  dst_port     = "51821"
-  in_interface = var.stationary_wan_interface
-  place_before = var.stationary_input_drop_rule_id
-  comment      = "wireguard: accept direct WireGuard from physical WAN"
-}
-
-resource "routeros_ip_firewall_filter" "stationary_accept_wg_relay" {
-  provider     = routeros.stationary
-  chain        = "input"
-  action       = "accept"
-  protocol     = "udp"
-  dst_port     = "51822"
-  in_interface = routeros_interface_wireguard.stationary_outer.name
-  place_before = var.stationary_input_drop_rule_id
-  comment      = "wireguard: accept relayed inner WireGuard from wg-outer only"
+  lifecycle {
+    prevent_destroy = true
+  }
 }

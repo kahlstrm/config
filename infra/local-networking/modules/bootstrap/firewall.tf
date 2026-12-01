@@ -11,7 +11,7 @@ locals {
       }
     },
   ]
-  ipv4_filter = [
+  ipv4_filter = concat([
     {
       key = "input_accept_established_related_untracked"
       properties = {
@@ -57,6 +57,19 @@ locals {
         comment           = "bootstrap: allow incoming from MGMT_ALLOWED"
       }
     },
+    ], var.config.system_identity == "stationary" ? [
+    {
+      key = "input_accept_wireguard"
+      properties = {
+        chain             = "input"
+        action            = "accept"
+        protocol          = "udp"
+        dst_port          = "51821,51822"
+        in_interface_list = "WAN"
+        comment           = "bootstrap: accept WireGuard"
+      }
+    },
+    ] : [], [
     {
       key = "input_drop_all_not_coming_from_lan"
       properties = {
@@ -122,7 +135,7 @@ locals {
         comment              = "bootstrap: drop all from WAN not DSTNATed"
       }
     },
-  ]
+  ])
   ipv6_addresses = [
     {
       key = "address_unspecified_address"
@@ -452,6 +465,7 @@ resource "routeros_ip_firewall_filter" "ipv4_filter" {
   connection_nat_state = lookup(each.value, "connection_nat_state", null)
   connection_state     = lookup(each.value, "connection_state", null)
   dst_address          = lookup(each.value, "dst_address", null)
+  dst_port             = lookup(each.value, "dst_port", null)
   in_interface_list    = lookup(each.value, "in_interface_list", null)
   ipsec_policy         = lookup(each.value, "ipsec_policy", null)
   protocol             = lookup(each.value, "protocol", null)

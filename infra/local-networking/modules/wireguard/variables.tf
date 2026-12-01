@@ -8,16 +8,6 @@ variable "kuberack_lan_cidr" {
   type        = string
 }
 
-variable "stationary_wan_interface" {
-  description = "Stationary physical WAN interface name (e.g. ether8)"
-  type        = string
-}
-
-variable "stationary_input_drop_rule_id" {
-  description = "RouterOS firewall filter ID of stationary's input drop-not-LAN rule"
-  type        = string
-}
-
 variable "poenttoe_endpoint" {
   description = "Public hostname or IP of poenttoe for wg-outer and wg-relay"
   type        = string
