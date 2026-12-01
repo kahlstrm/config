@@ -43,7 +43,7 @@ metadata:
   name: katalyst-dispatcher
 data:
   KATALYST_CONTROL_PLANE_URL: https://poc.katalyst.build
-  KATALYST_KUBERNETES_IMAGE: ghcr.io/katalystsoftware/katalyst-machine:cb66b31f352ec644bd8d74950b9de3ae798dd130
+  KATALYST_KUBERNETES_IMAGE: ghcr.io/katalystsoftware/katalyst-machine:274fcd878ec77cb809288d63c2fd66520923df2f
   KATALYST_KUBERNETES_IMAGE_PULL_SECRET: ghcr-pull
 ---
 apiVersion: apps/v1
@@ -79,7 +79,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: provider
-          image: ghcr.io/katalystsoftware/katalyst-provider:cb66b31f352ec644bd8d74950b9de3ae798dd130
+          image: ghcr.io/katalystsoftware/katalyst-provider:274fcd878ec77cb809288d63c2fd66520923df2f
           envFrom:
             - configMapRef:
                 name: katalyst-dispatcher
