@@ -72,7 +72,7 @@ spec:
           value: https://github.com/KatalystSoftware/katalyst
         - op: replace
           path: /spec/values/maxRunners
-          value: 2
+          value: 0
         - op: test
           path: /spec/values/template/spec/volumes/3/name
           value: docker-data
