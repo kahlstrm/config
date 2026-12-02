@@ -4,9 +4,17 @@
 #
 # The generated values (admin token, storage master key, the issuer's secret, which
 # rustfs/katalyst-issuer.sops.yaml holds too) and the settings are in the SOPS-encrypted
-# template celld-vars-template. The Anthropic key is usable from anywhere, so it comes from
-# Secret Manager (infra/AGENTS.md#secret-management); External Secrets fills it into the
-# template and writes celld-vars.
+# template celld-vars-template. The fleet runs without an Anthropic key, so External Secrets
+# fills an empty one from the generator below into the template and writes celld-vars. To add
+# the key, read it from Secret Manager instead (infra/AGENTS.md#secret-management).
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Fake
+metadata:
+  name: celld-vars-no-anthropic
+spec:
+  data:
+    anthropic: ""
+---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -27,8 +35,9 @@ spec:
             items:
               - key: vars.json
                 templateAs: Values
-  data:
-    - secretKey: anthropic
-      remoteRef:
-        key: local-kubernetes
-        property: katalyst_anthropic_api_key
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Fake
+          name: celld-vars-no-anthropic
