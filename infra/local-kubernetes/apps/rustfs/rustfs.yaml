@@ -66,10 +66,14 @@ spec:
             - |
               set -eu -o pipefail
               [ -e /data/.handoff-from-w2 ] && exit 0
-              # A copy this container started and did not finish, also one a kill cut short.
-              if [ -e /data/.handoff-in-progress ]; then find /data -mindepth 1 -delete; fi
-              if [ -n "$(ls -A /data)" ]; then echo "/data is not empty and was not handed off" >&2; exit 1; fi
-              touch /data/.handoff-in-progress
+              # The in-progress marker stays until the copy is done, so a copy or a cleanup that a
+              # kill cut short is emptied and redone; a drive without it that is not empty is refused.
+              if [ ! -e /data/.handoff-in-progress ]; then
+                if [ -n "$(ls -A /data)" ]; then echo "/data is not empty and was not handed off" >&2; exit 1; fi
+                touch /data/.handoff-in-progress
+              fi
+              empty() { find /data -mindepth 1 ! -path /data/.handoff-in-progress -delete; }
+              empty
               listing() { cd /data && find . -type f ! -name '.handoff-*' -exec stat -c %s/%n {} + | sort | sha256sum; }
               want=$(socat -u TCP:rustfs-handoff:9101 -)
               if socat -u TCP:rustfs-handoff:9100 - | tar -C /data -xf - && [ -n "$want" ] && [ "$(listing)" = "$want" ]; then
@@ -78,7 +82,7 @@ spec:
                 echo "handed off: $want"
               else
                 echo "the handoff failed or does not match; emptying /data" >&2
-                find /data -mindepth 1 -delete
+                empty
                 exit 1
               fi
           securityContext:
