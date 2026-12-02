@@ -13,7 +13,7 @@
     enable = true;
     workspace = true;
   };
-  # Scripts and tools that expect /bin/bash, as on klusse-w2.
+  # Scripts and tools that expect /bin/bash.
   systemd.tmpfiles.rules = [ "L+ /bin/bash - - - - ${pkgs.bashInteractive}/bin/bash" ];
   nixpkgs.hostPlatform = "x86_64-linux";
   nixpkgs.config.allowUnfreePredicate = package: lib.getName package == "amp-cli";
