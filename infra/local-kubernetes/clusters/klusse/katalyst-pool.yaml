@@ -33,102 +33,132 @@ spec:
   prune: true
   wait: true
 ---
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
+# The runner image follows katalyst's newest tagged pool-runner build, held to the digest read
+# with its tag: flux-operator reads the highest version every 5 minutes and the ResourceSet
+# renders the pool Kustomization with it. To hold a build, pin the semver range to it. With no
+# version in the registry the ResourceSet removes the Kustomization, which orphans the pool.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: pool-runner
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 5m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/katalystsoftware/pool-runner
+  secretRef:
+    name: pool-runner-ghcr
+  filter:
+    semver: ">=0.0.0"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
 metadata:
   name: katalyst-pool
   namespace: flux-system
 spec:
-  dependsOn:
-    - name: katalyst-pool-source
-  interval: 1h
-  retryInterval: 2m
-  timeout: 5m
-  sourceRef:
-    kind: GitRepository
-    name: katalyst
-  path: ./deploy/pool
-  prune: true
-  deletionPolicy: Orphan
-  patches:
-    - target:
-        kind: RuntimeClass
-      patch: |
-        - op: add
-          path: /scheduling
-          value:
-            nodeSelector:
-              orbs.kalski.xyz/pool: dedicated
-            tolerations:
-              - key: orbs.kalski.xyz/pool
-                operator: Equal
-                value: dedicated
-                effect: NoSchedule
-    - target:
-        kind: ResourceQuota
-        name: ci-runners
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/hard/requests.memory
-          value: 32Gi
-        - op: replace
-          path: /spec/hard/limits.memory
-          value: 32Gi
-    - target:
-        kind: HelmRelease
-        name: klusse
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigUrl
-          value: https://github.com/KatalystSoftware/pool-canary
-    - target:
-        kind: HelmRelease
-        name: klusse-katalyst
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigUrl
-          value: https://github.com/KatalystSoftware/katalyst
-        - op: replace
-          path: /spec/values/maxRunners
-          value: 2
-        - op: test
-          path: /spec/values/template/spec/volumes/3/name
-          value: docker-data
-        - op: replace
-          path: /spec/values/template/spec/volumes/3/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
-          value: 30Gi
-        - op: replace
-          path: /spec/suspend
-          value: false
-    - target:
-        kind: HelmRelease
-        name: klusse|klusse-katalyst
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigSecret
-          value: pool-github-app
-        - op: replace
-          path: /spec/values/template/spec/initContainers/0/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: replace
-          path: /spec/values/template/spec/containers/0/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: add
-          path: /spec/values/template/spec/nodeSelector
-          value:
-            orbs.kalski.xyz/pool: dedicated
-        - op: add
-          path: /spec/values/template/spec/tolerations
-          value:
-            - key: orbs.kalski.xyz/pool
-              operator: Equal
-              value: dedicated
-              effect: NoSchedule
-  wait: true
+  inputsFrom:
+    - kind: ResourceSetInputProvider
+      name: pool-runner
+  resources:
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: katalyst-pool-base
+        namespace: flux-system
+      spec:
+        dependsOn:
+          - name: katalyst-pool-source
+        interval: 1h
+        retryInterval: 2m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: katalyst
+        path: ./deploy/pool
+        prune: true
+        deletionPolicy: Orphan
+        patches:
+          - target:
+              kind: RuntimeClass
+            patch: |
+              - op: add
+                path: /scheduling
+                value:
+                  nodeSelector:
+                    orbs.kalski.xyz/pool: dedicated
+                  tolerations:
+                    - key: orbs.kalski.xyz/pool
+                      operator: Equal
+                      value: dedicated
+                      effect: NoSchedule
+          - target:
+              kind: ResourceQuota
+              name: ci-runners
+              namespace: ci-runners
+            patch: |
+              - op: replace
+                path: /spec/hard/requests.memory
+                value: 32Gi
+              - op: replace
+                path: /spec/hard/limits.memory
+                value: 32Gi
+          - target:
+              kind: HelmRelease
+              name: klusse
+              namespace: ci-runners
+            patch: |
+              - op: replace
+                path: /spec/values/githubConfigUrl
+                value: https://github.com/KatalystSoftware/pool-canary
+          - target:
+              kind: HelmRelease
+              name: klusse-katalyst
+              namespace: ci-runners
+            patch: |
+              - op: replace
+                path: /spec/values/githubConfigUrl
+                value: https://github.com/KatalystSoftware/katalyst
+              - op: replace
+                path: /spec/values/maxRunners
+                value: 2
+              - op: test
+                path: /spec/values/template/spec/volumes/3/name
+                value: docker-data
+              - op: replace
+                path: /spec/values/template/spec/volumes/3/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
+                value: 30Gi
+              - op: replace
+                path: /spec/suspend
+                value: false
+          - target:
+              kind: HelmRelease
+              name: klusse|klusse-katalyst
+              namespace: ci-runners
+            patch: |
+              - op: replace
+                path: /spec/values/githubConfigSecret
+                value: pool-github-app
+              - op: replace
+                path: /spec/values/template/spec/initContainers/0/image
+                value: ghcr.io/katalystsoftware/pool-runner:<< inputs.tag >>@<< inputs.digest >>
+              - op: replace
+                path: /spec/values/template/spec/containers/0/image
+                value: ghcr.io/katalystsoftware/pool-runner:<< inputs.tag >>@<< inputs.digest >>
+              - op: add
+                path: /spec/values/template/spec/nodeSelector
+                value:
+                  orbs.kalski.xyz/pool: dedicated
+              - op: add
+                path: /spec/values/template/spec/tolerations
+                value:
+                  - key: orbs.kalski.xyz/pool
+                    operator: Equal
+                    value: dedicated
+                    effect: NoSchedule
+        wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -137,7 +167,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
-    - name: katalyst-pool
+    - name: katalyst-pool-base
   interval: 1h
   retryInterval: 2m
   timeout: 5m
