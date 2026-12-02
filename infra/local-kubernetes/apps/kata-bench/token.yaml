@@ -1,0 +1,9 @@
+# The controller supplies the token; a maintainer builds the kit's kubeconfig from it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kata-bench-token
+  namespace: kata-bench
+  annotations:
+    kubernetes.io/service-account.name: kata-bench
+type: kubernetes.io/service-account-token

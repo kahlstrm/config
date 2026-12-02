@@ -6,6 +6,7 @@ resources:
   - backup
   - compute-runners
   - docsight
+  - kata-bench
   - mktxp
   - pocket-id-sync
   - router-throughput
