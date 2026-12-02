@@ -53,8 +53,6 @@ spec:
         memory:
           # What w1 can spare beside the cluster's own workloads.
           guest: 20Gi
-          # No memory hot-plug: without this KubeVirt allows up to four times the guest.
-          maxGuest: 20Gi
         resources:
           requests:
             cpu: "1"
