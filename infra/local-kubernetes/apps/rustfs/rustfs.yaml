@@ -1,10 +1,24 @@
-# One rustfs server with one drive: the claim on w2's local-storage disk. Single-node,
+# One rustfs server with one drive: the claim on w1's local-storage disk. Single-node,
 # single-disk mode keeps no parity, so losing that disk loses the objects; see the ADR.
-# The claim keeps its data on w2 when deleted (local-storage retains it).
+# The claim keeps its data on w1 when deleted (local-storage retains it).
+#
+# rustfs moved here from w2, which joins the Katalyst CI pool. rustfs-data, its claim on w2,
+# stays until w2 is wiped; rustfs-handoff below serves it once to the first rustfs pod on w1.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: rustfs-data
+spec:
+  storageClassName: local-storage
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rustfs-data-w1
 spec:
   storageClassName: local-storage
   accessModes: [ReadWriteOnce]
@@ -29,9 +43,9 @@ spec:
       labels:
         app.kubernetes.io/name: rustfs
     spec:
-      # Beside klusse-w2, its client, so S3 traffic stays on the node.
+      # Beside klusse-w1, its client, so S3 traffic stays on the node.
       nodeSelector:
-        kubernetes.io/hostname: w2
+        kubernetes.io/hostname: w1
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -40,6 +54,45 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      # Copies w2's drive once, into an empty one. Recreate has stopped the old pod by now, so
+      # the copy is of a drive nobody writes. It checks the files' names and sizes against what
+      # rustfs-handoff counted, and empties the drive on any failure, so a retry starts clean.
+      initContainers:
+        - name: handoff
+          image: alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe
+          command:
+            - sh
+            - -c
+            - |
+              set -eu -o pipefail
+              [ -e /data/.handoff-from-w2 ] && exit 0
+              # The in-progress marker stays until the copy is done, so a copy or a cleanup that a
+              # kill cut short is emptied and redone; a drive without it that is not empty is refused.
+              if [ ! -e /data/.handoff-in-progress ]; then
+                if [ -n "$(ls -A /data)" ]; then echo "/data is not empty and was not handed off" >&2; exit 1; fi
+                touch /data/.handoff-in-progress
+              fi
+              empty() { find /data -mindepth 1 ! -path /data/.handoff-in-progress -delete; }
+              empty
+              listing() { cd /data && find . -type f ! -name '.handoff-*' -exec stat -c %s/%n {} + | sort | sha256sum; }
+              want=$(socat -u TCP:rustfs-handoff:9101 -)
+              if socat -u TCP:rustfs-handoff:9100 - | tar -C /data -xf - && [ -n "$want" ] && [ "$(listing)" = "$want" ]; then
+                touch /data/.handoff-from-w2
+                rm /data/.handoff-in-progress
+                echo "handed off: $want"
+              else
+                echo "the handoff failed or does not match; emptying /data" >&2
+                empty
+                exit 1
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
       containers:
         - name: rustfs
           image: rustfs/rustfs:1.0.6@sha256:ee717072290bec9b11abfc0365f8310b00df1cd9b3639943edae47bdef05044a
@@ -108,7 +161,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: rustfs-data
+            claimName: rustfs-data-w1
         - name: tls
           secret:
             secretName: rustfs-tls
@@ -164,3 +217,89 @@ spec:
       ports:
         - protocol: TCP
           port: 9000
+---
+# w2's drive, read-only, for the handoff above: port 9100 streams it as a tar, port 9101 sends
+# the sha256 of its files' sorted names and sizes. Nothing listens until rustfs's pod on w1 asks,
+# and that pod starts only after the old one has stopped. Goes with rustfs-data when w2 is wiped.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rustfs-handoff
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rustfs-handoff
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rustfs-handoff
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: w2
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: handoff
+          image: alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe
+          command:
+            - sh
+            - -c
+            - |
+              socat TCP-LISTEN:9101,reuseaddr,fork SYSTEM:"cd /data && find . -type f ! -name .handoff-* -exec stat -c %s/%n {} + | sort | sha256sum" &
+              exec socat TCP-LISTEN:9100,reuseaddr,fork SYSTEM:"tar -C /data -cf - ."
+          ports:
+            - {name: tar, containerPort: 9100}
+            - {name: listing, containerPort: 9101}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rustfs-data
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs-handoff
+spec:
+  selector:
+    app.kubernetes.io/name: rustfs-handoff
+  ports:
+    - {name: tar, port: 9100, targetPort: tar}
+    - {name: listing, port: 9101, targetPort: listing}
+---
+# The handoff serves the raw drive without S3's authentication: only rustfs's own pod reaches it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rustfs-handoff
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rustfs-handoff
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rustfs
+      ports:
+        - {protocol: TCP, port: 9100}
+        - {protocol: TCP, port: 9101}

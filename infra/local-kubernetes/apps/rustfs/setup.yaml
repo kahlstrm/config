@@ -19,7 +19,7 @@ spec:
           hostnames: [s3.kube.kalski.xyz]
       # Beside rustfs, so the user's secret key in the request body stays on the node.
       nodeSelector:
-        kubernetes.io/hostname: w2
+        kubernetes.io/hostname: w1
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
