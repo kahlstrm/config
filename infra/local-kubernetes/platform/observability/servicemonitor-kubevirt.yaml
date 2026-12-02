@@ -1,0 +1,19 @@
+# KubeVirt's metrics, including each VM's guest memory and vCPU use (kubevirt_vmi_*), from the
+# Service its operator creates in front of virt-handler, virt-controller and virt-api. They serve
+# HTTPS with KubeVirt's own self-signed certificates.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kubevirt
+  namespace: kubevirt
+  labels:
+    release: observability
+spec:
+  selector:
+    matchLabels:
+      prometheus.kubevirt.io: "true"
+  endpoints:
+    - port: metrics
+      scheme: https
+      tlsConfig:
+        insecureSkipVerify: true
