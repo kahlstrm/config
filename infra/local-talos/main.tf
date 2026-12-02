@@ -8,7 +8,7 @@ locals {
   # The provider upgrades a node when its running Talos version differs from the image tag.
   rpi5_installer_image   = "ghcr.io/kahlstrm/talos-installer-rpi5:${local.versions.talos}"
   worker_installer_image = data.talos_image_factory_urls.worker.urls.installer
-  # w3 only: the worker image plus Kata Containers.
+  # w2 and w3: the worker image plus Kata Containers.
   kata_worker_installer_image = data.talos_image_factory_urls.kata_worker.urls.installer
 
   control_planes = {
@@ -36,11 +36,11 @@ locals {
     "w2.k8s.kalski.xyz" = {
       ip                  = local.k8s_workers["w2.k8s.kalski.xyz"].ip
       install_disk_serial = local.disk_serials["w2_k8s"]["system"]
-      install_image       = local.worker_installer_image
-      patches = [
+      install_image       = local.kata_worker_installer_image
+      patches = concat([
         # For the local-nvme StorageClass.
         templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "local-storage", disk_serial = local.disk_serials["w2_k8s"]["local_storage"] }),
-      ]
+      ], local.kata_patches)
     }
     # Minisforum MS-01, i5-12600H: a dedicated orb node. Commissioning wipes both
     # disks; see docs/runbooks/minisforum-talos-worker.md.
@@ -49,20 +49,12 @@ locals {
       install_disk_serial = local.disk_serials["w3_k8s"]["system"]
       install_image       = local.kata_worker_installer_image
       wipe_disk_serials   = [local.disk_serials["w3_k8s"]["system"], local.disk_serials["w3_k8s"]["orb_storage"]]
-      patches = [
+      patches = concat([
         file("${path.module}/patches/orb-dedicated-worker.yaml"),
         # CI writes and deletes tens of GB a day here.
         file("${path.module}/patches/filesystem-trim.yaml"),
         file("${path.module}/patches/single-process-oom-worker.yaml"),
-        file("${path.module}/patches/kata-pool-worker.yaml"),
-        yamlencode({ machine = { files = [
-          for name in ["kata-pool", "kata-pool-reclaim"] : {
-            op          = "create"
-            path        = "/var/etc/${name}/configuration.toml"
-            permissions = 420 # 0o644
-            content     = file("${path.module}/kata/${name}.configuration.toml")
-          }
-        ] } }),
+        ], local.kata_patches, [
         # For orb thread disks, with XFS project quotas.
         yamlencode(merge(
           yamldecode(templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "orb-storage", disk_serial = local.disk_serials["w3_k8s"]["orb_storage"] })),
@@ -70,9 +62,25 @@ locals {
           # Without noexec, so nested containers can run from this volume.
           { mount = { secure = false } },
         )),
-      ]
+      ])
     }
   }
+
+  # Kata's runtime handlers, their configuration files and the label their RuntimeClasses select.
+  kata_patches = [
+    file("${path.module}/patches/kata-pool-worker.yaml"),
+    yamlencode({ machine = {
+      nodeLabels = { "katalyst.build/kata" = "true" }
+      files = [
+        for name in ["kata-pool", "kata-pool-reclaim", "kata-pool-m512"] : {
+          op          = "create"
+          path        = "/var/etc/${name}/configuration.toml"
+          permissions = 420 # 0o644
+          content     = file("${path.module}/kata/${name}.configuration.toml")
+        }
+      ]
+    } }),
+  ]
 
   controlplane_patches = [
     file("${path.module}/patches/openebs-controlplane.yaml"),
