@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - machines/klusse-w1.nix
-      - machines/klusse-w2.nix
       - modules/klusse-runner/**
       - modules/amp-runner.nix
       - modules/agents/vm/store*
@@ -16,7 +15,6 @@ on:
   pull_request:
     paths:
       - machines/klusse-w1.nix
-      - machines/klusse-w2.nix
       - modules/klusse-runner/**
       - modules/amp-runner.nix
       - modules/agents/vm/store*
@@ -51,7 +49,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       matrix:
-        machine: [klusse-w1, klusse-w2]
+        machine: [klusse-w1]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
@@ -101,7 +99,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        machine: [klusse-w1, klusse-w2]
+        machine: [klusse-w1]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
