@@ -1,6 +1,7 @@
-# For workers on the kata_worker schematic: the runtime handlers kata-pool and
-# kata-pool-reclaim. main.tf adds their configuration files from ../kata/ under /var,
-# where Talos creates machine files. They differ only in reclaim_guest_freed_memory.
+# For workers on the kata_worker schematic: the runtime handlers kata-pool, kata-pool-reclaim
+# and kata-pool-m512. main.tf adds their configuration files from ../kata/ under /var, where
+# Talos creates machine files. kata-pool-reclaim differs from kata-pool only in
+# reclaim_guest_freed_memory, kata-pool-m512 only in default_memory.
 ---
 apiVersion: v1alpha1
 kind: CRICustomizationConfig
@@ -25,3 +26,15 @@ content: |
     pod_annotations = []
   [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-reclaim.options]
     ConfigPath = "/var/etc/kata-pool-reclaim/configuration.toml"
+---
+apiVersion: v1alpha1
+kind: CRICustomizationConfig
+name: kata-pool-m512
+content: |
+  [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-m512]
+    runtime_type = "io.containerd.kata.v2"
+    privileged_without_host_devices = true
+    privileged_without_host_devices_all_devices_allowed = true
+    pod_annotations = []
+  [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-m512.options]
+    ConfigPath = "/var/etc/kata-pool-m512/configuration.toml"
