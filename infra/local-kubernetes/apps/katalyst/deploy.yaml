@@ -37,6 +37,17 @@ spec:
           value:
             - ip: 10.96.0.20
               hostnames: [s3.kube.kalski.xyz]
+        # w2 is becoming a dedicated CI pool node; the one-shot Job stays off it.
+        - op: add
+          path: /spec/template/spec/affinity
+          value:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values: [w2]
 ---
 # What the artifact's deploy/job.yaml substitutes.
 apiVersion: v1
