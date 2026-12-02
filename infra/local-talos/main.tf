@@ -8,7 +8,7 @@ locals {
   # The provider upgrades a node when its running Talos version differs from the image tag.
   rpi5_installer_image   = "ghcr.io/kahlstrm/talos-installer-rpi5:${local.versions.talos}"
   worker_installer_image = data.talos_image_factory_urls.worker.urls.installer
-  # w2 and w3: the worker image plus Kata Containers.
+  # The pool nodes: the worker image plus Kata Containers.
   kata_worker_installer_image = data.talos_image_factory_urls.kata_worker.urls.installer
 
   control_planes = {
@@ -33,43 +33,25 @@ locals {
         templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "local-storage", disk_serial = local.disk_serials["w1_k8s"]["local_storage"] }),
       ]
     }
-    "w2.k8s.kalski.xyz" = {
-      ip                  = local.k8s_workers["w2.k8s.kalski.xyz"].ip
-      install_disk_serial = local.disk_serials["w2_k8s"]["system"]
+  }
+
+  # Dedicated pool nodes: w3, a Minisforum MS-01 (i5-12600H), and w2. Commissioning wipes their
+  # system and orb-storage disks; see docs/runbooks/minisforum-talos-worker.md.
+  pool_workers = {
+    for hostname in ["w2.k8s.kalski.xyz", "w3.k8s.kalski.xyz"] : hostname => {
+      ip                  = local.k8s_workers[hostname].ip
+      install_disk_serial = local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"]
       install_image       = local.kata_worker_installer_image
-      patches = concat([
-        # For the local-nvme StorageClass.
-        templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "local-storage", disk_serial = local.disk_serials["w2_k8s"]["local_storage"] }),
-        ], local.kata_patches, [
-        file("${path.module}/patches/kata-bench-worker.yaml"),
-        # Huge pages for one kata-pool-hp guest; overrides openebs-worker.yaml's count.
-        yamlencode({ machine = { sysctls = { "vm.nr_hugepages" = "5632" } } }),
-        yamlencode({ machine = { files = [
-          for name in ["kata-pool-meta", "kata-pool-hp"] : {
-            op          = "create"
-            path        = "/var/etc/${name}/configuration.toml"
-            permissions = 420 # 0o644
-            content     = file("${path.module}/kata/${name}.configuration.toml")
-          }
-        ] } }),
-      ])
-    }
-    # Minisforum MS-01, i5-12600H: a dedicated orb node. Commissioning wipes both
-    # disks; see docs/runbooks/minisforum-talos-worker.md.
-    "w3.k8s.kalski.xyz" = {
-      ip                  = local.k8s_workers["w3.k8s.kalski.xyz"].ip
-      install_disk_serial = local.disk_serials["w3_k8s"]["system"]
-      install_image       = local.kata_worker_installer_image
-      wipe_disk_serials   = [local.disk_serials["w3_k8s"]["system"], local.disk_serials["w3_k8s"]["orb_storage"]]
+      wipe_disk_serials   = [local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"], local.disk_serials["${split(".", hostname)[0]}_k8s"]["orb_storage"]]
       patches = concat([
         file("${path.module}/patches/orb-dedicated-worker.yaml"),
         # CI writes and deletes tens of GB a day here.
         file("${path.module}/patches/filesystem-trim.yaml"),
         file("${path.module}/patches/single-process-oom-worker.yaml"),
         ], local.kata_patches, [
-        # For orb thread disks, with XFS project quotas.
+        # For orb thread disks and CI scratch, with XFS project quotas.
         yamlencode(merge(
-          yamldecode(templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "orb-storage", disk_serial = local.disk_serials["w3_k8s"]["orb_storage"] })),
+          yamldecode(templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "orb-storage", disk_serial = local.disk_serials["${split(".", hostname)[0]}_k8s"]["orb_storage"] })),
           yamldecode(file("${path.module}/templates/project-quota.yaml")),
           # Without noexec, so nested containers can run from this volume.
           { mount = { secure = false } },
@@ -144,7 +126,7 @@ module "cluster" {
   kubernetes_version   = local.versions.kubernetes
   bootstrap_node       = "c1.k8s.kalski.xyz"
   control_planes       = local.control_planes
-  workers              = local.workers
+  workers              = merge(local.workers, local.pool_workers)
   cni                  = var.cni
   cilium_manifest      = file("${path.module}/manifests/cilium.yaml")
   controlplane_patches = local.controlplane_patches
