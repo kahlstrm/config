@@ -6,7 +6,7 @@ resources:
   # The root credential. A later credential issuer that creates one user per thread runs in
   # this namespace and signs rustfs's admin API with it.
   - rustfs-admin.sops.yaml
-  # The proof of concept's key; compute-runners/katalyst-s3.sops.yaml holds the same key.
+  # The proof of concept's key.
   - katalyst-poc-key.sops.yaml
   # The self-hosted deployment's keys; katalyst/ holds the same fleet keys, and the issuer's
   # secret as KATALYST_STORAGE_ADMIN_SECRET in its vars.json.

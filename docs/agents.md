@@ -23,13 +23,10 @@ that needs the LAN goes to an Amp runner on the machine it concerns:
   which all runners share, so revoking it stops every runner. Its threads can
   read the VM's credentials, that token included, and use its network exceptions
   ([the compute runners ADR](../infra/docs/adr/2026-11-14-temporary-compute-runners.md)).
-- **klusse-w2**, a temporary runner in a KubeVirt VM on klusse's w2, works the
+- **klusse-w1**, a temporary runner in a KubeVirt VM on klusse's w1, works the
   same way with the same token, but reaches only the internet: public HTTP and
   HTTPS and two public DNS resolvers. It starts only after its boot-time
-  isolation check passes (`modules/klusse-runner`). It is shared with the
-  workspace and serves portals, so workspace members' threads get root there
-  and can read the account's token.
-- **klusse-w1**, the same kind of runner on klusse's w1, is personal and serves
+  isolation check passes (`modules/klusse-runner`). It is personal and serves
   no portals. It also runs self-hosted orbs, as the provider `klusse-w1` of
   the account and `klusse-w1-workspace` of its workspace: each orb is a Docker container in the VM,
   which keeps its files but not its processes when it pauses. Workspace
