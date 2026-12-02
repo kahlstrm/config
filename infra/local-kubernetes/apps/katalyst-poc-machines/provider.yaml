@@ -36,75 +36,12 @@ subjects:
     name: katalyst-provider
 ---
 # The dispatcher's settings (control-plane/deploy/kubernetes/ in KatalystSoftware/katalyst); unset
-# ones keep its defaults. No host aliases: everything this tenant reaches is public.
+# ones keep its defaults. No host aliases: everything this tenant reaches is public. The machine
+# image is not here: it follows katalyst's newest green main build (rolling.yaml).
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: katalyst-dispatcher
 data:
   KATALYST_CONTROL_PLANE_URL: https://poc.katalyst.build
-  KATALYST_KUBERNETES_IMAGE: ghcr.io/katalystsoftware/katalyst-machine:274fcd878ec77cb809288d63c2fd66520923df2f
   KATALYST_KUBERNETES_IMAGE_PULL_SECRET: ghcr-pull
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: katalyst-provider
-spec:
-  replicas: 1
-  # One provider at a time: a second process on the same token gets a 409.
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: katalyst-provider
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: katalyst-provider
-    spec:
-      serviceAccountName: katalyst-provider
-      # Needs user namespaces on the node (local-talos/patches/userns-worker.yaml).
-      hostUsers: false
-      terminationGracePeriodSeconds: 90
-      enableServiceLinks: false
-      imagePullSecrets:
-        - name: ghcr-pull
-      # Cluster DNS: the dispatcher reaches the API at kubernetes.default.svc.
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 65532
-        runAsGroup: 65532
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: provider
-          image: ghcr.io/katalystsoftware/katalyst-provider:274fcd878ec77cb809288d63c2fd66520923df2f
-          envFrom:
-            - configMapRef:
-                name: katalyst-dispatcher
-          env:
-            - name: KATALYST_PROVIDER_TOKEN_FILE
-              value: /run/katalyst/provider-token
-          volumeMounts:
-            - name: token
-              mountPath: /run/katalyst
-              readOnly: true
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              memory: 512Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: [ALL]
-      volumes:
-        - name: token
-          secret:
-            secretName: katalyst-provider-token
-            items:
-              - key: provider-token
-                path: provider-token

@@ -1,0 +1,103 @@
+# The provider and its machines follow katalyst's newest green main build, with no pin to bump:
+# katalyst's CI tags each green main build's two images with a semver version,
+# 0.<first-parent height on main>.0 (docs/design/ci.md D6 in KatalystSoftware/katalyst).
+# flux-operator reads the highest version every 5 minutes, and the ResourceSet renders the
+# provider with it, so a new version rolls the provider, and machines started after it run the
+# same build. Nothing writes to this repository. To hold a build, pin the semver range to it.
+#
+# With no version in the registry the input is empty and the ResourceSet prunes the provider, so
+# this needs katalyst's first tagged build in GHCR before it is applied.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: katalyst-main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 5m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/katalystsoftware/katalyst-provider
+  secretRef:
+    name: ghcr-pull
+  filter:
+    semver: ">=0.0.0"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: katalyst-provider
+spec:
+  inputsFrom:
+    - kind: ResourceSetInputProvider
+      name: katalyst-main
+  resources:
+    # Named apart from the Deployment this file replaced, so the Kustomization's prune of that one
+    # never deletes this one.
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: katalyst-provider-main
+        namespace: katalyst-poc-machines
+      spec:
+        replicas: 1
+        # One provider at a time: a second process on the same token gets a 409.
+        strategy:
+          type: Recreate
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: katalyst-provider
+            app.kubernetes.io/instance: main
+        template:
+          metadata:
+            labels:
+              app.kubernetes.io/name: katalyst-provider
+              app.kubernetes.io/instance: main
+          spec:
+            serviceAccountName: katalyst-provider
+            # Needs user namespaces on the node (local-talos/patches/userns-worker.yaml).
+            hostUsers: false
+            terminationGracePeriodSeconds: 90
+            enableServiceLinks: false
+            imagePullSecrets:
+              - name: ghcr-pull
+            # Cluster DNS: the dispatcher reaches the API at kubernetes.default.svc.
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65532
+              runAsGroup: 65532
+              seccompProfile:
+                type: RuntimeDefault
+            containers:
+              - name: provider
+                # The version's tag, held to the digest read with it.
+                image: ghcr.io/katalystsoftware/katalyst-provider:<< inputs.tag >>@<< inputs.digest >>
+                envFrom:
+                  - configMapRef:
+                      name: katalyst-dispatcher
+                env:
+                  - name: KATALYST_KUBERNETES_IMAGE
+                    value: ghcr.io/katalystsoftware/katalyst-machine:<< inputs.tag >>
+                  - name: KATALYST_PROVIDER_TOKEN_FILE
+                    value: /run/katalyst/provider-token
+                volumeMounts:
+                  - name: token
+                    mountPath: /run/katalyst
+                    readOnly: true
+                resources:
+                  requests:
+                    cpu: 50m
+                    memory: 128Mi
+                  limits:
+                    memory: 512Mi
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop: [ALL]
+            volumes:
+              - name: token
+                secret:
+                  secretName: katalyst-provider-token
+                  items:
+                    - key: provider-token
+                      path: provider-token
