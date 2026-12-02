@@ -1,0 +1,29 @@
+# Privileged pods here are root on their node, so they may only run on the Kata nodes.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kata-bench-nodes
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kata-bench
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  validations:
+    - expression: >-
+        has(object.spec.nodeSelector) && object.spec.nodeSelector.exists(k, k == 'katalyst.build/kata') &&
+        object.spec.nodeSelector['katalyst.build/kata'] == 'true' && !has(object.spec.nodeName)
+      message: kata-bench pods must select katalyst.build/kata=true and must not set nodeName.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kata-bench-nodes
+spec:
+  policyName: kata-bench-nodes
+  validationActions: [Deny]
