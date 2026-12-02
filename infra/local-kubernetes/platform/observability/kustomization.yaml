@@ -23,4 +23,5 @@ resources:
   - prometheusrule-wan-loss.yaml
   - scrapeconfig-pannu.yaml
   - scrapeconfig-zima.yaml
+  - servicemonitor-kubevirt.yaml
   - smartctl-exporter.yaml
