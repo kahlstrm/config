@@ -1,4 +1,5 @@
-# Runtime classes for w3's kata-pool handlers. The overheads are working values, not decided.
+# Runtime classes for the kata-pool handlers on the nodes labelled katalyst.build/kata (local-talos).
+# The overheads are working values, not decided.
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
@@ -10,7 +11,7 @@ overhead:
     cpu: 250m
 scheduling:
   nodeSelector:
-    kubernetes.io/hostname: w3
+    katalyst.build/kata: "true"
   tolerations:
     - key: orbs.kalski.xyz/pool
       operator: Equal
@@ -28,7 +29,25 @@ overhead:
     cpu: 250m
 scheduling:
   nodeSelector:
-    kubernetes.io/hostname: w3
+    katalyst.build/kata: "true"
+  tolerations:
+    - key: orbs.kalski.xyz/pool
+      operator: Equal
+      value: dedicated
+      effect: NoSchedule
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: kata-pool-m512
+handler: kata-pool-m512
+overhead:
+  podFixed:
+    memory: 2560Mi
+    cpu: 250m
+scheduling:
+  nodeSelector:
+    katalyst.build/kata: "true"
   tolerations:
     - key: orbs.kalski.xyz/pool
       operator: Equal
