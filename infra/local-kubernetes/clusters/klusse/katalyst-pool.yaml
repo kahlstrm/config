@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/KatalystSoftware/katalyst
   ref:
-    commit: "ed345fc36fafcfc5b27db16b1c3f7fb2c133707d"
+    commit: "81fb384a7947171d8666b7084dc57c7b57a59378"
   interval: 10m
   secretRef:
     name: katalyst-deploy-key
@@ -72,12 +72,12 @@ spec:
           value: https://github.com/KatalystSoftware/katalyst
         - op: replace
           path: /spec/values/maxRunners
-          value: 0
+          value: 2
         - op: test
-          path: /spec/values/template/spec/volumes/3/name
+          path: /spec/values/template/spec/volumes/4/name
           value: docker-data
         - op: replace
-          path: /spec/values/template/spec/volumes/3/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
+          path: /spec/values/template/spec/volumes/4/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
           value: 30Gi
         - op: replace
           path: /spec/suspend
