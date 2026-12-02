@@ -66,11 +66,15 @@ spec:
             - |
               set -eu -o pipefail
               [ -e /data/.handoff-from-w2 ] && exit 0
+              # A copy this container started and did not finish, also one a kill cut short.
+              if [ -e /data/.handoff-in-progress ]; then find /data -mindepth 1 -delete; fi
               if [ -n "$(ls -A /data)" ]; then echo "/data is not empty and was not handed off" >&2; exit 1; fi
-              listing() { cd /data && find . -type f ! -name .handoff-from-w2 -exec stat -c %s/%n {} + | sort | sha256sum; }
+              touch /data/.handoff-in-progress
+              listing() { cd /data && find . -type f ! -name '.handoff-*' -exec stat -c %s/%n {} + | sort | sha256sum; }
               want=$(socat -u TCP:rustfs-handoff:9101 -)
               if socat -u TCP:rustfs-handoff:9100 - | tar -C /data -xf - && [ -n "$want" ] && [ "$(listing)" = "$want" ]; then
                 touch /data/.handoff-from-w2
+                rm /data/.handoff-in-progress
                 echo "handed off: $want"
               else
                 echo "the handoff failed or does not match; emptying /data" >&2
@@ -243,7 +247,7 @@ spec:
             - sh
             - -c
             - |
-              socat TCP-LISTEN:9101,reuseaddr,fork SYSTEM:"cd /data && find . -type f ! -name .handoff-from-w2 -exec stat -c %s/%n {} + | sort | sha256sum" &
+              socat TCP-LISTEN:9101,reuseaddr,fork SYSTEM:"cd /data && find . -type f ! -name .handoff-* -exec stat -c %s/%n {} + | sort | sha256sum" &
               exec socat TCP-LISTEN:9100,reuseaddr,fork SYSTEM:"tar -C /data -cf - ."
           ports:
             - {name: tar, containerPort: 9100}
@@ -276,3 +280,22 @@ spec:
   ports:
     - {name: tar, port: 9100, targetPort: tar}
     - {name: listing, port: 9101, targetPort: listing}
+---
+# The handoff serves the raw drive without S3's authentication: only rustfs's own pod reaches it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rustfs-handoff
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rustfs-handoff
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rustfs
+      ports:
+        - {protocol: TCP, port: 9100}
+        - {protocol: TCP, port: 9101}
