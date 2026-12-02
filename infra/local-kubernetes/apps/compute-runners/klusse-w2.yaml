@@ -22,7 +22,8 @@ kind: VirtualMachine
 metadata:
   name: klusse-w2
 spec:
-  runStrategy: Always
+  # Halted while w2 hosts Kata measurements; set back to Always to restart it with its disk.
+  runStrategy: Halted
   template:
     metadata:
       labels:
