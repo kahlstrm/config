@@ -9,3 +9,4 @@ resources:
   - ghcr-pull.yaml
   - katalyst-provider-token.yaml
   - provider.yaml
+  - rolling.yaml
