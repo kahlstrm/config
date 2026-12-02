@@ -54,6 +54,9 @@ spec:
         delete_request_store: filesystem
     singleBinary:
       replicas: 1
+      # Off the pool nodes: its claim is on w1's local-storage disk.
+      nodeSelector:
+        kubernetes.io/hostname: w1
       persistence:
         storageClass: local-storage
         size: 50Gi
