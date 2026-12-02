@@ -58,10 +58,10 @@ spec:
       patch: |
         - op: replace
           path: /spec/hard/requests.memory
-          value: 32Gi
+          value: 48Gi
         - op: replace
           path: /spec/hard/limits.memory
-          value: 32Gi
+          value: 48Gi
     - target:
         kind: HelmRelease
         name: klusse-katalyst
@@ -107,6 +107,51 @@ spec:
               operator: Equal
               value: dedicated
               effect: NoSchedule
+    # The Kata runner set, on the pool nodes labelled for Kata.
+    - target:
+        kind: HelmRelease
+        name: klusse-katalyst-kata
+        namespace: ci-runners
+      patch: |
+        - op: replace
+          path: /spec/values/githubConfigUrl
+          value: https://github.com/KatalystSoftware/katalyst
+        - op: replace
+          path: /spec/values/githubConfigSecret
+          value: pool-github-app
+        - op: replace
+          path: /spec/values/maxRunners
+          value: 1
+        - op: replace
+          path: /spec/values/template/spec/runtimeClassName
+          value: kata-pool-m512
+        - op: replace
+          path: /spec/values/template/spec/initContainers/0/image
+          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
+        - op: replace
+          path: /spec/values/template/spec/containers/0/image
+          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
+        - op: test
+          path: /spec/values/template/spec/volumes/4/name
+          value: docker-data
+        - op: replace
+          path: /spec/values/template/spec/volumes/4/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
+          value: 30Gi
+        - op: add
+          path: /spec/values/template/spec/nodeSelector
+          value:
+            orbs.kalski.xyz/pool: dedicated
+            katalyst.build/kata: "true"
+        - op: add
+          path: /spec/values/template/spec/tolerations
+          value:
+            - key: orbs.kalski.xyz/pool
+              operator: Equal
+              value: dedicated
+              effect: NoSchedule
+        - op: replace
+          path: /spec/suspend
+          value: false
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
