@@ -1,4 +1,4 @@
-# The self-hosted deployment's celld fleet, on w1 now that w2 is a pool node. They run whatever
+# The self-hosted deployment's celld fleet: one node on w1, now that w2 is a pool node. It runs whatever
 # version deploy/current.json in the fleet bucket names and adopt a new one within 30 s without
 # a restart, so a deploy (deploy.yaml) never rolls these pods. The nodes find each other
 # through leases in the bucket, so the Service is only the front for Traefik. Writes are
@@ -10,7 +10,7 @@ metadata:
   name: celld
 spec:
   serviceName: celld
-  replicas: 2
+  replicas: 1
   podManagementPolicy: Parallel
   selector:
     matchLabels:

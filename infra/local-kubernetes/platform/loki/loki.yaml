@@ -57,6 +57,10 @@ spec:
       # Off the pool nodes: its claim is on w1's local-storage disk.
       nodeSelector:
         kubernetes.io/hostname: w1
+      # A request, so w1's scheduler budgets it next to klusse-w1.
+      resources:
+        requests:
+          memory: 512Mi
       persistence:
         storageClass: local-storage
         size: 50Gi
