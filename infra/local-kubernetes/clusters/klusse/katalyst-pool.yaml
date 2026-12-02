@@ -52,19 +52,6 @@ spec:
   deletionPolicy: Orphan
   patches:
     - target:
-        kind: RuntimeClass
-      patch: |
-        - op: add
-          path: /scheduling
-          value:
-            nodeSelector:
-              orbs.kalski.xyz/pool: dedicated
-            tolerations:
-              - key: orbs.kalski.xyz/pool
-                operator: Equal
-                value: dedicated
-                effect: NoSchedule
-    - target:
         kind: ResourceQuota
         name: ci-runners
         namespace: ci-runners
@@ -75,14 +62,6 @@ spec:
         - op: replace
           path: /spec/hard/limits.memory
           value: 32Gi
-    - target:
-        kind: HelmRelease
-        name: klusse
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigUrl
-          value: https://github.com/KatalystSoftware/pool-canary
     - target:
         kind: HelmRelease
         name: klusse-katalyst
@@ -105,7 +84,7 @@ spec:
           value: false
     - target:
         kind: HelmRelease
-        name: klusse|klusse-katalyst
+        name: klusse-katalyst
         namespace: ci-runners
       patch: |
         - op: replace
