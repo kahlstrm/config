@@ -1,5 +1,5 @@
 # The self-hosted Katalyst deployment, after the apps layer (rustfs) and outside it: each of
-# these stays unready until its secrets and images exist (the GHCR token, the Anthropic key,
+# these stays unready until its secrets and images exist (the GHCR token,
 # the provider's image and token, and for the providers, which run with `hostUsers: false`, the
 # workers' user-namespace sysctl from local-talos/patches/userns-worker.yaml), and nothing waits
 # on them, so the other layers stay healthy.
