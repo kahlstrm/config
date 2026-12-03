@@ -76,9 +76,11 @@ locals {
     }
   }
 
-  # Kata's runtime handlers, their configuration files and the label their RuntimeClasses select.
+  # Kata's runtime handlers, their configuration files and the label their RuntimeClasses select,
+  # and the kubelet gate that makes their RuntimeClass overhead count once.
   kata_patches = [
     file("${path.module}/patches/kata-pool-worker.yaml"),
+    file("${path.module}/patches/pod-overhead-once-worker.yaml"),
     yamlencode({ machine = {
       nodeLabels = { "katalyst.build/kata" = "true" }
       files = [
