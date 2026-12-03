@@ -180,12 +180,12 @@ block_device_driver = "virtio-blk"
 
 # Specifies cache-related options will be set to block devices or not.
 # Default false
-block_device_cache_set = false
+block_device_cache_set = true
 
 # Specifies cache-related options for block devices.
 # Denotes whether use of O_DIRECT (bypass the host page cache) is enabled.
 # Default false
-block_device_cache_direct = false
+block_device_cache_direct = true
 
 # Reclaim guest freed memory.
 # Enabling this will result in the VM balloon device having f_reporting=on set.
