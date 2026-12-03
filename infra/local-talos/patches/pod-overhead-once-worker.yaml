@@ -1,0 +1,13 @@
+# Kubernetes v1.37 counts a running pod's RuntimeClass overhead twice, in the scheduler and in the
+# kubelet's admission: the kubelet writes the overhead into the pod's status.allocatedResources,
+# and both then add spec.overhead to it again (kubernetes/kubernetes#139627, fixed for v1.38 by
+# #144295). With this gate off the kubelet does not write the pod-level status fields, so the
+# overhead counts once: for a pod already running, once the restarted kubelet has cleared them.
+# The node also stops advertising in-place resize of pod-level resources, so the API server
+# refuses such a resize for its pods. For workers whose pods use a RuntimeClass with an overhead
+# (Kata). Remove it once Kubernetes is at v1.38. The kubelet restarts; no reboot is expected.
+machine:
+  kubelet:
+    extraConfig:
+      featureGates:
+        InPlacePodLevelResourcesVerticalScaling: false
