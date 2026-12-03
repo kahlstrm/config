@@ -5,7 +5,8 @@
 # overhead counts once: for a pod already running, once the restarted kubelet has cleared them.
 # The node also stops advertising in-place resize of pod-level resources, so the API server
 # refuses such a resize for its pods. For workers whose pods use a RuntimeClass with an overhead
-# (Kata). Remove it once Kubernetes is at v1.38. The kubelet restarts; no reboot is expected.
+# (Kata). Remove it when Kubernetes is upgraded to v1.38.0 (README.md, OS Upgrades). The kubelet
+# restarts; no reboot is expected.
 machine:
   kubelet:
     extraConfig:
