@@ -1,5 +1,6 @@
 # Measurement-only handlers for w2 until its wipe: kata-pool-meta differs from kata-pool only in
-# virtio_fs_cache, kata-pool-hp only in enable_hugepages. main.tf adds their configuration files.
+# virtio_fs_cache, kata-pool-hp in enable_hugepages and sandbox_cgroup_only, so its VMM runs outside
+# the pod's hugetlb limit. main.tf adds their configuration files.
 ---
 apiVersion: v1alpha1
 kind: CRICustomizationConfig
