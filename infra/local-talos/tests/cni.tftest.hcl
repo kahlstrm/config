@@ -1,5 +1,5 @@
-# The cni variable as local-talos passes it to the cluster, and w3's
-# orb-storage volume. Renders real machine configurations offline: Google is mocked, the
+# The cni variable as local-talos passes it to the cluster, and the pool nodes'
+# orb-storage volumes. Renders real machine configurations offline: Google is mocked, the
 # networking state and the image factory are given, and nothing that contacts
 # a node runs.
 mock_provider "google" {}
@@ -99,9 +99,9 @@ run "default_stays_on_flannel" {
 }
 
 # w1 installs the plain worker image and declares no extra runtime handler; w2 and
-# w3 install the Kata image with the kata-pool handlers (w2 also the measurement variants), their configuration files
+# w3 install the Kata image with the kata-pool handlers, their configuration files
 # and the label the RuntimeClasses select. Every worker keeps the containerd
-# customization file, and only w3's user volume has project quotas and allows exec.
+# customization file, and only the pool nodes' (w2's and w3's) user volumes have project quotas and allow exec.
 run "w3_orb_storage" {
   command = apply
 
@@ -113,12 +113,7 @@ run "w3_orb_storage" {
         [for doc in split("\n---\n", nonsensitive(config)) : yamldecode(doc).name if try(yamldecode(doc).kind, "") == "CRICustomizationConfig"],
         sort([for f in try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.files, []) : f.path if startswith(f.path, "/var/etc/kata-pool") || f.path == "/etc/cri/conf.d/20-customization.part"]),
         try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.nodeLabels["katalyst.build/kata"], null),
-        ]) == jsonencode(hostname == "w2.k8s.kalski.xyz" ? [
-        "factory.talos.dev/metal-installer/kata-schematic:v1.14.6",
-        ["kata-pool", "kata-pool-reclaim", "kata-pool-m512", "kata-pool-meta", "kata-pool-hp"],
-        ["/etc/cri/conf.d/20-customization.part", "/var/etc/kata-pool-hp/configuration.toml", "/var/etc/kata-pool-m512/configuration.toml", "/var/etc/kata-pool-meta/configuration.toml", "/var/etc/kata-pool-reclaim/configuration.toml", "/var/etc/kata-pool/configuration.toml"],
-        "true",
-        ] : hostname == "w3.k8s.kalski.xyz" ? [
+        ]) == jsonencode(hostname != "w1.k8s.kalski.xyz" ? [
         "factory.talos.dev/metal-installer/kata-schematic:v1.14.6",
         ["kata-pool", "kata-pool-reclaim", "kata-pool-m512"],
         ["/etc/cri/conf.d/20-customization.part", "/var/etc/kata-pool-m512/configuration.toml", "/var/etc/kata-pool-reclaim/configuration.toml", "/var/etc/kata-pool/configuration.toml"],
@@ -126,36 +121,45 @@ run "w3_orb_storage" {
       ] : ["factory.talos.dev/metal-installer/schematic:v1.14.6", [], ["/etc/cri/conf.d/20-customization.part"], null])
       if startswith(hostname, "w")
     ])
-    error_message = "w1 must install the plain worker image without a CRICustomizationConfig; w2 and w3 must install the Kata image with the kata-pool, kata-pool-reclaim and kata-pool-m512 handlers (w2 also kata-pool-meta and kata-pool-hp), their configuration files and the katalyst.build/kata label, and every worker must keep the containerd customization file."
+    error_message = "w1 must install the plain worker image without a CRICustomizationConfig; w2 and w3 must install the Kata image with the kata-pool, kata-pool-reclaim and kata-pool-m512 handlers, their configuration files and the katalyst.build/kata label, and every worker must keep the containerd customization file."
   }
 
-  # Only w3's user volume has project quotas and allows exec, and it keeps its disk selector.
+  # Only the pool nodes' user volumes have project quotas and allow exec, and they keep their disk selector.
   assert {
     condition = alltrue([
       for hostname, config in module.cluster.machine_configurations :
-      jsonencode([for doc in split("\n---\n", nonsensitive(config)) : [try(yamldecode(doc).filesystem.projectQuotaSupport, false), can(yamldecode(doc).provisioning.diskSelector.match), try(yamldecode(doc).mount.secure, true)] if try(yamldecode(doc).kind, "") == "UserVolumeConfig"]) == jsonencode([[hostname == "w3.k8s.kalski.xyz", true, hostname != "w3.k8s.kalski.xyz"]])
+      jsonencode([for doc in split("\n---\n", nonsensitive(config)) : [try(yamldecode(doc).filesystem.projectQuotaSupport, false), can(yamldecode(doc).provisioning.diskSelector.match), try(yamldecode(doc).mount.secure, true)] if try(yamldecode(doc).kind, "") == "UserVolumeConfig"]) == jsonencode([[hostname != "w1.k8s.kalski.xyz", true, hostname == "w1.k8s.kalski.xyz"]])
       if startswith(hostname, "w")
     ])
-    error_message = "Each worker must have one user volume with its disk selector, and only w3's may have projectQuotaSupport and mount.secure false."
+    error_message = "Each worker must have one user volume with its disk selector, and only w2's and w3's may have projectQuotaSupport and mount.secure false."
   }
 
-  # Only w3 trims, weekly.
+  # Only w2's orb-storage disk is the volume group `pool`, with orb-storage on its 160GiB logical volume.
   assert {
     condition = alltrue([
       for hostname, config in module.cluster.machine_configurations :
-      jsonencode([for doc in split("\n---\n", nonsensitive(config)) : try(yamldecode(doc).interval, "") if try(yamldecode(doc).kind, "") == "FilesystemTrimConfig"]) == jsonencode(hostname == "w3.k8s.kalski.xyz" ? ["168h0m0s"] : [])
+      jsonencode([for doc in split("\n---\n", nonsensitive(config)) : [yamldecode(doc).kind, yamldecode(doc).name, try(yamldecode(doc).provisioning.maxSize, null)] if contains(["LVMVolumeGroupConfig", "LVMLogicalVolumeConfig"], try(yamldecode(doc).kind, ""))]) == jsonencode(hostname == "w2.k8s.kalski.xyz" ? [["LVMVolumeGroupConfig", "pool", null], ["LVMLogicalVolumeConfig", "orb-storage", "160GiB"]] : [])
     ])
-    error_message = "Only w3 may have a FilesystemTrimConfig, with a 168h0m0s interval."
+    error_message = "Only w2 may have the LVM volume group pool, with orb-storage as a 160GiB logical volume."
   }
 
-  # Only w3's kubelet kills single processes on OOM, and the patch keeps its taint.
+  # Only the pool nodes trim, weekly.
   assert {
     condition = alltrue([
       for hostname, config in module.cluster.machine_configurations :
-      jsonencode([try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.kubelet.extraConfig.singleProcessOOMKill, null), length(try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.kubelet.extraConfig.registerWithTaints, []))]) == jsonencode(hostname == "w3.k8s.kalski.xyz" ? [true, 1] : [null, 0])
+      jsonencode([for doc in split("\n---\n", nonsensitive(config)) : try(yamldecode(doc).interval, "") if try(yamldecode(doc).kind, "") == "FilesystemTrimConfig"]) == jsonencode(contains(["w2.k8s.kalski.xyz", "w3.k8s.kalski.xyz"], hostname) ? ["168h0m0s"] : [])
+    ])
+    error_message = "Only w2 and w3 may have a FilesystemTrimConfig, with a 168h0m0s interval."
+  }
+
+  # Only the pool nodes' kubelets kill single processes on OOM, and the patch keeps their taint.
+  assert {
+    condition = alltrue([
+      for hostname, config in module.cluster.machine_configurations :
+      jsonencode([try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.kubelet.extraConfig.singleProcessOOMKill, null), length(try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.kubelet.extraConfig.registerWithTaints, []))]) == jsonencode(hostname != "w1.k8s.kalski.xyz" ? [true, 1] : [null, 0])
       if startswith(hostname, "w")
     ])
-    error_message = "Only w3's kubelet may set singleProcessOOMKill, and w3 must keep its registerWithTaints."
+    error_message = "Only w2's and w3's kubelets may set singleProcessOOMKill, and both must keep their registerWithTaints."
   }
 
   # Only the Kata workers' kubelets turn off the gate that double counts RuntimeClass overhead.
