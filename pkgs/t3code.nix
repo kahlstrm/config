@@ -53,10 +53,17 @@ else
       });
       # mac_process_identities::reports_the_same_process_group_and_start_second_as_ps
       # invokes `ps` and BSD `date -r`, which are not in the macOS Nix sandbox PATH.
+      # Restore PATH afterwards so shell_cmds' BSD `find` does not shadow GNU find in fixupPhase.
       preCheck =
         (old.preCheck or "")
         + lib.optionalString isDarwin ''
+          _t3SavedPath="$PATH"
           export PATH="${ps}/bin:${darwin.shell_cmds}/bin:$PATH"
+        '';
+      postCheck =
+        (old.postCheck or "")
+        + lib.optionalString isDarwin ''
+          export PATH="$_t3SavedPath"
         '';
     });
   }
