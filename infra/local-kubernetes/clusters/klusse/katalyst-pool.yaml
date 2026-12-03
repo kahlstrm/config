@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/KatalystSoftware/katalyst
   ref:
-    commit: "7d13fc1dcb0f8280950587f27dee1aa9e9137beb"
+    commit: "c0ec820905faf344d60c119a7efec91bc6f7c39f"
   interval: 10m
   secretRef:
     name: katalyst-deploy-key
@@ -50,6 +50,10 @@ spec:
   path: ./deploy/pool
   prune: true
   deletionPolicy: Orphan
+  # Block mode for the Kata set: its disk is a raw ci-disk claim, read by a sidecar the component
+  # inserts at initContainers/0, ahead of dind. Components apply before the patches below.
+  components:
+    - components/kata-block-disk
   patches:
     - target:
         kind: ResourceQuota
@@ -125,18 +129,21 @@ spec:
         - op: replace
           path: /spec/values/template/spec/runtimeClassName
           value: kata-pool-m512
+        - op: test
+          path: /spec/values/template/spec/initContainers/0/name
+          value: disk
         - op: replace
           path: /spec/values/template/spec/initContainers/0/image
+          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
+        - op: test
+          path: /spec/values/template/spec/initContainers/1/name
+          value: dind
+        - op: replace
+          path: /spec/values/template/spec/initContainers/1/image
           value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
         - op: replace
           path: /spec/values/template/spec/containers/0/image
           value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: test
-          path: /spec/values/template/spec/volumes/4/name
-          value: docker-data
-        - op: replace
-          path: /spec/values/template/spec/volumes/4/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
-          value: 60Gi
         - op: add
           path: /spec/values/template/spec/nodeSelector
           value:
