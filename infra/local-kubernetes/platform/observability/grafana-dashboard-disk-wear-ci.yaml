@@ -105,7 +105,7 @@ data:
         },
         {
           "id": 3,
-          "title": "Time spent discarding",
+          "title": "Discard wait (seconds per second)",
           "type": "timeseries",
           "datasource": {
             "type": "prometheus",
@@ -126,11 +126,11 @@ data:
           ],
           "fieldConfig": {
             "defaults": {
-              "unit": "percentunit"
+              "unit": "none"
             },
             "overrides": []
           },
-          "description": "Share of each second spent on discards. A trim that stalls I/O shows here and in the busy panel.",
+          "description": "Summed wait of discard requests per second (node-exporter's discard time). Concurrent requests can push it above 1; a trim that stalls I/O shows here and in the busy panel.",
           "options": {
             "legend": {
               "displayMode": "table",
@@ -197,7 +197,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "smartctl_device_percentage_used * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "expr": "node_drive:smartctl_percentage_used:max",
               "legendFormat": "{{node}} {{model_name}}"
             }
           ],
@@ -236,7 +236,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "smartctl_device_bytes_written * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "expr": "node_drive:smartctl_bytes_written:max",
               "legendFormat": "{{node}} {{model_name}}"
             }
           ],
@@ -274,7 +274,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "smartctl_device_percentage_used / (smartctl_device_bytes_written / 1e12) * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "expr": "node_drive:smartctl_percentage_used:max / (node_drive:smartctl_bytes_written:max / 1e12)",
               "legendFormat": "{{node}} {{model_name}}"
             }
           ],
@@ -313,7 +313,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "node_device:smartctl_wear_points_per_tb:28d * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "expr": "node_drive:smartctl_wear_points_per_tb:28d",
               "legendFormat": "{{node}} {{model_name}}"
             }
           ],

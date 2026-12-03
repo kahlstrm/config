@@ -125,25 +125,41 @@ tests:
         alertname: DiskEnduranceFast
         exp_alerts: []
 
-  - name: wear per host TB over 28 days, only once a TB was written
+  - name: wear per host TB over 28 days follows each drive across a device swap and a new exporter pod
     interval: 1d
     input_series:
-      # 2.3 TB and one point in 28 days.
-      - series: smartctl_device_bytes_written{node="w3", device="nvme1"}
-        values: 25266128896000+82142857142.857x30
-      - series: smartctl_device_percentage_used{node="w3", device="nvme1"}
-        values: 16x14 17x15
-      # 0.5 TB in 28 days: no ratio.
-      - series: smartctl_device_bytes_written{node="w3", device="nvme0"}
-        values: 644596224000+17857142857.143x30
-      - series: smartctl_device_percentage_used{node="w3", device="nvme0"}
-        values: 0x30
+      # The Micron: 2.3 TB and one point in 28 days, nvme1 under pod a, then nvme0 under pod b from day 15.
+      - series: smartctl_device{node="w3", pod="a", device="nvme1", model_name="Micron", serial_number="M1"}
+        values: 1x14 _x15
+      - series: smartctl_device{node="w3", pod="b", device="nvme0", model_name="Micron", serial_number="M1"}
+        values: _x15 1x14
+      - series: smartctl_device_bytes_written{node="w3", pod="a", device="nvme1"}
+        values: 25266128896000+82142857142.857x14 _x15
+      - series: smartctl_device_bytes_written{node="w3", pod="b", device="nvme0"}
+        values: _x15 26498271753142.855+82142857142.857x14
+      - series: smartctl_device_percentage_used{node="w3", pod="a", device="nvme1"}
+        values: 16x14 _x15
+      - series: smartctl_device_percentage_used{node="w3", pod="b", device="nvme0"}
+        values: _x15 17x14
+      # The Kingston, the other way round, 0.5 TB in 28 days: no ratio.
+      - series: smartctl_device{node="w3", pod="a", device="nvme0", model_name="Kingston", serial_number="K1"}
+        values: 1x14 _x15
+      - series: smartctl_device{node="w3", pod="b", device="nvme1", model_name="Kingston", serial_number="K1"}
+        values: _x15 1x14
+      - series: smartctl_device_bytes_written{node="w3", pod="a", device="nvme0"}
+        values: 644596224000+17857142857.143x14 _x15
+      - series: smartctl_device_bytes_written{node="w3", pod="b", device="nvme1"}
+        values: _x15 912453366857.145+17857142857.143x14
+      - series: smartctl_device_percentage_used{node="w3", pod="a", device="nvme0"}
+        values: 0x14 _x15
+      - series: smartctl_device_percentage_used{node="w3", pod="b", device="nvme1"}
+        values: _x15 0x14
     promql_expr_test:
-      - expr: round(node_device:smartctl_wear_points_per_tb:28d * 1000)
+      - expr: round(node_drive:smartctl_wear_points_per_tb:28d * 1000)
         eval_time: 28d
         exp_samples:
-          - labels: '{node="w3", device="nvme1"}'
+          - labels: '{node="w3", model_name="Micron", serial_number="M1"}'
             value: 435
-      - expr: node_device:smartctl_wear_points_per_tb:28d
+      - expr: node_drive:smartctl_wear_points_per_tb:28d
         eval_time: 27d
         exp_samples: []
