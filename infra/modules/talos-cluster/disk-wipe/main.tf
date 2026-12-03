@@ -27,14 +27,19 @@ resource "terraform_data" "this" {
     command     = <<-EOT
       set -euo pipefail
       disks=$(talosctl get disks --insecure -n "$NODE" -o json | jq -s .)
-      # Resolve every serial before wiping any disk.
-      names=()
+      volumes=$(talosctl get discoveredvolumes --insecure -n "$NODE" -o json | jq -s .)
+      # Resolve every serial and partition before wiping anything. Each partition
+      # is wiped before its disk: wiping only the disk clears the partition table
+      # but leaves the filesystem signatures inside, and a logical volume that
+      # later starts at the same offset fails to create on them.
+      targets=()
       for serial in $SERIALS; do
-        names+=("$(jq -er --arg serial "$serial" '[.[] | select(.spec.serial == $serial) | .metadata.id] | if length == 1 then .[0] else error("serial \($serial) matches \(length) disks") end' <<<"$disks")")
+        disk=$(jq -er --arg serial "$serial" '[.[] | select(.spec.serial == $serial) | .metadata.id] | if length == 1 then .[0] else error("serial \($serial) matches \(length) disks") end' <<<"$disks")
+        targets+=($(jq -r --arg disk "$disk" '.[] | select(.spec.type == "partition" and .spec.parent == $disk) | .spec.dev_path | split("/") | last' <<<"$volumes") "$disk")
       done
-      for disk in "$${names[@]}"; do
-        echo "wiping $disk on $NODE"
-        talosctl wipe disk "$disk" --insecure -n "$NODE"
+      for target in "$${targets[@]}"; do
+        echo "wiping $target on $NODE"
+        talosctl wipe disk "$target" --insecure -n "$NODE"
       done
     EOT
   }
