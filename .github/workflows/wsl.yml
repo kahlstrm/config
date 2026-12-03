@@ -1,22 +1,6 @@
 name: Build WSL tarball
 on:
-  pull_request:
-    paths:
-      - flake.nix
-      - flake.lock
-      - Makefile
-      - machines/**
-      - modules/**
-      - lib/**
-      - overlays/**
-      - pkgs/**
-      - config/**
-      - secrets/**
-      # check-flake evaluates every check, including these.
-      - tests/**
-      - infra/local-kubernetes/apps/agent-debug/**
-      - .github/workflows/wsl.yml
-      - .github/actions/secrets-repo/**
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -24,54 +8,42 @@ on:
       - flake.nix
       - flake.lock
       - Makefile
-      - machines/**
-      - modules/**
+      - machines/wsl.nix
       - lib/**
       - overlays/**
       - pkgs/**
+      - modules/shared.nix
+      - modules/packages.nix
+      - modules/codex.nix
+      - modules/nixos/**
+      - modules/nix-config/**
+      - modules/home-manager/**
       - config/**
-      - secrets/**
-      # check-flake evaluates every check, including these.
-      - tests/**
-      - infra/local-kubernetes/apps/agent-debug/**
       - .github/workflows/wsl.yml
-      - .github/actions/secrets-repo/**
 permissions:
   contents: read
 concurrency:
   group: wsl-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check-flake:
+  build-wsl-artifact:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
-      # Agent environment and Steam session workflows build the checks on separate runners.
-      - run: nix flake check --no-build -L
-  build-wsl-artifact:
-    # Pull requests run only check-flake; test-wsl-artifact is skipped with this job.
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Free Disk Space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          # all of these default to true, but feel free to set to
-          # "false" if necessary for your workflow
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android &
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL &
+          sudo docker image prune --all --force &
+          (sudo swapoff -a && sudo rm -f /mnt/swapfile) &
+          wait
+          df -h /
       # No Nix store cache: restoring and saving it took about as long as it saved, and its 3.3 GB evicted other workflows' caches.
-      - uses: nixbuild/nix-quick-install-action@v30
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - run: make wsl
       - name: Upload Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -83,8 +55,11 @@ jobs:
           if-no-files-found: error
   test-wsl-artifact:
     runs-on: windows-latest
-    needs: [check-flake, build-wsl-artifact]
+    needs: [build-wsl-artifact]
     steps:
+      - name: Exclude WSL paths from Windows Defender
+        shell: pwsh
+        run: Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, 'C:\WSL'
       - name: Download Artifact
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:

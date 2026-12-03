@@ -86,6 +86,7 @@ jobs:
               matrix='[{"name":"Unit tests","scenario":"unit","timeout":20},
                        {"name":"NetworkPolicy baseline","scenario":"netpol-baseline","timeout":30},
                        {"name":"Cilium","scenario":"cilium","timeout":30},
+                       {"name":"Cilium API-down","scenario":"cilium-api-down","timeout":30},
                        {"name":"Orb storage","scenario":"orb-storage","timeout":30}]' ;;
             all) matrix=$(jq -c 'map({name: ., scenario: ., timeout: 120})' <<<"$migration") ;;
             *) matrix=$(jq -nc --arg s "$SCENARIO" '[{name: $s, scenario: $s, timeout: 120}]') ;;
@@ -135,6 +136,7 @@ jobs:
           df -h /
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
       - name: Cache Nix store
+        if: matrix.scenario != 'unit'
         uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
         with:
           save: >-
@@ -149,10 +151,12 @@ jobs:
       - name: Test lab helper
         if: matrix.scenario == 'unit'
         run: |
-          nix develop .#talos --command go -C experiments/talos vet ./...
-          nix develop .#talos --command go -C experiments/talos vet -tags=integration ./...
-          nix develop .#talos --command go -C experiments/talos test -count=1 ./...
-          test -z "$(nix develop .#talos --command gofmt -l experiments/talos)"
+          CGO_ENABLED=0 nix shell --inputs-from . nixpkgs#go --command bash -euo pipefail <<'EOF'
+          go -C experiments/talos vet ./...
+          go -C experiments/talos vet -tags=integration ./...
+          go -C experiments/talos test -count=1 ./...
+          test -z "$(gofmt -l experiments/talos)"
+          EOF
       - name: Run integration scenario
         if: matrix.scenario != 'unit'
         run: |

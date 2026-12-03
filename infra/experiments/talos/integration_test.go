@@ -431,14 +431,20 @@ func TestNetpolBaseline(t *testing.T) {
 	b.reachedEveryServer(open)
 }
 
-// TestCilium measures Cilium replacing Flannel, kube-network-policies and kube-proxy.
-func TestCilium(t *testing.T) {
-	b := newBench(t, "cilium", setup{patches: func(t *testing.T, p lab.Production, runRoot string) lab.Patches {
+func newCiliumBench(t *testing.T, scenario string) *bench {
+	t.Helper()
+	b := newBench(t, scenario, setup{patches: func(t *testing.T, p lab.Production, runRoot string) lab.Patches {
 		patches, err := p.Patches(lab.Cilium)
 		must(t, err)
 		return patches.With(lab.Patches{All: []string{"patches/lab.yaml"}, ControlPlane: []string{ciliumPatch(t, t.Context(), p, runRoot, "bootstrap", "")}})
 	}})
 	b.kubectl("", "-n", "kube-system", "rollout", "status", "daemonset/cilium", "--timeout=5m")
+	return b
+}
+
+// TestCilium measures Cilium replacing Flannel, kube-network-policies and kube-proxy.
+func TestCilium(t *testing.T) {
+	b := newCiliumBench(t, "cilium")
 
 	_, policed := b.firstPacket()
 	b.none(policed, "external", firstPacket...)
@@ -482,6 +488,11 @@ func TestCilium(t *testing.T) {
 			t.Errorf("inbound run %d: a server behind default-deny ingress accepted %d connections, the first %s after it started", i+1, result.accepted, result.first)
 		}
 	}
+}
+
+// TestCiliumAPIDown checks pods starting under Cilium while the Kubernetes API is unreachable.
+func TestCiliumAPIDown(t *testing.T) {
+	b := newCiliumBench(t, "cilium-api-down")
 
 	// A pod that starts while the API is unreachable must not reach a denied
 	// address, with Cilium's defaults as production runs it and with a policy
