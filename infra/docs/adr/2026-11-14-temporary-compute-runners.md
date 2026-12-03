@@ -100,5 +100,4 @@ pannu already runs the agents VM: 8 cores, 16 GiB (32 GiB until 2026-11-23),
   as the account, including on its personal runners. Moving it to a workspace
   service account's token would end that. A shared runner may not offer new
   worktrees.
-- Removing a klusse runner's disk needs a PR labelled `allow-destroy` and a
-  manual delete of the retained volume on its node.
+- Removing a klusse runner's disk needs a PR and a manual delete of the retained volume on its node.
