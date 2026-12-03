@@ -16,6 +16,21 @@ locals {
   direct_subnet_cidr   = "10.253.1.0/24"
   relay_stationary_ip  = "10.253.2.1"
   relay_kuberack_ip    = "10.253.2.2"
+  stationary_endpoint  = var.stationary_endpoint != null ? var.stationary_endpoint : routeros_ip_cloud.stationary.dns_name
+}
+
+resource "routeros_ip_cloud" "stationary" {
+  provider             = routeros.stationary
+  ddns_enabled         = "yes"
+  ddns_update_interval = "10m"
+  update_time          = "yes"
+
+  lifecycle {
+    postcondition {
+      condition     = var.stationary_endpoint != null || try(length(trimspace(self.dns_name)) > 0, false)
+      error_message = "MikroTik IP Cloud DDNS has not registered dns_name yet (status: ${coalesce(self.status, "unknown")}). Wait for registration and re-run apply."
+    }
+  }
 }
 
 # --- Outer WireGuard tunnel (stationary -> poenttoe) for zero-trust UDP relay ---
@@ -132,18 +147,23 @@ resource "routeros_interface_wireguard_peer" "kuberack_direct_stationary" {
   name                 = "stationary-direct"
   public_key           = routeros_interface_wireguard.stationary_direct.public_key
   allowed_address      = [local.direct_subnet_cidr, var.stationary_lan_cidr]
-  endpoint_address     = var.stationary_endpoint
-  endpoint_port        = var.stationary_endpoint != null ? "51821" : null
+  endpoint_address     = local.stationary_endpoint
+  endpoint_port        = "51821"
   persistent_keepalive = "25s"
   comment              = "Stationary direct site-to-site"
 }
 
+resource "routeros_wireguard_keys" "breakglass" {
+  provider = routeros.stationary
+  number   = 1
+}
+
 resource "routeros_interface_wireguard_peer" "stationary_breakglass" {
-  count           = var.breakglass_public_key != null ? 1 : 0
   provider        = routeros.stationary
   interface       = routeros_interface_wireguard.stationary_direct.name
   name            = "admin-breakglass"
-  public_key      = var.breakglass_public_key
+  public_key      = routeros_wireguard_keys.breakglass.keys[0].public
+  preshared_key   = routeros_wireguard_keys.breakglass.keys[0].preshared
   allowed_address = ["${local.breakglass_client_ip}/32"]
   comment         = "Break-glass admin peer"
 }
