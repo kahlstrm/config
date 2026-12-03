@@ -42,11 +42,8 @@ locals {
       ip                  = local.k8s_workers[hostname].ip
       install_disk_serial = local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"]
       install_image       = local.kata_worker_installer_image
-      # w2 also wipes the disk that held its local-storage volume before it joined the pool.
-      wipe_disk_serials = concat(
-        [local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"], local.disk_serials["${split(".", hostname)[0]}_k8s"]["orb_storage"]],
-        hostname == "w2.k8s.kalski.xyz" ? [local.disk_serials["w2_k8s"]["local_storage"]] : [],
-      )
+      # w2's old local-storage disk is left unwiped and unmounted: it still holds thread disks.
+      wipe_disk_serials = [local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"], local.disk_serials["${split(".", hostname)[0]}_k8s"]["orb_storage"]]
       patches = concat([
         file("${path.module}/patches/orb-dedicated-worker.yaml"),
         # CI writes and deletes tens of GB a day here.
