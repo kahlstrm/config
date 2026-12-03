@@ -1,0 +1,8 @@
+# The pool-disk scenario's namespace, privileged: its pods mount the orb-storage
+# volume by hostPath and format and mount raw block claims.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pool-disk
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

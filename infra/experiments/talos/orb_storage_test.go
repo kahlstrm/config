@@ -68,26 +68,8 @@ func (b *bench) quotaAfterReboot() {
 	must(b.t, err)
 	patch := b.cluster.Path("project-quota-volume.yaml")
 	must(b.t, os.WriteFile(patch, append(volume, projectQuota...), 0600))
-	bootID := func() string {
-		id, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "read", "/proc/sys/kernel/random/boot_id")
-		if err != nil {
-			return ""
-		}
-		return strings.TrimSpace(id)
-	}
-	before := bootID()
-	output, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "patch", "mc", "--mode=no-reboot", "--patch", "@"+patch)
-	fmt.Fprintf(b.results, "== patch orb-storage with project quotas\n%s %v\n", output, err)
-	must(b.t, err)
-	output, err = b.cluster.Talos(b.ctx, "-n", b.workerIP, "reboot", "--wait=false")
-	must(b.t, err)
-	for started := time.Now(); bootID() == "" || bootID() == before; {
-		if time.Since(started) > 10*time.Minute {
-			b.t.Fatal("worker did not come back from its reboot after 10m")
-		}
-		must(b.t, lab.Sleep(b.ctx, 5*time.Second))
-	}
-	b.kubectl("", "wait", "node/"+b.worker, "--for=condition=Ready", "--timeout=10m")
+	b.patchWorker("orb-storage with project quotas", patch)
+	b.rebootWorker()
 
 	if !strings.Contains(quota(), "projectQuotaSupport: true") {
 		b.t.Error("orb-storage has no project quotas after the reboot")
@@ -98,6 +80,13 @@ func (b *bench) quotaAfterReboot() {
 		b.t.Error("orb-storage lost its data: the volume was reformatted")
 	}
 
+	b.installOpenEBS()
+	b.quotaCapsClaim()
+}
+
+// installOpenEBS installs production's OpenEBS through the lab's Flux.
+func (b *bench) installOpenEBS() {
+	b.t.Helper()
 	for started := time.Now(); ; {
 		if _, err := b.cluster.Kubectl(b.ctx, "", "-n", "flux-system", "get", "fluxinstance", "flux"); err == nil {
 			break
@@ -110,6 +99,12 @@ func (b *bench) quotaAfterReboot() {
 	b.kubectl("", "-n", "flux-system", "wait", "fluxinstance/flux", "--for=condition=Ready", "--timeout=10m")
 	b.kubectl("", "apply", "-f", b.production.Kubernetes("infrastructure", "controllers", "openebs.yaml"))
 	b.kubectl("", "-n", "openebs", "wait", "helmrelease/openebs", "--for=condition=Ready", "--timeout=10m")
+}
+
+// quotaCapsClaim checks that an OpenEBS hostpath class with XFSQuota on the
+// worker's orb-storage volume stops writes to a 1 GiB claim at 1 GiB.
+func (b *bench) quotaCapsClaim() {
+	b.t.Helper()
 	b.kubectl(b.manifest("orb-storage.yaml"), "apply", "-f", "-")
 	fill := "dd if=/dev/zero of=/data/fill bs=1M count=1200; echo dd-exit=$?; echo fill-bytes=$(wc -c < /data/fill); df -k /data"
 	log := b.workerPod("orb-storage", "quota", b.image, []string{"sh", "-c", fill}, "persistentVolumeClaim: {claimName: quota}")
@@ -122,6 +117,37 @@ func (b *bench) quotaAfterReboot() {
 	if written != 1<<30 {
 		b.t.Errorf("the 1 GiB claim took %d bytes; want its quota to stop it at exactly 1 GiB", written)
 	}
+}
+
+// patchWorker applies a machine config patch file to the worker without a
+// reboot.
+func (b *bench) patchWorker(label, patch string) {
+	b.t.Helper()
+	output, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "patch", "mc", "--mode=no-reboot", "--patch", "@"+patch)
+	fmt.Fprintf(b.results, "== patch %s\n%s %v\n", label, output, err)
+	must(b.t, err)
+}
+
+// rebootWorker reboots the worker and waits for a new boot and a Ready node.
+func (b *bench) rebootWorker() {
+	b.t.Helper()
+	bootID := func() string {
+		id, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "read", "/proc/sys/kernel/random/boot_id")
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(id)
+	}
+	before := bootID()
+	_, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "reboot", "--wait=false")
+	must(b.t, err)
+	for started := time.Now(); bootID() == "" || bootID() == before; {
+		if time.Since(started) > 10*time.Minute {
+			b.t.Fatal("worker did not come back from its reboot after 10m")
+		}
+		must(b.t, lab.Sleep(b.ctx, 5*time.Second))
+	}
+	b.kubectl("", "wait", "node/"+b.worker, "--for=condition=Ready", "--timeout=10m")
 }
 
 // workerPod runs a pod to completion in namespace on the worker and returns its log. The pod selects the worker instead of

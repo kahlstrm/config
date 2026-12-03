@@ -5,7 +5,7 @@ on:
     inputs:
       scenario:
         description: >-
-          CNI migration or snapshot-clone scenario to run instead of the pull
+          CNI migration or storage scenario to run instead of the pull
           request jobs. They take longer than a pull request job may.
         type: choice
         default: none
@@ -22,6 +22,7 @@ on:
           - cilium-terraform-abort
           - netpol-frr
           - snapshot-clone
+          - pool-disk
   push:
     branches: [main]
     paths:
@@ -80,7 +81,7 @@ jobs:
           SCENARIO: ${{ inputs.scenario || 'none' }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          migration='["cilium-migration","cilium-helm-handover","cilium-upgrade","cilium-l2","cilium-rollback","cilium-failures","cilium-terraform","cilium-terraform-abort","netpol-frr","snapshot-clone"]'
+          migration='["cilium-migration","cilium-helm-handover","cilium-upgrade","cilium-l2","cilium-rollback","cilium-failures","cilium-terraform","cilium-terraform-abort","netpol-frr","snapshot-clone","pool-disk"]'
           case "$SCENARIO" in
             none)
               matrix='[{"name":"Unit tests","scenario":"unit","timeout":20},

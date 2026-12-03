@@ -1,0 +1,38 @@
+# The pool-disk scenario's switch of the lab disk from a plain XFS orb-storage
+# volume to a pool node's LVM layout: dm_thin_pool for OpenEBS LVM-LocalPV's
+# thin pool, the volume group `pool` on the disk, a linear logical volume
+# holding the orb-storage user volume (XFS with project quotas, as ci-scratch
+# needs), and the rest of the group for LVM-LocalPV. Production sizes the
+# logical volume at 160GiB; the lab disk is 100 GB.
+machine:
+  kernel:
+    modules:
+      - name: dm_thin_pool
+---
+apiVersion: v1alpha1
+kind: LVMVolumeGroupConfig
+name: pool
+provisioning:
+  volumeSelector:
+    match: disk.serial == "TALOSLABSTORAGE"
+---
+apiVersion: v1alpha1
+kind: LVMLogicalVolumeConfig
+name: orb-storage
+type: linear
+provisioning:
+  volumeGroup: pool
+  maxSize: 20GiB
+---
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: orb-storage
+volumeType: disk
+provisioning:
+  diskSelector:
+    match: "'/dev/mapper/pool-orb--storage' in disk.symlinks"
+filesystem:
+  type: xfs
+  projectQuotaSupport: true
+mount:
+  secure: false
