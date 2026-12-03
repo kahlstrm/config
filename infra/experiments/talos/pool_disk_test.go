@@ -151,11 +151,15 @@ func (b *bench) xfsToLVM() {
 			break
 		}
 		if time.Since(started) > 5*time.Minute {
+			b.dmSymlinks()
 			b.t.Fatal("orb-storage on the logical volume is not mounted with project quotas after 5m")
 		}
 		must(b.t, lab.Sleep(b.ctx, 5*time.Second))
 	}
 	fmt.Fprintf(b.results, "== switch from plain XFS to LVM took %s\n", time.Since(start).Round(time.Second))
+	if _, ok := b.dmSymlinks()["/dev/disk/by-id/dm-name-pool-orb--storage"]; !ok {
+		b.t.Error("Talos does not report /dev/disk/by-id/dm-name-pool-orb--storage for the orb-storage logical volume")
+	}
 	if !strings.Contains(status, "/dev/dm-") && !strings.Contains(status, "/dev/mapper/") {
 		b.t.Errorf("orb-storage is not mounted from a device-mapper device: %s", status)
 	}
@@ -172,6 +176,35 @@ func (b *bench) xfsToLVM() {
 	if strings.Contains(marker, "plain-xfs") {
 		b.t.Error("the new orb-storage volume still holds the plain volume's marker: the disk was not wiped")
 	}
+}
+
+// dmSymlinks records the symlinks Talos reports in the Disk resource of each
+// device-mapper disk, which are what a UserVolumeConfig's disk.symlinks sees,
+// and returns each symlink mapped to all of its disk's symlinks.
+func (b *bench) dmSymlinks() map[string][]string {
+	b.t.Helper()
+	output, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "get", "disks", "-o", "json")
+	must(b.t, err)
+	links := map[string][]string{}
+	decoder := json.NewDecoder(strings.NewReader(output))
+	for {
+		var disk struct {
+			Spec struct {
+				DevPath  string   `json:"dev_path"`
+				Symlinks []string `json:"symlinks"`
+			} `json:"spec"`
+		}
+		if decoder.Decode(&disk) != nil {
+			break
+		}
+		if strings.HasPrefix(disk.Spec.DevPath, "/dev/dm-") {
+			fmt.Fprintf(b.results, "== disk %s symlinks %v\n", disk.Spec.DevPath, disk.Spec.Symlinks)
+			for _, link := range disk.Spec.Symlinks {
+				links[link] = disk.Spec.Symlinks
+			}
+		}
+	}
+	return links
 }
 
 // partitions returns the names of disk's partitions as Talos discovered them.
