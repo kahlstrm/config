@@ -9,6 +9,7 @@
 {
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
+    ../../modules/btrfs-ready-retrigger.nix
   ];
 
   boot.initrd.availableKernelModules = [

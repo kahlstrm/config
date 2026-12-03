@@ -1,3 +1,3 @@
 final: prev: {
-  t3code = import ../pkgs/t3code.nix { inherit (prev) lib t3code fetchFromGitHub; };
+  t3code = prev.callPackage ../pkgs/t3code.nix { inherit (prev) t3code; };
 }
