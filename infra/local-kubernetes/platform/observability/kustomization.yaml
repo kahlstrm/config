@@ -8,6 +8,7 @@ resources:
   - alertmanager-amp.yaml
   - alertmanager-telegram.yaml
   - grafana-admin.sops.yaml
+  - grafana-dashboard-disk-wear-ci.yaml
   - grafana-dashboard-docsight.yaml
   - monitoring-privileged-ns.yaml
   - namespace.yaml
