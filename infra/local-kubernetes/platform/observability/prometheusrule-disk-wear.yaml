@@ -7,6 +7,21 @@ metadata:
     release: observability
 spec:
   groups:
+    # Wear per host TB written, the drives' write amplification as far as standard SMART shows it: compare the
+    # last 28 days with the drive's lifetime figure (dashboard grafana-dashboard-disk-wear-ci.yaml).
+    - name: disk-wear.records
+      interval: 1h
+      rules:
+        - record: node_device:smartctl_bytes_written:delta28d
+          expr: smartctl_device_bytes_written - smartctl_device_bytes_written offset 28d
+        - record: node_device:smartctl_percentage_used:delta28d
+          expr: smartctl_device_percentage_used - smartctl_device_percentage_used offset 28d
+        # Only past 1 TB written: Percentage Used moves in whole points, so less makes a noisy ratio.
+        - record: node_device:smartctl_wear_points_per_tb:28d
+          expr: |
+            node_device:smartctl_percentage_used:delta28d
+            / (node_device:smartctl_bytes_written:delta28d / 1e12)
+            and node_device:smartctl_bytes_written:delta28d >= 1e12
     - name: disk-wear.rules
       rules:
         # Counted, not current: a drive may carry errors from before it was installed, so only a rise alerts.

@@ -1,0 +1,417 @@
+# Disk wear and trim (smartctl-exporter, node-exporter) beside ci-runners' OOM kills and restarts.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-disk-wear-ci
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  disk-wear-ci.json: |
+    {
+      "uid": "disk-wear-ci",
+      "title": "Disk wear, trim and CI OOM",
+      "tags": [
+        "disks",
+        "ci"
+      ],
+      "schemaVersion": 39,
+      "version": 1,
+      "editable": false,
+      "timezone": "browser",
+      "refresh": "5m",
+      "time": {
+        "from": "now-7d",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Host bytes written per day",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "increase(node_disk_written_bytes_total{job=\"node-exporter\", device=~\"nvme[0-9]+n[0-9]+\"}[1d])",
+              "legendFormat": "{{instance}} {{device}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "description": "What the host wrote to each NVMe namespace over the past day. Block-device names can change between boots: match drives by the SMART panels' model.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 2,
+          "title": "Discarded per day (trim)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "increase(node_disk_discarded_sectors_total{job=\"node-exporter\", device=~\"nvme[0-9]+n[0-9]+\"}[1d]) * 512",
+              "legendFormat": "{{instance}} {{device}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "description": "Bytes the kernel discarded on each drive over the past day. A weekly FilesystemTrimConfig shows as one step per volume per week.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 3,
+          "title": "Time spent discarding",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "rate(node_disk_discard_time_seconds_total{job=\"node-exporter\", device=~\"nvme[0-9]+n[0-9]+\"}[5m])",
+              "legendFormat": "{{instance}} {{device}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit"
+            },
+            "overrides": []
+          },
+          "description": "Share of each second spent on discards. A trim that stalls I/O shows here and in the busy panel.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 4,
+          "title": "Disk busy",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "rate(node_disk_io_time_seconds_total{job=\"node-exporter\", device=~\"nvme[0-9]+n[0-9]+\"}[1m])",
+              "legendFormat": "{{instance}} {{device}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 5,
+          "title": "Rated endurance used (SMART)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "smartctl_device_percentage_used * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "legendFormat": "{{node}} {{model_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "description": "The drive's own estimate; it moves in whole points.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 6,
+          "title": "Host bytes written, lifetime (SMART)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "smartctl_device_bytes_written * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "legendFormat": "{{node}} {{model_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 7,
+          "title": "Wear points per host TB, lifetime",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 24,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "smartctl_device_percentage_used / (smartctl_device_bytes_written / 1e12) * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "legendFormat": "{{node}} {{model_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "description": "Percentage used for each TB the host wrote over the drive's life. The 28-day figure next to it is compared with this; a higher recent figure means more wear per byte written (write amplification).",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 8,
+          "title": "Wear points per host TB, last 28 days",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 24,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "node_device:smartctl_wear_points_per_tb:28d * on (node, device) group_left (model_name) max by (node, device, model_name) (smartctl_device)",
+              "legendFormat": "{{node}} {{model_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "description": "From the recording rule; empty until the exporter has 28 days of history and the drive wrote at least 1 TB in them.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 9,
+          "title": "ci-runners OOM kills per hour",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 32,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (pod, container) (increase(container_oom_events_total{namespace=\"ci-runners\", container!=\"\"}[1h]))",
+              "legendFormat": "{{pod}} {{container}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "description": "Kernel OOM kills in each runner pod's containers. A kill inside a Docker container that dind runs is not counted here: cAdvisor counts only the container's own cgroup.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 10,
+          "title": "ci-runners container restarts",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 32,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (pod, container) (kube_pod_container_status_restarts_total{namespace=\"ci-runners\"}) or max by (pod, container) (kube_pod_init_container_status_restarts_total{namespace=\"ci-runners\"})",
+              "legendFormat": "{{pod}} {{container}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "description": "Should stay 0: an OOM ends a step, never the runner or the dind sidecar.",
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        }
+      ]
+    }

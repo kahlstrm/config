@@ -124,3 +124,26 @@ tests:
       - eval_time: 23h
         alertname: DiskEnduranceFast
         exp_alerts: []
+
+  - name: wear per host TB over 28 days, only once a TB was written
+    interval: 1d
+    input_series:
+      # 2.3 TB and one point in 28 days.
+      - series: smartctl_device_bytes_written{node="w3", device="nvme1"}
+        values: 25266128896000+82142857142.857x30
+      - series: smartctl_device_percentage_used{node="w3", device="nvme1"}
+        values: 16x14 17x15
+      # 0.5 TB in 28 days: no ratio.
+      - series: smartctl_device_bytes_written{node="w3", device="nvme0"}
+        values: 644596224000+17857142857.143x30
+      - series: smartctl_device_percentage_used{node="w3", device="nvme0"}
+        values: 0x30
+    promql_expr_test:
+      - expr: round(node_device:smartctl_wear_points_per_tb:28d * 1000)
+        eval_time: 28d
+        exp_samples:
+          - labels: '{node="w3", device="nvme1"}'
+            value: 435
+      - expr: node_device:smartctl_wear_points_per_tb:28d
+        eval_time: 27d
+        exp_samples: []
