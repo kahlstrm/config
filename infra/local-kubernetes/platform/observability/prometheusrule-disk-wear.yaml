@@ -9,29 +9,46 @@ spec:
   groups:
     # Wear per host TB written, the drives' write amplification as far as standard SMART shows it: compare the
     # last 28 days with the drive's lifetime figure (dashboard grafana-dashboard-disk-wear-ci.yaml). Each drive is
-    # keyed by node, model and serial: block-device names swap across boots and the exporter's pod changes.
+    # keyed by node, model and serial: block-device names swap across boots and the exporter's pod changes, so each
+    # value is joined to its own scrape's device info first. The 28-day-old end reads the raw series, so the ratio
+    # needs no history of these recordings.
     - name: disk-wear.records
       rules:
         - record: node_drive:smartctl_bytes_written:max
           expr: |
             max by (node, model_name, serial_number) (
-              max by (node, device) (smartctl_device_bytes_written)
-              * on (node, device) group_left (model_name, serial_number)
-              max by (node, device, model_name, serial_number) (smartctl_device)
+              smartctl_device_bytes_written
+              * on (node, pod, device) group_left (model_name, serial_number)
+              max by (node, pod, device, model_name, serial_number) (smartctl_device)
             )
         - record: node_drive:smartctl_percentage_used:max
           expr: |
             max by (node, model_name, serial_number) (
-              max by (node, device) (smartctl_device_percentage_used)
-              * on (node, device) group_left (model_name, serial_number)
-              max by (node, device, model_name, serial_number) (smartctl_device)
+              smartctl_device_percentage_used
+              * on (node, pod, device) group_left (model_name, serial_number)
+              max by (node, pod, device, model_name, serial_number) (smartctl_device)
             )
+        - record: node_drive:smartctl_bytes_written:delta28d
+          expr: |
+            node_drive:smartctl_bytes_written:max
+            - max by (node, model_name, serial_number) (
+                smartctl_device_bytes_written offset 28d
+                * on (node, pod, device) group_left (model_name, serial_number)
+                max by (node, pod, device, model_name, serial_number) (smartctl_device offset 28d)
+              )
         # Only past 1 TB written: Percentage Used moves in whole points, so less makes a noisy ratio.
         - record: node_drive:smartctl_wear_points_per_tb:28d
           expr: |
-            (node_drive:smartctl_percentage_used:max - node_drive:smartctl_percentage_used:max offset 28d)
-            / ((node_drive:smartctl_bytes_written:max - node_drive:smartctl_bytes_written:max offset 28d) / 1e12)
-            and (node_drive:smartctl_bytes_written:max - node_drive:smartctl_bytes_written:max offset 28d) >= 1e12
+            (
+              node_drive:smartctl_percentage_used:max
+              - max by (node, model_name, serial_number) (
+                  smartctl_device_percentage_used offset 28d
+                  * on (node, pod, device) group_left (model_name, serial_number)
+                  max by (node, pod, device, model_name, serial_number) (smartctl_device offset 28d)
+                )
+            )
+            / (node_drive:smartctl_bytes_written:delta28d / 1e12)
+            and node_drive:smartctl_bytes_written:delta28d >= 1e12
     - name: disk-wear.rules
       rules:
         # Counted, not current: a drive may carry errors from before it was installed, so only a rise alerts.

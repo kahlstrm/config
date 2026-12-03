@@ -163,3 +163,31 @@ tests:
       - expr: node_drive:smartctl_wear_points_per_tb:28d
         eval_time: 27d
         exp_samples: []
+
+  - name: an old and a new exporter pod seen together across a device swap still give one value per drive
+    interval: 1m
+    input_series:
+      - series: smartctl_device{node="w3", pod="a", device="nvme1", model_name="Micron", serial_number="M1"}
+        values: 1x5
+      - series: smartctl_device{node="w3", pod="a", device="nvme0", model_name="Kingston", serial_number="K1"}
+        values: 1x5
+      - series: smartctl_device{node="w3", pod="b", device="nvme0", model_name="Micron", serial_number="M1"}
+        values: 1x5
+      - series: smartctl_device{node="w3", pod="b", device="nvme1", model_name="Kingston", serial_number="K1"}
+        values: 1x5
+      - series: smartctl_device_bytes_written{node="w3", pod="a", device="nvme1"}
+        values: 2000x5
+      - series: smartctl_device_bytes_written{node="w3", pod="a", device="nvme0"}
+        values: 100x5
+      - series: smartctl_device_bytes_written{node="w3", pod="b", device="nvme0"}
+        values: 2001x5
+      - series: smartctl_device_bytes_written{node="w3", pod="b", device="nvme1"}
+        values: 101x5
+    promql_expr_test:
+      - expr: node_drive:smartctl_bytes_written:max
+        eval_time: 2m
+        exp_samples:
+          - labels: 'node_drive:smartctl_bytes_written:max{node="w3", model_name="Micron", serial_number="M1"}'
+            value: 2001
+          - labels: 'node_drive:smartctl_bytes_written:max{node="w3", model_name="Kingston", serial_number="K1"}'
+            value: 101
