@@ -52,6 +52,7 @@ let
   # Core packages - always installed on all systems
   corePackages = with pkgs; [
     nixos-rebuild-ng
+    dix
     coreutils
     gnused
     vim
