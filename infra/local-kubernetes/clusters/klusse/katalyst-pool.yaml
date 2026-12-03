@@ -136,7 +136,7 @@ spec:
           value: docker-data
         - op: replace
           path: /spec/values/template/spec/volumes/4/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
-          value: 30Gi
+          value: 60Gi
         - op: add
           path: /spec/values/template/spec/nodeSelector
           value:
