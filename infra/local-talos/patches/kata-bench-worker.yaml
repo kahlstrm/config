@@ -1,0 +1,30 @@
+# Measurement-only handlers for w2 until its wipe: kata-pool-meta differs from kata-pool only in
+# virtio_fs_cache, kata-pool-hp only in enable_hugepages. main.tf adds their configuration files.
+# The huge pages hold one kata-pool-hp guest and override openebs-worker.yaml's count.
+machine:
+  sysctls:
+    vm.nr_hugepages: "5632"
+---
+apiVersion: v1alpha1
+kind: CRICustomizationConfig
+name: kata-pool-meta
+content: |
+  [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-meta]
+    runtime_type = "io.containerd.kata.v2"
+    privileged_without_host_devices = true
+    privileged_without_host_devices_all_devices_allowed = true
+    pod_annotations = []
+  [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-meta.options]
+    ConfigPath = "/var/etc/kata-pool-meta/configuration.toml"
+---
+apiVersion: v1alpha1
+kind: CRICustomizationConfig
+name: kata-pool-hp
+content: |
+  [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-hp]
+    runtime_type = "io.containerd.kata.v2"
+    privileged_without_host_devices = true
+    privileged_without_host_devices_all_devices_allowed = true
+    pod_annotations = []
+  [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.kata-pool-hp.options]
+    ConfigPath = "/var/etc/kata-pool-hp/configuration.toml"
