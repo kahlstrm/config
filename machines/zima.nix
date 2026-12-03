@@ -55,10 +55,8 @@ in
   # a maintainer installs it once, as root on zima, and pastes the key followed by Ctrl-D:
   #   install -d -m 0700 /etc/credstore.encrypted && systemd-creds encrypt --name=amp-runner.token - /etc/credstore.encrypted/amp-runner.token
   # and then deploys main with `make deploy-zima`. The runner starts during that deploy, or
-  # later with `systemctl start amp-runner`. main keeps Jellyfin and Seerr at the versions
-  # zima already runs, so that deploy migrates no state ("Bootstrapping zima's runner" in that
-  # ADR). The upgrade to Jellyfin 12 is a later step, after a maintainer converts their state
-  # to subvolumes ("Upgrading to Jellyfin 12").
+  # later with `systemctl start amp-runner`. Before deploying 26.11 (Jellyfin 12 / Seerr 3.5),
+  # convert their state directories to subvolumes and run state-snapshot.service.
   local.ampRunner = {
     enable = true;
     readOnlyUnits = [ "jellyfin-plugins.service" ];
