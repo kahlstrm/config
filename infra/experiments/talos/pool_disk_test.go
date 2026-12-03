@@ -3,6 +3,7 @@
 package talos_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -127,7 +128,16 @@ func (b *bench) xfsToLVM() {
 	if status := b.orbStorage("after its removal"); status != "" {
 		b.t.Fatalf("orb-storage is still mounted after its config was removed and the worker rebooted")
 	}
+	// Each partition first: wiping only the disk clears its partition table
+	// but leaves the old XFS superblock where the volume group's first
+	// logical volume starts, and Talos's lvcreate then refuses to overwrite
+	// it (it asks, and nothing answers).
 	disk := b.labDisk()
+	for _, partition := range b.partitions(disk) {
+		output, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "wipe", "disk", partition)
+		fmt.Fprintf(b.results, "== wipe partition %s\n%s %v\n", partition, output, err)
+		must(b.t, err)
+	}
 	output, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "wipe", "disk", disk)
 	fmt.Fprintf(b.results, "== wipe disk %s\n%s %v\n", disk, output, err)
 	must(b.t, err)
@@ -162,6 +172,35 @@ func (b *bench) xfsToLVM() {
 	if strings.Contains(marker, "plain-xfs") {
 		b.t.Error("the new orb-storage volume still holds the plain volume's marker: the disk was not wiped")
 	}
+}
+
+// partitions returns the names of disk's partitions as Talos discovered them.
+func (b *bench) partitions(disk string) []string {
+	b.t.Helper()
+	output, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "get", "discoveredvolumes", "-o", "json")
+	must(b.t, err)
+	names := []string{}
+	decoder := json.NewDecoder(strings.NewReader(output))
+	for {
+		var volume struct {
+			Spec struct {
+				DevPath string `json:"dev_path"`
+				Parent  string `json:"parent"`
+				Type    string `json:"type"`
+			} `json:"spec"`
+		}
+		if decoder.Decode(&volume) != nil {
+			break
+		}
+		if volume.Spec.Type == "partition" && volume.Spec.Parent == disk {
+			names = append(names, filepath.Base(volume.Spec.DevPath))
+		}
+	}
+	fmt.Fprintf(b.results, "== partitions of %s: %v\n", disk, names)
+	if len(names) == 0 {
+		b.t.Fatalf("Talos reports no partition on %s, which held orb-storage: %s", disk, output)
+	}
+	return names
 }
 
 // installLVMRelease labels the worker as a pool node, installs production's
