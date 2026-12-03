@@ -35,10 +35,7 @@ that needs the LAN goes to an Amp runner on the machine it concerns:
 - **poenttoe** has no runner yet, so a maintainer deploys it from their machine.
 
 Agents ship on their own: when told to ship, a thread merges its PR once
-`sol-loop` approves and CI is green, and no person reviews it. The
-destructive-change guard fails a PR that removes data or a protection unless it
-is declared. The ruleset in `.github/rulesets/main.json`, which makes `main`
-take changes only through PRs that passed the guard, applies once it is imported
+`sol-loop` approves and CI is green, and no person reviews it
 ([the frictionless shipping ADR](../infra/docs/adr/2026-11-10-agents-ship-without-approvals.md)).
 Admin work that no runner can do yet, such as `local-talos` applies and admin
 `talosctl`, runs on a maintainer's machine; see `infra/AGENTS.md`.

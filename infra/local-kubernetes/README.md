@@ -47,9 +47,7 @@ Removing a volume from Git, by mistake or on purpose, leaves its data on the nod
   goes, keep their data this way. The exceptions are `katalyst-threads`,
   `ci-scratch`. These classes keep `Delete` for disposable volumes.
 
-The [destructive-change guard](../destroy-guard/main.go) fails a pull request
-that removes one of these protections or a stateful object, unless it carries
-the label `allow-destroy`. Deleting data on purpose is a labelled PR followed by
+Deleting data on purpose is a PR that removes the object, followed by
 deleting the released volume and its directory under `/var/mnt/local-storage`.
 
 ## Secrets from Secret Manager
