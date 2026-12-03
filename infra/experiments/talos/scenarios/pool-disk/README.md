@@ -12,7 +12,9 @@ layout. The worker starts as #516 leaves w2: the lab disk is production's
 The test asserts:
 
 - **Switch.** After a marker is written, the volume's config is removed, the
-  worker reboots and the disk is wiped. [patches/pool-disk.yaml](../../patches/pool-disk.yaml)
+  worker reboots and each of the disk's partitions, then the disk, is wiped:
+  wiping only the disk leaves the old XFS superblock where the first logical
+  volume starts, and lvcreate then refuses to create it. [patches/pool-disk.yaml](../../patches/pool-disk.yaml)
   then loads `dm_thin_pool`, makes the volume group `pool` on the disk, a
   linear logical volume in it, and `orb-storage` on that volume. After a
   reboot `orb-storage` is mounted from the device-mapper device with project
