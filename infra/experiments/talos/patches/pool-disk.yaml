@@ -30,7 +30,9 @@ name: orb-storage
 volumeType: disk
 provisioning:
   diskSelector:
-    match: "'/dev/mapper/pool-orb--storage' in disk.symlinks"
+    # Talos's Disk resource lists only the udev aliases under /dev/disk, not
+    # /dev/mapper (the lab showed the /dev/mapper selector never matching).
+    match: "'/dev/disk/by-id/dm-name-pool-orb--storage' in disk.symlinks"
 filesystem:
   type: xfs
   projectQuotaSupport: true
