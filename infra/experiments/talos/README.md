@@ -137,6 +137,12 @@ an OpenEBS LVM-LocalPV thin volume, snapshots it and checks that claims
 restored from the snapshot are private copy-on-write clones. Pull requests run
 it with the `talos-lab:snapshot-clone` label.
 
+[pool-disk](scenarios/pool-disk/README.md) moves a pool node's orb-storage
+disk from plain XFS to a volume group holding it on a logical volume, and
+checks quota-capped hostpath claims and LVM-LocalPV raw block claims with a
+snapshot and clones on it, across a reboot. Pull requests run it with the
+`talos-lab:pool-disk` label.
+
 ## CNI migration scenarios
 
 These rehearse moving production from Flannel, kube-network-policies and

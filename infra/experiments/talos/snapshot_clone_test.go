@@ -289,9 +289,16 @@ func (b *bench) diskstats(device string) diskCounters {
 // lvClosed waits up to three minutes for logical volume name to be closed.
 func (b *bench) lvClosed(name string) {
 	b.t.Helper()
+	b.lvClosedIn("lvmvg", name)
+}
+
+// lvClosedIn waits up to three minutes for logical volume name in volume
+// group vg to be closed.
+func (b *bench) lvClosedIn(vg, name string) {
+	b.t.Helper()
 	for started := time.Now(); ; {
 		open := false
-		for _, line := range strings.Split(b.lvs(), "\n") {
+		for _, line := range strings.Split(b.lvs(vg), "\n") {
 			fields := strings.Split(strings.TrimSpace(line), ",")
 			// The sixth attribute character is o while the LV is open.
 			open = open || len(fields) == 6 && fields[0] == name && len(fields[1]) > 5 && fields[1][5] == 'o'
@@ -307,19 +314,26 @@ func (b *bench) lvClosed(name string) {
 	}
 }
 
-// lvs lists lvmvg's logical volumes as name,attr,size,data%,origin,pool.
-func (b *bench) lvs() string {
+// lvs lists vg's logical volumes as name,attr,size,data%,origin,pool.
+func (b *bench) lvs(vg string) string {
 	b.t.Helper()
 	pod := b.kubectl("", "-n", "openebs", "get", "pods", "-l", "name=openebs-lvm-node", "--field-selector", "spec.nodeName="+b.worker, "-o", "jsonpath={.items[0].metadata.name}")
 	return b.kubectl("", "-n", "openebs", "exec", pod, "-c", "openebs-lvm-plugin", "--",
-		"lvs", "--noheadings", "--separator", ",", "--units", "b", "--nosuffix", "-o", "lv_name,lv_attr,lv_size,data_percent,origin,pool_lv", "lvmvg")
+		"lvs", "--noheadings", "--separator", ",", "--units", "b", "--nosuffix", "-o", "lv_name,lv_attr,lv_size,data_percent,origin,pool_lv", vg)
 }
 
 // thinPool records the volume group's logical volumes and returns the thin
 // pool's data use in percent.
 func (b *bench) thinPool(label string) float64 {
 	b.t.Helper()
-	output := b.lvs()
+	return b.thinPoolIn("lvmvg", label)
+}
+
+// thinPoolIn records vg's logical volumes and returns its thin pool's data
+// use in percent.
+func (b *bench) thinPoolIn(vg, label string) float64 {
+	b.t.Helper()
+	output := b.lvs(vg)
 	fmt.Fprintf(b.results, "== lvs %s (name,attr,size,data%%,origin,pool)\n%s\n", label, output)
 	for _, line := range strings.Split(output, "\n") {
 		fields := strings.Split(strings.TrimSpace(line), ",")
@@ -330,7 +344,7 @@ func (b *bench) thinPool(label string) float64 {
 			return percent
 		}
 	}
-	b.t.Fatalf("no thin pool in lvmvg %s", label)
+	b.t.Fatalf("no thin pool in %s %s", vg, label)
 	return 0
 }
 

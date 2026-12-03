@@ -30,6 +30,7 @@ var scenarios = map[string]string{
 	"cilium-terraform-abort": "TestCiliumTerraformAbort",
 	"orb-storage":            "TestOrbStorage",
 	"snapshot-clone":         "TestSnapshotClone",
+	"pool-disk":              "TestPoolDisk",
 }
 
 func main() {
