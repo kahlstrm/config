@@ -46,9 +46,7 @@ Removing a volume from Git, by mistake or on purpose, leaves its data on the nod
   `Retain` within an hour. A chart's claims, which Helm deletes when its release
   goes, keep their data this way. Disposable volumes keep Delete.
 
-The [destructive-change guard](../destroy-guard/main.go) fails a pull request
-that removes one of these protections or a stateful object, unless it carries
-the label `allow-destroy`. Deleting data on purpose is a labelled PR followed by
+Deleting data on purpose is a PR that removes the object, followed by
 deleting the released volume and its directory under `/var/mnt/local-storage`.
 
 ## Secrets from Secret Manager
