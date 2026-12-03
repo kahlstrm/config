@@ -4,6 +4,7 @@ resources:
   - local-storage.yaml
   - katalyst-threads.yaml
   - ci-scratch.yaml
+  - ci-disk.yaml
   - retain-volumes
   - metallb-pool.yaml
   - cluster-issuer.yaml

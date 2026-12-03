@@ -5,10 +5,10 @@ local-storage provisions new volumes with Retain. This covers the volumes it
 provisioned before, and any other class, so deleting a claim never deletes the
 data behind it.
 
-katalyst-threads and ci-scratch are the exceptions: the Katalyst control plane
+katalyst-threads, ci-scratch and ci-disk are the exceptions: the Katalyst control plane
 owns the thread disks and deletes their claims when it drops them, and a
-thread's context lives in the bucket; ci-scratch volumes are CI runners'
-ephemeral scratch and go with their pods. Both keep Delete and free their space.
+thread's context lives in the bucket; ci-scratch and ci-disk volumes are CI
+runners' ephemeral scratch and go with their pods. All three keep Delete and free their space.
 """
 
 import json
@@ -16,7 +16,7 @@ import ssl
 import urllib.request
 
 API = "https://kubernetes.default.svc"
-EXEMPT_CLASSES = {"katalyst-threads", "ci-scratch"}
+EXEMPT_CLASSES = {"katalyst-threads", "ci-scratch", "ci-disk"}
 ACCOUNT = "/var/run/secrets/kubernetes.io/serviceaccount"
 
 with open(f"{ACCOUNT}/token") as file:
