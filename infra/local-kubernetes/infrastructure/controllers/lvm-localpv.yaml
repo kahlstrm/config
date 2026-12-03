@@ -40,7 +40,8 @@ spec:
           enabled: false
     analytics:
       enabled: false
-    # The node plugin runs only on the pool nodes; it finds no volume group on a node without one.
+    # The node plugin runs only on the pool nodes, so a node serves ci-disk claims only with both the
+    # pool label (local-talos's pool_workers) and the volume group; it finds no group elsewhere.
     lvmNode:
       nodeSelector:
         orbs.kalski.xyz/pool: dedicated
