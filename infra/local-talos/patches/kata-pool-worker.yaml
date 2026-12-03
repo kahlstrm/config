@@ -1,7 +1,9 @@
 # For workers on the kata_worker schematic: the runtime handlers kata-pool, kata-pool-reclaim
 # and kata-pool-m512. main.tf adds their configuration files from ../kata/ under /var, where
 # Talos creates machine files. kata-pool-reclaim differs from kata-pool only in
-# reclaim_guest_freed_memory, kata-pool-m512 only in default_memory.
+# reclaim_guest_freed_memory, kata-pool-m512 only in default_memory. All three open a hot-plugged
+# block volume with O_DIRECT (block_device_cache_set and block_device_cache_direct), so it bypasses
+# the node's page cache; the guest's VM image and virtio-fs shares are not hot-plugged block volumes.
 ---
 apiVersion: v1alpha1
 kind: CRICustomizationConfig
