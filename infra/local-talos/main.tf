@@ -42,6 +42,8 @@ locals {
         templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "local-storage", disk_serial = local.disk_serials["w2_k8s"]["local_storage"] }),
         ], local.kata_patches, [
         file("${path.module}/patches/kata-bench-worker.yaml"),
+        # Huge pages for one kata-pool-hp guest; overrides openebs-worker.yaml's count.
+        yamlencode({ machine = { sysctls = { "vm.nr_hugepages" = "5632" } } }),
         yamlencode({ machine = { files = [
           for name in ["kata-pool-meta", "kata-pool-hp"] : {
             op          = "create"
