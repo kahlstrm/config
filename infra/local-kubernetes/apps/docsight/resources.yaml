@@ -120,6 +120,8 @@ spec:
             - python
             - -m
             - app.healthcheck
+          # Starting Python for the check takes over a second under the 500m CPU limit.
+          timeoutSeconds: 5
           periodSeconds: 15
         livenessProbe:
           exec:
@@ -128,6 +130,7 @@ spec:
             - -m
             - app.healthcheck
           initialDelaySeconds: 30
+          timeoutSeconds: 5
           periodSeconds: 30
         ports:
         - name: http
