@@ -13,7 +13,7 @@ let
     ".claude/skills"
     ".gemini/config/skills"
   ];
-  t3code = import ../../../pkgs/t3code.nix { inherit (pkgs) lib t3code fetchFromGitHub; };
+  t3code = pkgs.callPackage ../../../pkgs/t3code.nix { };
   # Agents only run `t3 serve`, so they get the bundled server without the desktop app.
   t3Server = pkgs.callPackage ../../../pkgs/t3code-server {
     t3code-unwrapped = t3code.unwrapped;

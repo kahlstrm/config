@@ -33,7 +33,7 @@ let
         }
       ];
     }).config;
-  t3code = import ../pkgs/t3code.nix { inherit (pkgs) lib t3code fetchFromGitHub; };
+  t3code = pkgs.callPackage ../pkgs/t3code.nix { };
   t3Server = pkgs.callPackage ../pkgs/t3code-server {
     t3code-unwrapped = t3code.unwrapped;
     resourceMonitor = t3code.resourceMonitor;
