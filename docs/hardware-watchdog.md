@@ -29,8 +29,11 @@ systemd.settings.Manager = {
 - `RuntimeWatchdogSec` sets the timeout after which the hardware watchdog resets
   the machine if systemd stops petting `/dev/watchdog` (systemd pings it at half
   the configured interval).
-- `RebootWatchdogSec` bounds how long a reboot or shutdown can hang before the
-  watchdog forces a reset (systemd's default is `10min`).
+- `RebootWatchdogSec` bounds the second phase of reboot or shutdown (after
+  regular services have stopped) before the watchdog forces a reset (systemd's
+  default is `10min`). It does not cap a stuck service while PID 1 is still
+  responsive; bounding the first phase requires `JobTimeoutSec` and
+  `JobTimeoutAction` on `shutdown.target`.
 - On AMD systems, the `sp5100_tco` driver provides `/dev/watchdog0`. Verify that
   the driver is loaded and that `/dev/watchdog` exists before deploying.
 
