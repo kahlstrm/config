@@ -13,7 +13,7 @@ Other external messages retain their existing authorization requirements.
 
 Always run the `sol-loop` skill on a change before opening its PR here, with the
 round budget and effort that `commit-pr` sets, and record its result in the PR
-description. The skill reaches Sol through T3 or a native subagent. Do not fall
+description. The skill reaches Sol through T3, a native subagent, or local `codex`. Do not fall
 back to another reviewer. Sol's approval of the PR's current diff is what lets
 an agent merge its own PR. If no backend can run Sol, open the PR anyway, say
 in its description that Sol could not run and why, and leave it unmerged for
