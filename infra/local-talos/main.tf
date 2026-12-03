@@ -40,7 +40,17 @@ locals {
       patches = concat([
         # For the local-nvme StorageClass.
         templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "local-storage", disk_serial = local.disk_serials["w2_k8s"]["local_storage"] }),
-      ], local.kata_patches)
+        ], local.kata_patches, [
+        file("${path.module}/patches/kata-bench-worker.yaml"),
+        yamlencode({ machine = { files = [
+          for name in ["kata-pool-meta", "kata-pool-hp"] : {
+            op          = "create"
+            path        = "/var/etc/${name}/configuration.toml"
+            permissions = 420 # 0o644
+            content     = file("${path.module}/kata/${name}.configuration.toml")
+          }
+        ] } }),
+      ])
     }
     # Minisforum MS-01, i5-12600H: a dedicated orb node. Commissioning wipes both
     # disks; see docs/runbooks/minisforum-talos-worker.md.
