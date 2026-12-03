@@ -139,8 +139,6 @@ module "wireguard" {
   kuberack_lan_cidr         = local.kuberack_network.network
   poenttoe_endpoint         = "head.kalski.xyz"
   poenttoe_outer_public_key = "Bbo0+n20WB6s2SfDtwiDp5YsiayguC/goEHzTm3hv2s="
-  stationary_endpoint       = try(local.config["wireguard"]["stationary_endpoint"], null)
-  breakglass_public_key     = try(local.config["wireguard"]["breakglass_public_key"], null)
 }
 
 module "mktxp_kuberack" {

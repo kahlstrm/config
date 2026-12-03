@@ -20,13 +20,7 @@ variable "poenttoe_outer_public_key" {
 }
 
 variable "stationary_endpoint" {
-  description = "Public hostname or IP of stationary for direct kuberack->stationary WireGuard (null to skip direct endpoint)"
-  type        = string
-  default     = null
-}
-
-variable "breakglass_public_key" {
-  description = "Optional static break-glass admin WireGuard public key"
+  description = "Optional override for stationary's public hostname or IP (defaults to MikroTik IP Cloud DDNS)"
   type        = string
   default     = null
 }
