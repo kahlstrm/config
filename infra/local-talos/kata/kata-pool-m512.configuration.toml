@@ -153,7 +153,7 @@ virtio_fs_queue_size = 1024
 # Examples:
 #   Set virtiofsd log level to debug : ["--log-level=debug"]
 # see `virtiofsd -h` for possible options.
-virtio_fs_extra_args = ["--thread-pool-size=1", "--announce-submounts"]
+virtio_fs_extra_args = ["--thread-pool-size=1", "--announce-submounts", "--allow-direct-io"]
 
 # Cache mode:
 #
