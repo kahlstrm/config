@@ -1,5 +1,5 @@
-# Scratch volumes for the Katalyst pool's CI runners: generic ephemeral claims on w3's orb-storage,
-# each capped at its size by an XFS project quota. "0%" grace sets both limits to the claim's size;
+# Scratch volumes for the Katalyst pool's CI runners: generic ephemeral claims on the pool nodes'
+# orb-storage, each capped at its size by an XFS project quota. "0%" grace sets both limits to the claim's size;
 # without grace values the provisioner sets them to 0, which XFS reads as no limit. A volume lives
 # only as long as its runner pod, so like katalyst-threads this class keeps Delete and
 # retain-volumes skips it.
@@ -9,6 +9,8 @@ metadata:
   name: ci-scratch
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # allowedTopologies can't change in place; Flux recreates the class, leaving existing volumes.
+    kustomize.toolkit.fluxcd.io/force: enabled
     openebs.io/cas-type: local
     cas.openebs.io/config: |
       - name: StorageType
@@ -23,9 +25,10 @@ metadata:
 provisioner: openebs.io/local
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
-# Only w3 mounts orb-storage; its node and hostname label are the short name.
+# Only the pool nodes mount orb-storage; their node and hostname labels are the short names.
 allowedTopologies:
   - matchLabelExpressions:
       - key: kubernetes.io/hostname
         values:
+          - w2
           - w3
