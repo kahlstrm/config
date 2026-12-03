@@ -1,11 +1,15 @@
 # T3 Code 0.1.13 until nixpkgs ships it
 {
   lib,
+  stdenv,
   t3code,
   fetchFromGitHub,
+  ps ? null,
+  darwin ? null,
 }:
 let
   needsBump = !lib.versionAtLeast t3code.version "0.1.13";
+  isDarwin = stdenv.hostPlatform.isDarwin;
   unwrapped =
     if !needsBump then
       t3code.unwrapped
@@ -47,5 +51,19 @@ else
           outputHash = "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk=";
         };
       });
+      # mac_process_identities::reports_the_same_process_group_and_start_second_as_ps
+      # invokes `ps` and BSD `date -r`, which are not in the macOS Nix sandbox PATH.
+      # Restore PATH afterwards so shell_cmds' BSD `find` does not shadow GNU find in fixupPhase.
+      preCheck =
+        (old.preCheck or "")
+        + lib.optionalString isDarwin ''
+          _t3SavedPath="$PATH"
+          export PATH="${ps}/bin:${darwin.shell_cmds}/bin:$PATH"
+        '';
+      postCheck =
+        (old.postCheck or "")
+        + lib.optionalString isDarwin ''
+          export PATH="$_t3SavedPath"
+        '';
     });
   }
