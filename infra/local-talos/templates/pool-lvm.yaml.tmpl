@@ -27,7 +27,7 @@ name: orb-storage
 volumeType: disk
 provisioning:
   diskSelector:
-    match: "'/dev/mapper/pool-orb--storage' in disk.symlinks"
+    match: "'/dev/disk/by-id/dm-name-pool-orb--storage' in disk.symlinks"
 filesystem:
   type: xfs
   projectQuotaSupport: true
