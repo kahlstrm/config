@@ -157,6 +157,15 @@ run "w3_orb_storage" {
     ])
     error_message = "Only w3's kubelet may set singleProcessOOMKill, and w3 must keep its registerWithTaints."
   }
+
+  # Only the Kata workers' kubelets turn off the gate that double counts RuntimeClass overhead.
+  assert {
+    condition = alltrue([
+      for hostname, config in module.cluster.machine_configurations :
+      jsonencode(try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.kubelet.extraConfig.featureGates.InPlacePodLevelResourcesVerticalScaling, null)) == jsonencode(contains(["w2.k8s.kalski.xyz", "w3.k8s.kalski.xyz"], hostname) ? false : null)
+    ])
+    error_message = "Only w2's and w3's kubelets may set the InPlacePodLevelResourcesVerticalScaling feature gate, to false."
+  }
 }
 
 # What the cutover window applies with -var cni=cilium.

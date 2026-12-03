@@ -431,3 +431,12 @@ defaults, such as newer Flannel and CoreDNS images. On nodes older than Talos
 1.13 it replaces each manifest whole, dropping fields other controllers added;
 flux-operator restores its labels on the `flux-system` namespace when it
 restarts.
+
+When `kubernetes` reaches 1.38.0, remove
+[patches/pod-overhead-once-worker.yaml](patches/pod-overhead-once-worker.yaml),
+its line in `local.kata_patches` in [main.tf](main.tf) with the kubelet gate's
+mention in the comment above that list, and its assertion in
+[tests/cni.tftest.hcl](tests/cni.tftest.hcl), in the same change as the version
+bump. The patch turns off `InPlacePodLevelResourcesVerticalScaling` on the Kata
+workers because Kubernetes v1.37 counts a pod's RuntimeClass overhead twice
+(kubernetes/kubernetes#139627); v1.38.0 has the fix (#144295).
