@@ -134,6 +134,15 @@ run "w3_orb_storage" {
     error_message = "Each worker must have one user volume with its disk selector, and only w2's and w3's may have projectQuotaSupport and mount.secure false."
   }
 
+  # Only w2's orb-storage disk is the volume group `pool`, with orb-storage on its 160GiB logical volume.
+  assert {
+    condition = alltrue([
+      for hostname, config in module.cluster.machine_configurations :
+      jsonencode([for doc in split("\n---\n", nonsensitive(config)) : [yamldecode(doc).kind, yamldecode(doc).name, try(yamldecode(doc).provisioning.maxSize, null)] if contains(["LVMVolumeGroupConfig", "LVMLogicalVolumeConfig"], try(yamldecode(doc).kind, ""))]) == jsonencode(hostname == "w2.k8s.kalski.xyz" ? [["LVMVolumeGroupConfig", "pool", null], ["LVMLogicalVolumeConfig", "orb-storage", "160GiB"]] : [])
+    ])
+    error_message = "Only w2 may have the LVM volume group pool, with orb-storage as a 160GiB logical volume."
+  }
+
   # Only the pool nodes trim, weekly.
   assert {
     condition = alltrue([

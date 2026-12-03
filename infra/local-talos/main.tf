@@ -52,7 +52,10 @@ locals {
         # CI writes and deletes tens of GB a day here.
         file("${path.module}/patches/filesystem-trim.yaml"),
         file("${path.module}/patches/single-process-oom-worker.yaml"),
-        ], local.kata_patches, [
+        ], local.kata_patches, hostname == "w2.k8s.kalski.xyz" ? [
+        # orb-storage on a logical volume, and the rest of the disk for ci-disk block volumes.
+        templatefile("${path.module}/templates/pool-lvm.yaml.tmpl", { disk_serial = local.disk_serials["w2_k8s"]["orb_storage"] }),
+        ] : [
         # For orb thread disks and CI scratch, with XFS project quotas.
         yamlencode(merge(
           yamldecode(templatefile("${path.module}/templates/user-volume.yaml.tmpl", { name = "orb-storage", disk_serial = local.disk_serials["${split(".", hostname)[0]}_k8s"]["orb_storage"] })),

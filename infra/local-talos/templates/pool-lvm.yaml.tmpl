@@ -1,0 +1,35 @@
+# A pool node's orb-storage disk as the volume group `pool`: a linear logical volume holding the
+# orb-storage user volume (XFS with project quotas, without noexec), and the rest of the group for
+# OpenEBS LVM-LocalPV's thin pool (dm_thin_pool) and its ci-disk block volumes.
+machine:
+  kernel:
+    modules:
+      - name: dm_thin_pool
+---
+apiVersion: v1alpha1
+kind: LVMVolumeGroupConfig
+name: pool
+provisioning:
+  volumeSelector:
+    match: disk.serial == "${disk_serial}"
+---
+apiVersion: v1alpha1
+kind: LVMLogicalVolumeConfig
+name: orb-storage
+type: linear
+provisioning:
+  volumeGroup: pool
+  maxSize: 160GiB
+---
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: orb-storage
+volumeType: disk
+provisioning:
+  diskSelector:
+    match: "'/dev/mapper/pool-orb--storage' in disk.symlinks"
+filesystem:
+  type: xfs
+  projectQuotaSupport: true
+mount:
+  secure: false
