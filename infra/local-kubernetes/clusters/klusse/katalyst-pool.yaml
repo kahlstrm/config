@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/KatalystSoftware/katalyst
   ref:
-    commit: "fe02d926f7c2cfcdb7b0ee6d161632855dd772cd"
+    commit: "ab58287bccf9203bd5a7ec660f99d3af4a62f50d"
   interval: 10m
   secretRef:
     name: katalyst-deploy-key
