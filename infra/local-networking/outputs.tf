@@ -82,6 +82,12 @@ output "stationary_wg_direct_public_key" {
   sensitive   = true
 }
 
+output "wireguard_breakglass_conf" {
+  description = "Complete WireGuard client configuration for the break-glass admin peer"
+  value       = module.wireguard.breakglass_client_conf
+  sensitive   = true
+}
+
 # The ops VM's kuberack REST password. ops-routeros on ops reads it with ops' GCP key, which
 # reads this layer's state for local-talos' remote state anyway.
 output "ops_routeros_password" {
