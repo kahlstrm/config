@@ -5,8 +5,8 @@
   ...
 }:
 let
-  # Set to stationary's wg-outer public key once `infra/local-networking` is applied.
-  stationaryOuterPublicKey = null;
+  # stationary's wg-outer public key from `infra/local-networking`.
+  stationaryOuterPublicKey = "TqgjmGGHGNOT+FJX+s2ZOaTHpNjw9mMcB9rY2iR/0CU=";
 in
 {
   imports = [
