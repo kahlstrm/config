@@ -1,9 +1,5 @@
 # Measurement-only handlers for w2 until its wipe: kata-pool-meta differs from kata-pool only in
 # virtio_fs_cache, kata-pool-hp only in enable_hugepages. main.tf adds their configuration files.
-# The huge pages hold one kata-pool-hp guest and override openebs-worker.yaml's count.
-machine:
-  sysctls:
-    vm.nr_hugepages: "5632"
 ---
 apiVersion: v1alpha1
 kind: CRICustomizationConfig
