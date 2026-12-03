@@ -45,7 +45,7 @@ Removing a volume from Git, by mistake or on purpose, leaves its data on the nod
   `retain-volumes` Job in `infrastructure/configs` sets every other volume to
   `Retain` within an hour. A chart's claims, which Helm deletes when its release
   goes, keep their data this way. The exceptions are `katalyst-threads`,
-  `ci-scratch`. These classes keep `Delete` for disposable volumes.
+  `ci-scratch` and `ci-disk`. These classes keep `Delete` for disposable volumes.
 
 Deleting data on purpose is a PR that removes the object, followed by
 deleting the released volume and its directory under `/var/mnt/local-storage`.
