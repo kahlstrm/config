@@ -1,0 +1,50 @@
+# OpenEBS LVM-LocalPV for the pool nodes' block disks: thin volumes in a node's volume group `pool`,
+# which Talos creates (local-talos), and snapshots and clones of them (configs/ci-disk.yaml).
+#
+# A release of its own, not the umbrella chart's engines.local.lvm (openebs.yaml): the umbrella's
+# 4.3.3 bundles lvm-localpv 1.7.0, which cannot restore a snapshot (1.8.0 added it). The umbrella
+# never enabled its LVM engine, so nothing of 1.7.0 is installed. Its openebs-crds owns the
+# VolumeSnapshot CRDs, byte for byte the ones this chart carries, so this release installs only its
+# own CRDs, and the cluster's one snapshot controller, which nothing else runs.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: lvm-localpv
+  namespace: openebs
+spec:
+  interval: 24h
+  url: https://openebs.github.io/lvm-localpv
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lvm-localpv
+  namespace: openebs
+spec:
+  interval: 1h
+  releaseName: lvm-localpv
+  # The VolumeSnapshot CRDs come from the umbrella release.
+  dependsOn:
+    - name: openebs
+  chart:
+    spec:
+      chart: lvm-localpv
+      version: 1.10.1
+      sourceRef:
+        kind: HelmRepository
+        name: lvm-localpv
+  values:
+    crds:
+      csi:
+        volumeSnapshots:
+          enabled: false
+    analytics:
+      enabled: false
+    # The node plugin runs only on the pool nodes; it finds no volume group on a node without one.
+    lvmNode:
+      nodeSelector:
+        orbs.kalski.xyz/pool: dedicated
+      tolerations:
+        - key: orbs.kalski.xyz/pool
+          operator: Exists
+          effect: NoSchedule

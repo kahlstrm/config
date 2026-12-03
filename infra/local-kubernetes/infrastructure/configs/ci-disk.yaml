@@ -1,0 +1,33 @@
+# Block disks for the Katalyst pool's Kata CI runners: OpenEBS LVM-LocalPV thin volumes in the
+# pool node's volume group `pool` (controllers/lvm-localpv.yaml). A runner claims one as a raw block
+# device (volumeMode: Block), which Kata hot-plugs into its guest as virtio-blk, and a later
+# whole-disk copy is a VolumeSnapshot of one, cloned per job. ext4, not XFS: an XFS clone keeps its
+# origin's UUID. Unused until a node has the volume group and a runner set names the class. Like
+# ci-scratch, a volume goes with its runner pod: reclaimPolicy Delete, and retain-volumes skips it.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ci-disk
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+provisioner: local.csi.openebs.io
+parameters:
+  storage: lvm
+  volgroup: pool
+  thinProvision: "yes"
+  fsType: ext4
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+# Only w2 gets the volume group.
+allowedTopologies:
+  - matchLabelExpressions:
+      - key: kubernetes.io/hostname
+        values:
+          - w2
+---
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: ci-disk
+driver: local.csi.openebs.io
+deletionPolicy: Delete
