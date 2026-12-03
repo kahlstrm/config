@@ -27,7 +27,7 @@ const (
 // blockBake formats the raw block claim at poolDevice as ext4 and fills it
 // with 64 MiB of random data and 20,000 small files.
 const blockBake = `set -eu
-apk add --no-cache e2fsprogs >/dev/null
+apk add --no-cache e2fsprogs e2fsprogs-extra coreutils >/dev/null
 test -b ` + poolDevice + `
 start=$(date +%s%N)
 mkfs.ext4 -q -F ` + poolDevice + `
@@ -48,7 +48,7 @@ echo bake-ms=$(( ($(date +%s%N) - start) / 1000000 ))
 // blockCheck checks a clone's filesystem and contents, reports another
 // clone's marker if it can see one, and leaves its own.
 const blockCheck = `set -eu
-apk add --no-cache e2fsprogs >/dev/null
+apk add --no-cache e2fsprogs e2fsprogs-extra coreutils >/dev/null
 test -b ` + poolDevice + `
 start=$(date +%s%N)
 e2fsck -fn ` + poolDevice + ` >/dev/null && echo fsck-ok
