@@ -14,6 +14,9 @@ help:
     echo "  just ha-entities [re]  - List entities, optionally filtered by regex"
     echo "  just ha-call <entity> <turn_on|turn_off>"
     echo ""
+    echo "WireGuard:"
+    echo "  just wg-breakglass [qr] - Print break-glass WireGuard config (or QR code)"
+    echo ""
     echo "CHR lab:"
     echo "  just chr start         - Start an isolated RouterOS 7.25.1 VM"
     echo "  just chr scenarios     - List available experiments"
@@ -208,6 +211,30 @@ ha-call entity action:
 [positional-arguments]
 adopt-bootstrap +args:
     python3 local-networking/scripts/adopt-bootstrap.py "$@"
+
+# Print the WireGuard break-glass client config (or a terminal QR code with `just wg-breakglass qr`)
+[no-cd]
+wg-breakglass mode="raw":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{mode}}" in
+        raw|qr) ;;
+        *) echo "usage: just wg-breakglass [raw|qr]" >&2; exit 1 ;;
+    esac
+    TF_DIR="{{justfile_directory()}}/local-networking"
+    if [ ! -d "$TF_DIR/.terraform" ]; then
+        terraform -chdir="$TF_DIR" init -input=false >&2
+    fi
+    CONF=$(terraform -chdir="$TF_DIR" output -raw wireguard_breakglass_conf)
+    if [ "{{mode}}" = "qr" ]; then
+        if command -v qrencode >/dev/null 2>&1; then
+            printf '%s\n' "$CONF" | qrencode -t ansiutf8
+        else
+            printf '%s\n' "$CONF" | nix run nixpkgs#qrencode -- -t ansiutf8
+        fi
+    else
+        printf '%s\n' "$CONF"
+    fi
 
 # Regenerate the repository's .sops.yaml from lib/ssh-keys.nix
 sops-config:
