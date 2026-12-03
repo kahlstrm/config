@@ -145,6 +145,7 @@
 /ip/firewall/filter add action="accept" chain="input" comment="bootstrap: accept ICMP" protocol="icmp"
 /ip/firewall/filter add action="accept" chain="input" comment="bootstrap: accept to local loopback (for CAPsMAN)" dst-address="127.0.0.1"
 /ip/firewall/filter add action="accept" chain="input" comment="bootstrap: allow incoming from MGMT_ALLOWED" in-interface-list="MGMT_ALLOWED"
+/ip/firewall/filter add action="accept" chain="input" comment="bootstrap: accept WireGuard" dst-port="51821,51822" in-interface-list="WAN" protocol="udp"
 /ip/firewall/filter add action="drop" chain="input" comment="bootstrap: drop all not coming from LAN" in-interface-list="!LAN"
 /ip/firewall/filter add action="accept" chain="forward" comment="bootstrap: accept in ipsec policy" ipsec-policy="in,ipsec"
 /ip/firewall/filter add action="accept" chain="forward" comment="bootstrap: accept out ipsec policy" ipsec-policy="out,ipsec"
