@@ -1,4 +1,4 @@
-# Caps the namespace at the klusse-w1 VM: its 20 GiB guest, 1 CPU request plus virt-launcher's
+# Caps the namespace at the klusse-w1 VM: its 8 GiB guest, 1 CPU request plus virt-launcher's
 # overhead, its claim and the claim of its orbs. Requests only: KubeVirt sizes virt-launcher pods itself.
 apiVersion: v1
 kind: ResourceQuota
@@ -8,6 +8,6 @@ spec:
   hard:
     pods: "2"
     requests.cpu: "2"
-    requests.memory: 22Gi
+    requests.memory: 10Gi
     persistentvolumeclaims: "2"
     requests.storage: 300Gi
