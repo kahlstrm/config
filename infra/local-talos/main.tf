@@ -35,18 +35,12 @@ locals {
     }
   }
 
-  # Dedicated pool nodes: w3, a Minisforum MS-01 (i5-12600H), and w2. Commissioning wipes their
-  # system and orb-storage disks; see docs/runbooks/minisforum-talos-worker.md.
+  # Dedicated pool nodes; see docs/runbooks/minisforum-talos-worker.md.
   pool_workers = {
     for hostname in ["w2.k8s.kalski.xyz", "w3.k8s.kalski.xyz"] : hostname => {
       ip                  = local.k8s_workers[hostname].ip
       install_disk_serial = local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"]
       install_image       = local.kata_worker_installer_image
-      # w2 also wipes the disk that held its local-storage volume before it joined the pool.
-      wipe_disk_serials = concat(
-        [local.disk_serials["${split(".", hostname)[0]}_k8s"]["system"], local.disk_serials["${split(".", hostname)[0]}_k8s"]["orb_storage"]],
-        hostname == "w2.k8s.kalski.xyz" ? [local.disk_serials["w2_k8s"]["local_storage"]] : [],
-      )
       patches = concat([
         file("${path.module}/patches/orb-dedicated-worker.yaml"),
         # CI writes and deletes tens of GB a day here.

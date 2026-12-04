@@ -2,11 +2,9 @@
 
 Firmware preparation and Talos maintenance-mode inspection are non-destructive.
 Installation runs only through Terraform: `local-networking` gives the machine
-its address and name, and a targeted `local-talos` apply wipes the node's disks,
-applies its machine configuration and installs Talos. A maintainer first
-confirms that nothing on the node's disks needs keeping. `talosctl` is used here
-only to read inventory in maintenance mode; never apply a configuration or wipe
-a disk with it by hand.
+its address and name, and a targeted `local-talos` apply sends the machine
+configuration and installs Talos. If a disk needs cleanup, a maintainer uses
+`talosctl` in maintenance mode before the apply and only on approved disks.
 
 Use the firmware and menu names of the exact model and CPU; never flash one
 model's firmware on another.
@@ -82,17 +80,28 @@ step doesn't expect.
 4. **Node entry.** A maintainer adds the node's disk serials under
    `disk_serials` in the `local-talos` secret with `just edit`. Add the node to
    `workers` in `local-talos/main.tf`, with its disks by serial:
-   `install_disk_serial`, user volume disk selectors, and `wipe_disk_serials`
-   for disks that still hold old partitions.
-5. **Plan and apply.** After merge, a maintainer runs a targeted plan of the
-   node's `talos_machine.worker` from merged `main`. The plan adds only the
-   node's disk wipe and its machine. The apply wipes the listed disks through
-   the maintenance API, stops if a serial matches no disk or more than one,
-   then installs Talos. Unmount the ISO once the node has booted from its disk.
-6. **Checks.** `talosctl get systemdisk` shows the chosen disk, each user
+   `install_disk_serial` and the storage selectors.
+5. **Disk preparation.** Skip cleanup if the selected disks are ready for
+   installation and provisioning. Otherwise, with approval for each disk,
+   use `talosctl get disks` and `talosctl get discoveredvolumes` with
+   `--insecure -n NODE_IP` from the ISO maintenance boot. Resolve each approved
+   serial to exactly one disk and check which partitions belong to it. Leave
+   unselected disks, including former local-storage disks, alone. Run
+   `talosctl wipe disk DEVICE --insecure -n NODE_IP` on each partition of an
+   approved disk before running the same command on its parent disk to clear
+   the partition table.
+   Stop on errors, including if Talos reports an in-use volume. After clearing
+   an old Talos install, reboot into the ISO and verify fresh maintenance mode
+   before applying its configuration.
+6. **Plan and apply.** After merge, a maintainer runs a targeted plan of the
+   node's `talos_machine.worker` from merged `main`. Review that only the
+   intended worker and its expected dependencies change. A separate full plan
+   may show removal of legacy wipe state entries (`terraform_data` records,
+   not disks). Unmount the ISO after verifying disk boot.
+7. **Checks.** `talosctl get systemdisk` shows the chosen disk, each user
    volume is ready, `talosctl health` passes, and the node is Ready with its
    labels and taints.
-7. **Power.** On the running node, check that the CPU reaches its deepest
+8. **Power.** On the running node, check that the CPU reaches its deepest
    package C-state and that idle wall power matches it.
 
 A taint is registered when the node first joins; changing it later takes
