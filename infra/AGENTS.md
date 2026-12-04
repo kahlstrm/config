@@ -38,6 +38,8 @@ Format all HCL: `terraform fmt -recursive`
 If infrastructure-as-code configuration exists, always use it for infrastructure
 changes, including temporary resources and experiments.
 
+- Never use Terraform `local-exec` provisioners. Run one-off maintenance through the system's API as a separate, documented step.
+
 ## Applying Changes
 
 Frictionless first, guardrails second: when told to ship, an agent merges its own
