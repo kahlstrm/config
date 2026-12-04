@@ -27,6 +27,9 @@ on:
       - .github/actions/secrets-repo/**
 permissions:
   contents: read
+concurrency:
+  group: backup-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -41,8 +44,19 @@ jobs:
         run: sudo chmod a+rw /dev/kvm
       - name: Back up to zima and off-site, and restore
         run: nix build .#checks.x86_64-linux.backup --no-link -L
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: ./.github/actions/secrets-repo
+        with:
+          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Evaluate the hosts that back up
         run: |
-          nix eval --raw .#nixosConfigurations.poenttoe.config.system.build.toplevel.drvPath
-          nix eval --raw .#nixosConfigurations.zima.config.system.build.toplevel.drvPath
-          nix eval --raw .#nixosConfigurations.pannu.config.system.build.toplevel.drvPath
+          nix eval --json .#nixosConfigurations --apply 'c: [
+            c.poenttoe.config.system.build.toplevel.drvPath
+            c.zima.config.system.build.toplevel.drvPath
+            c.pannu.config.system.build.toplevel.drvPath
+          ]'

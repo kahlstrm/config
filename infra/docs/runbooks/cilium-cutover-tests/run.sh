@@ -96,6 +96,8 @@ mk() {
   [ -z "${CONVERGE:-}" ] || sed -i "s/^U=\$(( \$(date +%s) + 120 ))/U=\$(( \$(date +%s) + $CONVERGE ))/" "$WORK/b.cmd"
   [ -z "${FAST_ETCD:-}" ] || { sed -i 's/; sleep 30; done$/; sleep 0; done/' "$WORK/b.cmd"   # etcd retries at once
     grep -q '; sleep 0; done$' "$WORK/b.cmd" || { echo "FAST_ETCD matched nothing in $id"; exit 1; }; }
+  [ -z "${FAST_POLL:-}" ] || { sed -i -E 's/\bsleep (2|10|15)\b/sleep 0.1/g' "$WORK/b.cmd"   # short poll intervals
+    grep -q 'sleep 0\.1' "$WORK/b.cmd" || { echo "FAST_POLL matched nothing in $id"; exit 1; }; }
   [ -z "${POE_WAIT:-}" ] || sed -i "s/^W=\$(( \$(date +%s) + 600 ))/W=\$(( \$(date +%s) + $POE_WAIT ))/" "$WORK/b.cmd"
   local v; for v in CAP CONVERGE POE_WAIT; do   # an override that matched nothing would test the real, slow block
     [ -z "${!v:-}" ] || grep -qF "+ ${!v} ))" "$WORK/b.cmd" || { echo "$v=${!v} matched nothing in $id"; exit 1; }
@@ -220,7 +222,7 @@ GO_PATH="$H/bin:$WORK/bin:$PATH" blk 0.1; expect 1 "hubble isn't the saved profi
 rm -rf "${H:?}/bin"
 
 # ---- the lock -------------------------------------------------------------------------------------------------
-flock "$ST/lock" sleep 3 & sleep 0.5
+flock "$ST/lock" sleep 1 & sleep 0.2
 blk status; expect 3 'another step is running' "an overlapping step is refused"; wait
 blk status; expect 0 'window SHA' "the lock is released afterwards"
 fresh; STUB_DAEMON='upgrade-k8s' blk 4.2
@@ -235,8 +237,8 @@ cancel() {  # cancel SIGNAL NAME: run $WORK/b.cmd in its own session, signal it 
   : > "$STUB_STATE/sleepers"; call
   (cd "$WORK" && caller setsid bash -c "$CALL" </dev/null >"$WORK/c.out" 2>&1) &
   pid=$!
-  for _ in $(seq 100); do [ -s "$STUB_STATE/sleepers" ] && break; sleep 0.1; done
-  sleep 0.5; kill "-$sig" -- "-$pid" 2>/dev/null; wait "$pid"; rc=$?; sleep 1
+  for _ in $(seq 100); do [ -s "$STUB_STATE/sleepers" ] && break; sleep 0.05; done
+  sleep 0.1; kill "-$sig" -- "-$pid" 2>/dev/null; wait "$pid"; rc=$?; sleep 0.2
   [ "$rc" = 143 ] && pass "$1: exits 143" || fail "$1: exit $rc, not 143"
   [ -z "$(alive)" ] && pass "$1: no command outlives the cancelled step" || fail "$1: left running: $(alive)"
   held=$(holders "$WORK/c.out")
@@ -299,7 +301,7 @@ fresh; set_t0 '-17 min -50 sec'; blk 2.1; max=$(longest cni-pods)
 [ -n "$max" ] && [ "$max" -le 70 ] && pass "recreate's commands end by T0 + 18 (longest $max s)" || fail "recreate's bound (${max:-none})"
 fresh; set_t0 '-1 min'; CAP=5 blk 2.1; max=$(awk '$1 == "bounded" {print $2}' "$STUB_LOG" | sort -n | tail -1)
 [ -n "$max" ] && [ "$max" -le 5 ] && pass "the cap bounds every command (longest $max s with a 5 s cap)" || fail "cap bound (${max:-none})"
-fresh; set_t0 '-30 sec'; blk 2.0; max=$(longest kubectl)
+fresh; set_t0 '-30 sec'; FAST_POLL=1 blk 2.0; max=$(longest kubectl)
 [ -n "$max" ] && [ "$max" -le 240 ] && pass "remove-cni0 stays within its 4 minutes (longest $max s)" || fail "remove-cni0 bound"
 fresh; set_t0 '-10 min'
 blk 2.3b; expect 3 "2.3 hasn't passed" "m1-confirm needs 2.3 first"
@@ -310,19 +312,19 @@ set_t0 '-25 min'; blk 2.1 "MODE=post-m1"; expect 0 'recreated' "recreate post-m1
 set_t0 '-46 min'; blk 2.1 "MODE=post-m1"; expect 124 'DEADLINE: T0 \+ 45 passed' "recreate post-m1 exits 124 after minute 45"
 fresh; set_t0 '-21 min'; date +%s > "$ST/m1op"; blk 2.3b; expect 124 'M1 \(T0 \+ 20\) passed' "a confirmation after T0 + 20 is a missed M1"
 fresh; echo "attempt c2 x" > "$ST/applied"
-CAP=6 STUB_SLEEP='controlplane["c2:10' blk A.1 "MODE=b"; expect 125 'STEP CAP: run this again' "a cap hit midway through rollback B says rerun"
+CAP=2 STUB_SLEEP='controlplane["c2:6' blk A.1 "MODE=b"; expect 125 'STEP CAP: run this again' "a cap hit midway through rollback B says rerun"
 refute "$TERMINAL" "a capped rollback B prints no E1 or STOP"
-CAP=4 STUB_SLEEP='verify -cni flannel:10' blk A.7a; expect 125 'STEP CAP' "a cap hit in rollback-verify says rerun"
+CAP=2 STUB_SLEEP='verify -cni flannel:6' blk A.7a; expect 125 'STEP CAP' "a cap hit in rollback-verify says rerun"
 refute "$TERMINAL" "a capped rollback-verify prints no STOP"
-fresh; blk 0.14 >/dev/null; date -d '-59 min -54 sec' +%s > "$ST/ra0"
-CAP=20 STUB_SLEEP='canary-:10' blk 6a "COL=rollback"
+fresh; blk 0.14 >/dev/null; date -d '-59 min -58 sec' +%s > "$ST/ra0"
+CAP=10 STUB_SLEEP='canary-:5' blk 6a "COL=rollback"
 expect 124 "DEADLINE: rollback acceptance's 60 min ended" "a runbook deadline before the cap exits 124"
-fresh; CAP=3 STUB_SLEEP='cni-pods plan:6' blk 0.1; expect 125 'STEP CAP' "a preflight whose last check runs over the cap exits 125"
+fresh; CAP=2 STUB_SLEEP='cni-pods plan:5' blk 0.1; expect 125 'STEP CAP' "a preflight whose last check runs over the cap exits 125"
 refute '^preflight passed' "a capped preflight claims nothing"
 fresh; set_t0 '-30 min'; echo x > "$ST/allow"
-CAP=3 STUB_SLEEP='cni-pods endpoints:6' blk EO.1 "START=fresh"; expect 125 'STEP CAP' "a capture over the cap exits 125"
+CAP=2 STUB_SLEEP='cni-pods endpoints:5' blk EO.1 "START=fresh"; expect 125 'STEP CAP' "a capture over the cap exits 125"
 refute '^captured in' "a capped capture claims nothing"
-fresh; CAP=3 STUB_NIX_DELAY=4 blk 0.1; expect 125 'STEP CAP' "the cap's clock starts before Nix: a slow start counts"
+fresh; CAP=2 STUB_NIX_DELAY=3 blk 0.1; expect 125 'STEP CAP' "the cap's clock starts before Nix: a slow start counts"
 called 'terraform' && fail "the preflight ran commands after its cap" || pass "nothing runs after a cap spent starting Nix"
 
 # ---- the preflight's plan check -----------------------------------------------------------------------------
@@ -360,10 +362,10 @@ STUB_LIE='logs sandbox-probe-' blk 6b; expect 1 'FAIL T7' "T7 fails on a failed 
 STUB_GARBLE='get nodes -o json' blk A.4 2>/dev/null; STUB_PRUNE=rollback STUB_GARBLE='get nodes -o json' blk A.4
 expect 1 'parsing the nodes' "A.4 fails on an unparsable node list"
 STUB_FAIL='get kustomizations' blk 0.14; expect 1 'reading the Kustomizations' "0.14 fails without the listing"
-CAP=8 STUB_FLUX_NOT_READY=1 blk T12; expect 125 'STEP CAP' "T12 never passes while a Kustomization isn't Ready"
-CAP=8 STUB_FLUX_NOT_READY=1 STUB_FAIL_AFTER='get kustomizations:2' blk T12; expect 125 'STEP CAP' "T12 never passes when later listings fail"
+FAST_POLL=1 CAP=2 STUB_FLUX_NOT_READY=1 blk T12; expect 125 'STEP CAP' "T12 never passes while a Kustomization isn't Ready"
+FAST_POLL=1 CAP=2 STUB_FLUX_NOT_READY=1 STUB_FAIL_AFTER='get kustomizations:2' blk T12; expect 125 'STEP CAP' "T12 never passes when later listings fail"
 refute '^every Kustomization Ready' "T12 claims nothing on failed listings"
-CAP=20 STUB_FLANNEL_NOT_READY=1 blk A.6b "N=w2"; expect 125 'STEP CAP' "A.6b never passes until the node's kube-flannel is Ready"
+FAST_POLL=1 CAP=2 STUB_FLANNEL_NOT_READY=1 blk A.6b "N=w2"; expect 125 'STEP CAP' "A.6b never passes until the node's kube-flannel is Ready"
 refute 'kube-flannel Ready' "A.6b claims nothing while kube-flannel isn't Ready"
 
 # ---- E5 and reboots -----------------------------------------------------------------------------------------
@@ -371,11 +373,11 @@ fresh
 STUB_FAIL=kubectl blk E5 "N=c2"; expect 0 'c2 rebooted \(boot ID boot-1\)' "E5 works with the Kubernetes API down"
 called ' kubectl ' && fail "E5 called kubectl" || pass "E5 makes no Kubernetes call"
 grep 'etcd status' "$STUB_LOG" | grep -q '10.10.10.11,10.10.10.13' && pass "E5 asks the other two members" || fail "E5's etcd check"
-: > "$STUB_LOG"; STUB_FAIL='etcd status' blk E5 "N=c2"; expect 1 "STOP: the other two etcd members" "E5 refuses without two healthy members"
+: > "$STUB_LOG"; FAST_ETCD=1 STUB_FAIL='etcd status' blk E5 "N=c2"; expect 1 "STOP: the other two etcd members" "E5 refuses without two healthy members"
 called ' reboot ' && fail "E5 rebooted without healthy survivors" || pass "no reboot without healthy survivors"
-fresh; CAP=3 STUB_SLEEP='reboot --wait:10' blk E5 "N=c2"; expect 125 'STEP CAP' "a cap during E5 exits 125"
+fresh; CAP=2 STUB_SLEEP='reboot --wait:6' blk E5 "N=c2"; expect 125 'STEP CAP' "a cap during E5 exits 125"
 refute "$TERMINAL" "a capped E5 claims nothing terminal"
-fresh; CAP=3 STUB_SLEEP='reboot --wait:10' blk 5.3 "N=w1"
+fresh; CAP=2 STUB_SLEEP='reboot --wait:6' blk 5.3 "N=w1"
 expect 125 'STEP CAP: the reboot of w1 may have started' "a cap during a reboot says check the boot ID, never reboot again"
 refute "$TERMINAL" "a capped reboot claims nothing terminal"
 
@@ -391,7 +393,7 @@ STUB_FAIL=ops-routeros blk 0.8; expect 1 "ops-routeros didn't write" "0.8 fails 
 fresh; rm "$STUB_OPS_RUN/routeros.netrc"; STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"
 expect 3 'REFUSED: no .*/routeros.netrc: run ops-routeros' "E2 refuses without the RouterOS netrc"
 ops_files; blk E2 "N=c1"; expect 1 "ROUTE: c1's Talos API answers: not E2" "E2 refuses a Pi whose Talos API answers"
-STUB_FAIL='etcd status' blk E2 "N=c1"; expect 1 'STOP: the other two etcd members' "E2 refuses without two healthy members"
+FAST_ETCD=1 STUB_FAIL='etcd status' blk E2 "N=c1"; expect 1 'STOP: the other two etcd members' "E2 refuses without two healthy members"
 for e in one errors split outside; do
   STUB_ETCD=$e FAST_ETCD=1 STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"
   expect 1 'STOP: the other two etcd members' "E2 refuses survivors that answer but aren't healthy ($e)"
@@ -403,18 +405,18 @@ expect 1 "STOP: can't record the cycle" "E2 refuses when it can't record the att
 STUB_FAIL='-n 10.10.10.11 version' STUB_POE_OFF=1 blk E2 "N=c1"; expect 1 'STOP: ether4 is powered-off' "E2 stops on an unpowered port"
 STUB_FAIL='-n 10.10.10.11 version' STUB_GARBLE=poe/monitor blk E2 "N=c1"; expect 1 "STOP: can't read ether4" "E2 stops on an unread port"
 called 'script/run' && fail "E2 cycled a port it refused" || pass "no cycle when E2 refuses"
-STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"; expect 0 'c1 power-cycled and back \(boot ID boot-0\)' "E2 cycles c1 and waits for it"
+FAST_POLL=1 STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"; expect 0 'c1 power-cycled and back \(boot ID boot-0\)' "E2 cycles c1 and waits for it"
 grep 'script/run' "$STUB_LOG" | grep -qF '"ops-poe-cycle-ether4"' && pass "E2 runs ether4's script" || fail "E2's script"
 grep 'etcd status' "$STUB_LOG" | grep -q '10.10.10.12,10.10.10.13' && pass "E2 asks the other two members" || fail "E2's etcd check"
 STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"; expect 1 'STOP: c1 was power-cycled in the last 24 h' "E2 refuses a second cycle"
 [ "$(wc -l < "$STUB_STATE/poe-cycles")" = 1 ] && pass "c1 was cycled once" || fail "c1 cycled more than once"
-STUB_FAIL='-n 10.10.10.12 version' blk E2 "N=c2"; expect 0 'c2 power-cycled' "E2 cycles another Pi in the same window"
+FAST_POLL=1 STUB_FAIL='-n 10.10.10.12 version' blk E2 "N=c2"; expect 0 'c2 power-cycled' "E2 cycles another Pi in the same window"
 blk 0.0 "SHA=$SHA ARCHIVE=yes"; expect 0 "window SHA $SHA" "the post-M3 re-pin archives the log"
 STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"; expect 1 'STOP: c1 was power-cycled in the last 24 h' "E2 refuses a second cycle across the re-pin"
 [ "$(wc -l < "$STUB_STATE/poe-cycles")" = 2 ] && pass "no cycle after the re-pin" || fail "a Pi cycled again after the re-pin"
-fresh; POE_WAIT=3 STUB_FAIL='-n 10.10.10.11 version' STUB_EMPTY=boot_id blk E2 "N=c1"
+fresh; FAST_POLL=1 POE_WAIT=2 STUB_FAIL='-n 10.10.10.11 version' STUB_EMPTY=boot_id blk E2 "N=c1"
 expect 1 "STOP: c1's Talos API isn't back 10 min after its cycle" "E2 stops when the Pi doesn't come back"
-fresh; CAP=3 STUB_FAIL='-n 10.10.10.11 version' STUB_SLEEP='script/run:10' blk E2 "N=c1"
+fresh; FAST_POLL=1 CAP=2 STUB_FAIL='-n 10.10.10.11 version' STUB_SLEEP='script/run:6' blk E2 "N=c1"
 expect 125 "STEP CAP: c1's PoE cycle may have run: never cycle it again" "a cap during E2 says never cycle again"
 refute "$TERMINAL" "a capped E2 claims nothing terminal"
 STUB_FAIL='-n 10.10.10.11 version' blk E2 "N=c1"; expect 1 'STOP: c1 was power-cycled in the last 24 h' "E2 refuses to retry an interrupted cycle"
@@ -431,13 +433,13 @@ blk EO.1 "START=again"; expect 0 'for the record only' "after the budget, a capt
 blk EO.3 "CEP=app/web-0"; expect 124 'DEADLINE: the episode' "EO.3 exits 124 after the budget"
 blk EO.4; expect 124 'DEADLINE: the episode' "EO.4 exits 124 after the budget"
 fresh; echo fresh > "$ST/eb"; date +%s > "$ST/er0"; echo x > "$ST/allow"
-CAP=2 STUB_FAIL='get pods -l k8s-app=cilium -o name' blk EO.4; expect 125 'STEP CAP' "converge waiting into the cap exits 125"
+FAST_POLL=1 CAP=2 STUB_FAIL='get pods -l k8s-app=cilium -o name' blk EO.4; expect 125 'STEP CAP' "converge waiting into the cap exits 125"
 refute "$TERMINAL" "a capped converge prints no route"
 fresh; echo fresh > "$ST/eb"; date -d '+5 min' +%s > "$ST/er0"; echo x > "$ST/allow"
-CONVERGE=20 STUB_FAIL='get pods -l k8s-app=cilium -o name' blk EO.4
+FAST_POLL=1 CONVERGE=2 STUB_FAIL='get pods -l k8s-app=cilium -o name' blk EO.4
 expect 1 'ROUTE: terminal' "converge's own window ends in the terminal verdict"
 fresh; echo fresh > "$ST/eb"; date +%s > "$ST/er0"; echo x > "$ST/allow"
-CONVERGE=12 STUB_SLEEP='cilium-dbg status --brief:4' blk EO.4
+FAST_POLL=1 CONVERGE=3 STUB_SLEEP='cilium-dbg status --brief:1' blk EO.4
 expect 1 'ROUTE: terminal' "converge with slow reads ends at its window"
 refute '^recovered' "converge accepts nothing after its window"
 fresh; echo m2 > "$ST/eb"; blk EO.4; expect 3 'no endpoint episode' "an episode needs its saved start (no T0)"
@@ -460,7 +462,7 @@ run 0 'PoE ports match' 0.8
 run 0 'suspended' 0.14
 for b in 6a 6b 6c; do run 0 '^accepted' "$b" "COL=baseline"; done
 run 0 'applied c1' 1.1 "N=c1"
-run 0 'verified: no cni0' 2.0
+FAST_POLL=1 run 0 'verified: no cni0' 2.0
 run 0 'ALLOW=pocket-id/pocket-id-sync-x' 2.1
 run 0 'M1 OP checks passed' 2.3
 run 0 'M1 passed' 2.3b
@@ -476,7 +478,7 @@ run 0 'recovered' EO.4
 for n in c2 c3 w1 w2; do blk 1.1 "N=$n"; done
 run 0 'exactly the 8' 4.2
 run 0 'pruned' 4.3
-run 0 'verified: no cni0' 2.0 "ACTION=flannel1"
+FAST_POLL=1 run 0 'verified: no cni0' 2.0 "ACTION=flannel1"
 run 0 'M2 passed' 2.4 "MODE=prune"
 run 0 'forfeited' 5.1 "N=c2"
 run 0 'w1 rebooted' 5.3 "N=w1"
@@ -497,7 +499,7 @@ run 0 'rollback verified' A.7a
 for b in 6a 6b 6c; do run 0 '^accepted' "$b" "COL=rollback"; done
 run 0 'no changes' plain-plan
 run 0 'c2 rebooted' E5 "N=c2"
-STUB_FAIL='-n 10.10.10.11 version' run 0 'c1 power-cycled and back' E2 "N=c1"
+FAST_POLL=1 STUB_FAIL='-n 10.10.10.11 version' run 0 'c1 power-cycled and back' E2 "N=c1"
 run 0 'Rollback' status
 cat "$STUB_LOG" >> "$WORK/all.log"; : > "$STUB_LOG"
 run 0 'rollback b applied' A.1 "MODE=b"
