@@ -93,10 +93,8 @@ jobs:
         run: nix eval --json --file ../lib/sops-config.nix | jq . | diff - ../.sops.yaml
       - name: Render and validate kustomizations
         run: nix develop .#kubernetes --command local-kubernetes/scripts/validate.sh
-      - name: Test alert rules
-        run: nix build .#checks.x86_64-linux.alert-rules --no-link -L
-      - name: Check the committed Cilium manifest is current
-        run: nix build .#checks.x86_64-linux.cilium-manifest --no-link -L
+      - name: Test alert rules and check the committed Cilium manifest
+        run: nix build .#checks.x86_64-linux.alert-rules .#checks.x86_64-linux.cilium-manifest --no-link -L
 
   cutover-runbook:
     name: Cilium cutover runbook
