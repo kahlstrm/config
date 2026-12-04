@@ -1,4 +1,4 @@
-# A pool node's orb-storage disk as the volume group `pool`: a linear logical volume holding the
+# A pool node's data disks as the volume group `pool`: a linear logical volume holding the
 # orb-storage user volume (XFS with project quotas, without noexec), and the rest of the group for
 # OpenEBS LVM-LocalPV's thin pool (dm_thin_pool) and its ci-disk block volumes.
 machine:
@@ -11,7 +11,7 @@ kind: LVMVolumeGroupConfig
 name: pool
 provisioning:
   volumeSelector:
-    match: disk.serial == "${disk_serial}"
+    match: 'disk.serial in ${jsonencode(disk_serials)}'
 ---
 apiVersion: v1alpha1
 kind: LVMLogicalVolumeConfig
