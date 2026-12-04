@@ -2,8 +2,9 @@
 # bundle the OCIRepository picks up carries its Deployment under deploy/, whose pod template names the
 # bundle by hash, so a new bundle rolls the pods one at a time; a stopping pod hands its Durable
 # Objects to the others. Each pod's init container pulls the bundle by its bundle-<hash> tag from
-# GHCR with oras and merges vars.json into wrangler.json's vars. The pods form one cluster on the
-# fleet bucket, and Traefik (ingress.yaml) fronts their Service.
+# GHCR with oras and runs its configure.sh with the vars Secret, which the pods read only when they
+# start. The pods form one cluster on the fleet bucket, and Traefik (ingress.yaml) fronts their
+# Service; only Traefik's pods may reach their HTTP port.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -82,5 +83,10 @@ data:
   WORKERD_BUCKET_SECRET: katalyst-fleet-node
   # The key the pods authenticate each other with. It cannot roll: a new key needs every pod stopped.
   WORKERD_CLUSTER_KEY_SECRET: katalyst-control-plane-cluster-key
-  # vars.json, the Worker's settings and secrets (vars.yaml).
-  WORKERD_VARS_SECRET: katalyst-control-plane-vars
+  # vars.json, the Worker's settings and secrets (vars.yaml). Pods read it only when they start, so
+  # each change to the vars is a new Secret with the next number, and naming it here rolls the pods.
+  WORKERD_VARS_SECRET: katalyst-control-plane-vars-1
+  # The front: only these pods may reach the HTTP port, because the Worker trusts the X-Forwarded-*
+  # headers sent there.
+  FRONT_NAMESPACE: traefik
+  FRONT_NAME: traefik

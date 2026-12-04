@@ -1,16 +1,20 @@
 # vars.json for the workerd cluster (deploy.yaml): the Worker's settings and runtime secrets, with
-# the names from src/worker/env.ts in KatalystSoftware/katalyst. Each pod merges them into its
-# wrangler.json. Behind Traefik, KATALYST_CLIENT_ADDRESS_FROM must be x-forwarded-for, so the
-# Worker takes the person's address, host and scheme from the X-Forwarded-* headers Traefik sets.
+# the names from src/worker/env.ts in KatalystSoftware/katalyst: one JSON object, each name letters,
+# digits and _. Each pod reads them only when it starts, so a change to the vars goes in a new
+# template and ExternalSecret with the next number, and deploy.yaml's WORKERD_VARS_SECRET names it,
+# which rolls the pods; the previous pair goes once the rollout is done. Behind Traefik,
+# KATALYST_CLIENT_ADDRESS_FROM must be x-forwarded-for, so the Worker takes the person's address,
+# host and scheme from the X-Forwarded-* headers Traefik sets.
 #
 # The template Secret keeps its name from celld because SOPS covers the name; rename it when the
 # file is next re-encrypted.
 #
 # The generated values (admin token, storage master key, the issuer's secret, which
 # rustfs/katalyst-issuer.sops.yaml holds too) and the settings are in the SOPS-encrypted
-# template celld-vars-template. The control plane runs without an Anthropic key, so External Secrets
-# fills an empty one from the generator below into the template and writes katalyst-control-plane-vars. To add
-# the key, read it from Secret Manager instead (infra/AGENTS.md#secret-management).
+# template celld-vars-template. The control plane runs without an Anthropic key, so External
+# Secrets fills an empty one from the generator below into the template and writes
+# katalyst-control-plane-vars-1. To add the key, read it from Secret Manager instead
+# (infra/AGENTS.md#secret-management).
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: Fake
 metadata:
@@ -22,14 +26,14 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: katalyst-control-plane-vars
+  name: katalyst-control-plane-vars-1
 spec:
   refreshInterval: 1h
   secretStoreRef:
     kind: ClusterSecretStore
     name: gcp-secret-manager
   target:
-    name: katalyst-control-plane-vars
+    name: katalyst-control-plane-vars-1
     template:
       engineVersion: v2
       templateFrom:
