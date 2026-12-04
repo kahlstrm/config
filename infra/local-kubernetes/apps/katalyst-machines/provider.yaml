@@ -47,7 +47,7 @@ metadata:
   name: katalyst-dispatcher
 data:
   KATALYST_CONTROL_PLANE_URL: https://katalyst.kube.kalski.xyz
-  KATALYST_KUBERNETES_IMAGE: ghcr.io/katalystsoftware/katalyst-machine:c0b51250
+  KATALYST_KUBERNETES_IMAGE: ghcr.io/katalystsoftware/katalyst-machine:0.714.0@sha256:c5a8b607b78c831dd5290caea1c5558443507c72843a628cf4561f69701db3cc
   KATALYST_KUBERNETES_IMAGE_PULL_SECRET: ghcr-pull
   KATALYST_KUBERNETES_HOST_ALIASES: '[{"ip":"10.96.0.21","hostnames":["katalyst.kube.kalski.xyz"]},{"ip":"10.96.0.20","hostnames":["s3.kube.kalski.xyz"]}]'
 ---
@@ -89,12 +89,12 @@ spec:
           type: RuntimeDefault
       containers:
         - name: provider
-          image: ghcr.io/katalystsoftware/katalyst-provider:c0b51250
+          image: ghcr.io/katalystsoftware/katalyst-dispatcher:0.714.0@sha256:ddd2c2d47754d51e83f0e4198411bd47e782174d48f335462e29cc08fae604c1
           envFrom:
             - configMapRef:
                 name: katalyst-dispatcher
           env:
-            - name: KATALYST_PROVIDER_TOKEN_FILE
+            - name: KATALYST_DISPATCHER_TOKEN_FILE
               value: /run/katalyst/provider-token
           volumeMounts:
             - name: token
