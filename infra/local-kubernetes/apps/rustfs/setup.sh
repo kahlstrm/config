@@ -56,10 +56,11 @@ policy katalyst-poc <<EOF
 EOF
 user katalyst-poc katalyst-poc
 
-# The self-hosted deployment's celld fleet: its code, its Durable Objects' state and leases. It is
-# kept apart from the thread data, so the thread-data key cannot write the fleet. The nodes may do
-# anything in it; the deploy Job may list it, read and write deploy/ and read
-# wake/format.json, which is what `celld deploy` needs.
+# The self-hosted deployment's control plane: its workerd cluster's Durable Objects and leases under
+# control-plane/, and at the root the state celld left. It is kept apart from the thread data, so the
+# thread-data key cannot write it. The cluster's pods may do anything in it. The deploy user served
+# celld's deploy Job, which may list it, read and write deploy/ and read wake/format.json; nothing
+# uses it now.
 call --request PUT "$endpoint/katalyst-fleet"
 policy katalyst-fleet-node <<EOF
 {

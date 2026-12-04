@@ -1,7 +1,8 @@
 # The self-hosted deployment's address, on the LAN and WireGuard only. No oauth2-proxy: people,
 # T3 clients, the provider and the thread machines authenticate to the control plane themselves,
 # and forward-auth would break their bearer tokens. Machines use path routes
-# (/_katalyst/machines/<id>/), so there is no wildcard name. The router also joins Traefik's
+# (/_katalyst/machines/<id>/), so there is no wildcard name. Traefik sets X-Forwarded-For,
+# -Host and -Proto, which the Worker reads (vars.yaml). The router also joins Traefik's
 # katalyst entry point, the only one the machines reach (platform/traefik.yaml).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -25,6 +26,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: celld
+                name: katalyst-control-plane
                 port:
                   name: http

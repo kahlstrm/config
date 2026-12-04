@@ -1,6 +1,6 @@
 # The self-hosted deployment of the Katalyst control plane: the Worker bundle that
-# KatalystSoftware/katalyst publishes to GHCR, which celld runs on klusse with its data in
-# rustfs.
+# KatalystSoftware/katalyst publishes to GHCR, which a workerd cluster runs on klusse with its
+# data in rustfs.
 apiVersion: v1
 kind: Namespace
 metadata:
