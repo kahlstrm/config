@@ -60,12 +60,6 @@ override_resource {
   target = module.cluster.talos_machine.worker
 }
 
-# Creates nothing in the module: terraform test runs provisioners even on
-# overridden resources, and the wipe's would call talosctl.
-override_module {
-  target = module.cluster.module.wipe_disks
-}
-
 override_resource {
   target = module.cluster.talos_machine_bootstrap.this
 }
