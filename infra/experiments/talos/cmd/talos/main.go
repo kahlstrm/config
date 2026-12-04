@@ -20,6 +20,7 @@ var scenarios = map[string]string{
 	"netpol-baseline":        "TestNetpolBaseline",
 	"netpol-frr":             "TestNetpolFRR",
 	"cilium":                 "TestCilium",
+	"cilium-api-down":        "TestCiliumAPIDown",
 	"cilium-migration":       "TestCiliumMigration",
 	"cilium-helm-handover":   "TestCiliumHelmHandover",
 	"cilium-upgrade":         "TestCiliumUpgrade",
