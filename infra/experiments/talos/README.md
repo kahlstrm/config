@@ -18,7 +18,7 @@ The lab consumes production configuration instead of copies of it:
   `metrics-*`, `openebs-controlplane` and `containerd-worker` in every scenario,
   and the [talos-cluster module's CNI patches](../../modules/talos-cluster/cni)
   for the scenario's starting CNI, as production's `cni` setting adds them.
-  `openebs-worker` (2 GiB of hugepages and a Mayastor mount), `nvidia-worker`
+  `openebs-worker` (a Mayastor label and mount), `nvidia-worker`
   and the templates (install disk, hostname, API VIP, service-account issuer,
   user volumes) configure hardware or identity the lab lacks, except that the
   [CNI migration scenarios](#cni-migration-scenarios) render the user volume
