@@ -15,7 +15,7 @@ metadata:
     fluxcd.controlplane.io/reconcileEvery: 5m
 spec:
   type: OCIArtifactTag
-  url: oci://ghcr.io/katalystsoftware/katalyst-provider
+  url: oci://ghcr.io/katalystsoftware/katalyst-dispatcher
   secretRef:
     name: ghcr-pull
   filter:
@@ -70,14 +70,14 @@ spec:
             containers:
               - name: provider
                 # The version's tag, held to the digest read with it.
-                image: ghcr.io/katalystsoftware/katalyst-provider:<< inputs.tag >>@<< inputs.digest >>
+                image: ghcr.io/katalystsoftware/katalyst-dispatcher:<< inputs.tag >>@<< inputs.digest >>
                 envFrom:
                   - configMapRef:
                       name: katalyst-dispatcher
                 env:
                   - name: KATALYST_KUBERNETES_IMAGE
                     value: ghcr.io/katalystsoftware/katalyst-machine:<< inputs.tag >>
-                  - name: KATALYST_PROVIDER_TOKEN_FILE
+                  - name: KATALYST_DISPATCHER_TOKEN_FILE
                     value: /run/katalyst/provider-token
                 volumeMounts:
                   - name: token
