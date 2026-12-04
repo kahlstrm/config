@@ -47,19 +47,20 @@ spec:
         kubernetes.io/hostname: w1
       domain:
         cpu:
-          cores: 12
+          cores: 4
           # Nested KVM, for NixOS VM tests.
           model: host-passthrough
         memory:
-          # What w1 can spare beside the cluster's own workloads.
-          guest: 20Gi
+          # What w1 can spare beside the cluster's own workloads and the poc tenant's machines;
+          # one core per 2 GiB.
+          guest: 8Gi
         resources:
           requests:
             cpu: "1"
-            memory: 20Gi
+            memory: 8Gi
           limits:
-            cpu: "12"
-            memory: 20Gi
+            cpu: "4"
+            memory: 8Gi
         firmware:
           kernelBoot:
             kernelArgs: console=ttyS0 init=/nix/.ro-store/.system/init
