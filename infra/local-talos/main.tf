@@ -47,8 +47,8 @@ locals {
         file("${path.module}/patches/filesystem-trim.yaml"),
         file("${path.module}/patches/single-process-oom-worker.yaml"),
         ], local.kata_patches, hostname == "w2.k8s.kalski.xyz" ? [
-        # orb-storage on a logical volume, and the rest of the disk for ci-disk block volumes.
-        templatefile("${path.module}/templates/pool-lvm.yaml.tmpl", { disk_serial = local.disk_serials["w2_k8s"]["orb_storage"] }),
+        # orb-storage on a logical volume, and the rest of both data disks for ci-disk block volumes.
+        templatefile("${path.module}/templates/pool-lvm.yaml.tmpl", { disk_serials = [local.disk_serials["w2_k8s"]["orb_storage"], local.disk_serials["w2_k8s"]["local_storage"]] }),
         ] : [
         # For orb thread disks and CI scratch, with XFS project quotas.
         yamlencode(merge(
