@@ -60,7 +60,7 @@ func (p Production) ConfigContract() (string, error) {
 
 // Patches are production Talos patches that apply to a QEMU lab. The others
 // configure hardware or identity the lab lacks:
-//   - openebs-worker.yaml reserves 2 GiB of hugepages and a host mount for Mayastor.
+//   - openebs-worker.yaml sets a Mayastor node label and host mount.
 //   - nvidia-worker.yaml loads GPU modules.
 //   - templates/ set install disks, hostnames, the API VIP, the service-account
 //     issuer and user volumes on disk serials.
