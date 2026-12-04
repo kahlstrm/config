@@ -1,0 +1,50 @@
+name: Flake check
+on:
+  pull_request:
+    paths:
+      - flake.nix
+      - flake.lock
+      - machines/**
+      - modules/**
+      - lib/**
+      - overlays/**
+      - pkgs/**
+      - config/**
+      - secrets/**
+      - tests/**
+      - infra/local-kubernetes/apps/agent-debug/**
+      - .github/workflows/flake-check.yml
+      - .github/actions/secrets-repo/**
+  push:
+    branches: [main]
+    paths:
+      - flake.nix
+      - flake.lock
+      - machines/**
+      - modules/**
+      - lib/**
+      - overlays/**
+      - pkgs/**
+      - config/**
+      - secrets/**
+      - tests/**
+      - infra/local-kubernetes/apps/agent-debug/**
+      - .github/workflows/flake-check.yml
+      - .github/actions/secrets-repo/**
+permissions:
+  contents: read
+concurrency:
+  group: flake-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check-flake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: ./.github/actions/secrets-repo
+        with:
+          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
+      # Feature workflows build the checks on separate runners.
+      - run: nix flake check --no-build -L
