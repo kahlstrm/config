@@ -14,14 +14,20 @@ model's firmware on another.
 - `Delete` during POST opens firmware setup, `F7` the one-time boot menu.
   Repeat the key from reset. A black screen or a brief loss of HDMI during POST
   doesn't mean the machine is off.
-- Update to the latest BIOS for the model, only from the vendor's official
-  package and after checking its published checksums. If the package has no
-  UEFI shell, boot a trusted one from a FAT32 image. Never reset, remove power
-  or media, or send input while flashing.
+- Record the BIOS version and build date from **Main**. Compare with the
+  [Minisforum support page](https://www.minisforum.com/pages/product-info) for
+  the exact model and CPU series. The MS-A2 Ryzen 7000 (DRG) and Ryzen 9000
+  (FRG) packages are not interchangeable. Treat an update as separate from
+  recovery and flash only with maintainer approval. Use the official package
+  and check its published checksums. If the package has no UEFI shell, boot a
+  trusted one from a FAT32 image. Never reset, remove power or media, or send
+  input while flashing.
 - Record the existing settings, run **Save & Exit → Load Optimized Defaults**,
   then apply the settings below. Save, reboot, and check the saved values.
 - The firmware must boot the Talos factory image; if it refuses the image's
   signature, adjust the boot security settings accordingly.
+
+### MS-01 (Intel)
 
 | Setting | Menu path | Value | Why |
 | --- | --- | --- | --- |
@@ -39,6 +45,59 @@ model's firmware on another.
   be greyed out at Disabled.
 - Boot order: the system disk stays first. Boot the ISO once from the one-time
   boot menu instead of reordering.
+
+### MS-A2 (AMD)
+
+These paths are from the [MS-A2 menu reference](https://thedxt.ca/2025/07/minisforum-ms-a2-bios-options/);
+available controls may vary by firmware. The paths in the table start under
+**Advanced**.
+
+| Setting | Menu path | Value |
+| --- | --- | --- |
+| SVM Enable (CPU virtualization) | AMD CBS → CPU Common Options | Enabled; leave SVM Lock at its default |
+| IOMMU (AMD-Vi) | AMD CBS → NBIO Common Options | Enabled |
+| Global C-state Control and Core Performance Boost | AMD CBS → CPU Common Options | Auto, not Disabled |
+| PSS Support | CPU Configuration | Enabled |
+| Ac Loss Control | AMD CBS → FCH Common Options → Ac Power Loss Options | Always On |
+| Wake Up on Lan and ERP | ACPI setting | Wake Up on Lan enabled; ERP disabled to preserve standby wake |
+| NB Azalia (onboard audio) | AMD CBS → NBIO Common Options → Audio Configuration | Disabled if unused |
+| SSD and NIC ASPM | Onboard Devices Settings → PCI-E Port | Set each applicable, editable `ASPM Mode(Dev/Func)` to Auto; leave the port-enablement controls alone |
+
+- If present, leave **AMD CBS → CPU Common Options → Thread Enablement →
+  SMT Control** at Auto. Leave CPPC enabled or at Auto if exposed; PSS Support
+  is not a CPPC switch. On the running node, check that both hardware threads
+  per core are visible and that CPU frequency scaling works.
+- There is no documented equivalent to the MS-01's pre-OS Max Battery mode.
+  Leave **PowerLimit Setting** (under **Advanced** or **ACPI setting**) at
+  its default (Balance Mode where offered). Silent Mode changes the runtime
+  power limit, not just pre-OS behavior. Do not force PCIe link states; check
+  that the SSDs and active NIC remain stable with ASPM on
+  Auto. If using an X710 port for wake, also check its per-port **Wake On
+  LAN** under **Addons → X710 → NIC Configuration** and test the connected port
+  during a maintenance window.
+- Keep UEFI boot. Under **Boot**, put **NVME** first, then **CD/DVD** (for KVM
+  virtual optical media) and **USB Device**. Select the installed Talos boot
+  entry in **UEFI NVME Drive BBS Priorities** if present. If the EFI partition
+  is missing, the Talos entry may not reappear until reinstall. Mount the ISO
+  before saving and exiting, then select the UEFI removable-media entry with
+  **F7** for this boot only. If the standard ISO is rejected, the control is
+  under **Security → Secure Boot**; use the approved boot policy for the
+  image without clearing keys or switching to legacy boot.
+- A firmware update can reset these settings. Check what the running node
+  exposes before rebooting into Setup: AMD-Vi and IOMMU groups in
+  `talosctl dmesg`; `amd-pstate-epp` as the `scaling_driver` under
+  `/sys/devices/system/cpu/cpufreq/policy0` (CPPC); magic-packet wake in
+  `talosctl get ethernetstatus`; HD Audio controllers in
+  `talosctl get pcidevices` (present means onboard audio is still enabled);
+  and the ASPM Control bits of each SSD and NIC's PCIe Link Control register
+  (with the kernel's `default` ASPM policy, they reflect the firmware setting).
+- After the latest firmware update, SVM, SMT, IOMMU, CPPC, Wake-on-LAN, Secure
+  Boot, AC loss recovery and boot order were confirmed. Onboard audio (still
+  enabled) and SSD and NIC ASPM (disabled on every link) have not yet been
+  rechecked in Setup. Cordon and drain the node before that reboot. In
+  **AMD CBS**, change one menu at a time and save; if a CBS or NBIO submenu
+  stops responding, power-cycle and reopen Setup with repeated `Delete`
+  instead of waiting at the frozen screen.
 
 ## Talos maintenance inspection
 
