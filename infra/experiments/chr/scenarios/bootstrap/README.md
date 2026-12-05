@@ -59,7 +59,7 @@ The module renders its scripts there, and the test compares them byte-for-byte w
 the checked-in production scripts.
 
 The adoption fixture covers bootstrap handoff, not the entire networking layer
-(GCP secrets, ACME, ZeroTier, DHCP leases, CAKE, and monitoring). The assertions target `enable_ipv6=false`, matching the production site configuration.
+(GCP secrets, ACME, WireGuard, DHCP leases, CAKE, and monitoring). The assertions target `enable_ipv6=false`, matching the production site configuration.
 Internet IPv6/prefix delegation is not simulated here.
 
 ## Hardware adaptation and isolation
@@ -81,8 +81,7 @@ The adopted bootstrap resources disappear with the disposable routers. Their
 state is retained for diagnosis; removing management addresses through a destroy
 would interrupt the API connection used to remove the remaining resources.
 
-CHR cannot verify RB5009 switch hardware, the SFP PHY, or ARM ZeroTier package
-installation. It executes the package check's unavailable-package branch. Run
+CHR cannot verify RB5009 switch hardware or the SFP PHY. Run
 hardware-specific commissioning checks separately.
 
 Select another RouterOS version with:
@@ -112,6 +111,6 @@ A broader `local-networking` suite can build on this topology with simulated
 WAN DHCP/DNS/IPv6-PD services and LAN clients. Its next layers should apply the
 full router modules, test client DHCP and DNS, and exercise allowed/blocked
 firewall traffic and transit failure/recovery. IPv6 on/off transitions need
-client-side address, route, DNS, and connectivity checks. ZeroTier integration
+client-side address, route, DNS, and connectivity checks. WireGuard integration
 and physical RB5009 commissioning remain separate tests. These are planned
 coverage, not assertions implemented by this bootstrap scenario.
