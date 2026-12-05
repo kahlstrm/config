@@ -9,6 +9,5 @@ resources:
   - kata-bench
   - mktxp
   - pocket-id-sync
-  - router-throughput
   - rustfs
   - zima-tailnet-probe
