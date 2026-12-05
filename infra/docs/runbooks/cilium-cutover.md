@@ -119,12 +119,29 @@ PLAN_DIR=$(mktemp -d -t cilium-cutover.XXXXXX) && chmod 700 "$PLAN_DIR"
 
 Reboot one node at a time to clear remaining Flannel/kube-proxy interfaces and iptables state. Check which control plane holds the API VIP (`talosctl -n "$CPS" get addresses | grep /32`) and which is the etcd leader; if they are the same node, forfeit leadership first (`talosctl -n <ip> etcd forfeit-leadership`).
 
-For each node (`w1`, `w2`, `w3`, then `c1`, `c2`, `c3`):
+For each node (`w1`, `w2`, `w3`, then `c1`, `c2`, `c3`), record its pre-reboot `bootID`, cordon it, reboot, wait for Kubernetes to report a **new** `.status.nodeInfo.bootID` with `Ready=True` (so pre-reboot Ready/CNI status cannot pass), then verify the Cilium agent, uncordon, and confirm workloads, etcd, and cluster health before moving to the next node:
 ```sh
-talosctl -n <node-ip> reboot --wait &&
-  kubectl wait --for=condition=Ready "node/<name>" --timeout=10m &&
-  talosctl -n "$CPS" etcd status   # verify all 3 members healthy, 1 leader, no errors
+(set -euo pipefail
+NODE=<name>; NODE_IP=<node-ip>
+before=$(kubectl get node "$NODE" -o jsonpath='{.status.nodeInfo.bootID}')
+[ -n "$before" ]
+kubectl cordon "$NODE"
+talosctl -n "$NODE_IP" reboot --wait
+deadline=$(( $(date +%s) + 600 ))
+while :; do
+  cur=$(kubectl get node "$NODE" -o jsonpath='{.status.nodeInfo.bootID} {.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
+  bid=${cur%% *}; rdy=${cur#* }
+  if [ -n "$bid" ] && [ "$bid" != "$before" ] && [ "$rdy" = "True" ]; then break; fi
+  if [ "$(date +%s)" -ge "$deadline" ]; then echo "FAIL: $NODE did not report a new bootID and Ready=True" >&2; exit 1; fi
+  sleep 3
+done
+kubectl -n kube-system rollout status daemonset/cilium --timeout=5m
+kubectl uncordon "$NODE"
+cni-pods verify
+talosctl -n "$CPS" etcd status
+talosctl -n "$C1" health)
 ```
+Verify `etcd status` shows all 3 members healthy, 1 leader, and no errors before moving to the next node.
 
 After all reboots, verify every node's link listing succeeds with no `cni0` or `flannel.1` links left, and that all 6 Cilium agents report `OK`:
 ```sh
@@ -230,6 +247,6 @@ Then gate before pruning Cilium:
 3. Confirm Talos recreated both DaemonSets (`kubectl -n kube-system get ds kube-flannel kube-proxy`).
 4. Inspect `talosctl -n "$C1" upgrade-k8s --to "$K8S_VER" --dry-run` and verify **only** Cilium/Hubble objects are pruned (nothing of Flannel or `kube-proxy`), then run `talosctl -n "$C1" upgrade-k8s --to "$K8S_VER"`.
 5. Remove any leftover `node.cilium.io/agent-not-ready:NoSchedule` taint from nodes (`kubectl taint nodes --all node.cilium.io/agent-not-ready-`).
-6. Rolling reboot every node that ran Cilium (one at a time, checking `etcd status` between control planes; wait only for the node and its `kube-flannel` pod before moving to the next, because pods recover only as their own node reboots).
+6. Rolling reboot every node that ran Cilium (one at a time: record `before=$(kubectl get node "$NODE" -o jsonpath='{.status.nodeInfo.bootID}')`, `kubectl cordon "$NODE"`, `talosctl -n "$NODE_IP" reboot --wait`, wait for Kubernetes to report a new `.status.nodeInfo.bootID` != `$before` with `Ready=True`, confirm its `kube-flannel` pod is Ready, `kubectl uncordon "$NODE"`, and check `etcd status` between control planes; workloads recover only once all affected nodes have rebooted).
 7. If any node's Cilium agent was killed and refuses to start pods, inspect/repair `/etc/cni/net.d` with `local-talos/cni-repair.yaml` (`ACTION_VALUE=inspect`, then `repair`).
 8. Verify with `cni-pods verify -cni flannel`, resume Flux, remove `$PLAN_DIR` (`rm -rf "$PLAN_DIR"`), and close `#228`.
