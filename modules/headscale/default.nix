@@ -25,8 +25,8 @@ in
   services.headscale = {
     enable = true;
     package = pkgs-unstable.headscale;
-    address = "[::]";
-    port = 443;
+    address = "127.0.0.1";
+    port = 8085;
     settings = {
       server_url = "https://${domain}";
       dns = {
@@ -41,9 +41,6 @@ in
       # Path to the ACL policy
       policy.path = "/etc/headscale/acl.hujson";
 
-      # Built-in TLS
-      tls_letsencrypt_hostname = domain;
-      tls_letsencrypt_challenge_type = "TLS-ALPN-01";
       # Embedded DERP Server (Relay + STUN)
       derp.server = {
         enabled = true;
@@ -54,6 +51,18 @@ in
         verify_clients = true;
       };
     };
+  };
+
+  services.caddy = {
+    enable = true;
+    virtualHosts."${domain}".extraConfig = ''
+      tls {
+        issuer acme {
+          disable_http_challenge
+        }
+      }
+      reverse_proxy 127.0.0.1:8085
+    '';
   };
   # Initialize the DNS file if it doesn't exist
   systemd.services.headscale.preStart = ''
