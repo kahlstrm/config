@@ -11,22 +11,26 @@ in
   imports = [
     ./hardware/poenttoe.nix
     ../modules/headscale
+    ../modules/netbird-server
     ../modules/ops-deploy.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix
   ];
-  # Headscale's database and keys (modules/backup.nix). poenttoe cannot reach zima, so it backs
+  # Headscale and NetBird state (modules/backup.nix). poenttoe cannot reach zima, so it backs
   # up off-site only, once its credentials are installed, and zima copies the snapshots down.
   local.backup = {
     enable = true;
     toZima = false;
     paths = [
       "/var/lib/headscale"
+      "/var/lib/netbird-server"
       "/var/lib/wireguard"
       "/etc/ssh/ssh_host_ed25519_key"
       "/etc/ssh/ssh_host_rsa_key"
     ];
   };
+
+  local.netbirdServer.enable = true;
 
   networking.hostName = "poenttoe";
 

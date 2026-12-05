@@ -1,0 +1,233 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.local.netbirdServer;
+  dataDir = "/var/lib/netbird-server";
+  runtimeConfig = "/run/netbird-server/config.yaml";
+  dashboardDrv = config.services.netbird.server.dashboard.finalDrv;
+in
+{
+  options.local.netbirdServer = {
+    enable = lib.mkEnableOption "self-hosted NetBird combined server behind Caddy";
+
+    domain = lib.mkOption {
+      type = lib.types.str;
+      default = "netbird.kalski.xyz";
+      description = "Public domain for NetBird OIDC, gRPC, and relay traffic.";
+    };
+
+    privateAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "10.255.254.2";
+      description = "Private WireGuard address for the admin API and Dashboard listener.";
+    };
+
+    privatePort = lib.mkOption {
+      type = lib.types.port;
+      default = 8080;
+      description = "Port for the private WireGuard/loopback admin API and Dashboard listener.";
+    };
+
+    listenPort = lib.mkOption {
+      type = lib.types.port;
+      default = 8081;
+      description = "Internal loopback port for netbird-server.";
+    };
+
+    stunPort = lib.mkOption {
+      type = lib.types.port;
+      default = 3479;
+      description = "Public UDP port for NetBird embedded STUN.";
+    };
+
+    acme = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Use Caddy automatic ACME certificates (set false in offline VM tests).";
+    };
+
+    disableGeoliteUpdate = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Disable automatic GeoLite2 database download (set true in offline VM tests).";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    users.users.netbird-server = {
+      isSystemUser = true;
+      group = "netbird-server";
+      home = dataDir;
+    };
+    users.groups.netbird-server = { };
+
+    services.netbird.server.dashboard = {
+      enable = true;
+      enableNginx = false;
+      managementServer = "http://localhost:${toString cfg.privatePort}";
+      settings = {
+        AUTH_AUTHORITY = "https://${cfg.domain}/oauth2";
+        AUTH_CLIENT_ID = "netbird-dashboard";
+        AUTH_AUDIENCE = "netbird-dashboard";
+        AUTH_REDIRECT_URI = "/nb-auth";
+        AUTH_SILENT_REDIRECT_URI = "/nb-silent-auth";
+        AUTH_SUPPORTED_SCOPES = "openid email profile";
+        NETBIRD_TOKEN_SOURCE = "idToken";
+        USE_AUTH0 = false;
+      };
+    };
+
+    systemd.services.netbird-server = {
+      description = "NetBird combined server (Management, Signal, Relay, STUN)";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      wantedBy = [ "multi-user.target" ];
+
+      serviceConfig = {
+        Type = "simple";
+        User = "netbird-server";
+        Group = "netbird-server";
+        StateDirectory = "netbird-server";
+        StateDirectoryMode = "0700";
+        RuntimeDirectory = "netbird-server";
+        RuntimeDirectoryMode = "0700";
+        Restart = "on-failure";
+        RestartSec = "5s";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ExecStart = "${lib.getExe pkgs.netbird-combined} --config ${runtimeConfig}";
+      };
+
+      preStart = ''
+        umask 077
+        if [ ! -s "${dataDir}/auth-secret" ]; then
+          ${lib.getExe pkgs.openssl} rand -base64 32 > "${dataDir}/auth-secret"
+        fi
+        if [ ! -s "${dataDir}/store-encryption-key" ]; then
+          ${lib.getExe pkgs.openssl} rand -base64 32 > "${dataDir}/store-encryption-key"
+        fi
+
+        AUTH_SECRET=$(tr -d '\n' < "${dataDir}/auth-secret")
+        STORE_KEY=$(tr -d '\n' < "${dataDir}/store-encryption-key")
+
+        cat > "${runtimeConfig}.tmp" <<EOF
+        server:
+          listenAddress: "127.0.0.1:${toString cfg.listenPort}"
+          exposedAddress: "https://${cfg.domain}:443"
+          stunPorts:
+            - ${toString cfg.stunPort}
+          metricsPort: 9091
+          healthcheckAddress: "127.0.0.1:9000"
+          logLevel: "info"
+          logFile: "console"
+          authSecret: "$AUTH_SECRET"
+          dataDir: "${dataDir}"
+          disableAnonymousMetrics: true
+          disableGeoliteUpdate: ${lib.boolToString cfg.disableGeoliteUpdate}
+          reverseProxy:
+            trustedHTTPProxies:
+              - "127.0.0.1/32"
+              - "::1/128"
+            trustedPeers:
+              - "127.0.0.1/32"
+              - "::1/128"
+          auth:
+            issuer: "https://${cfg.domain}/oauth2"
+            signKeyRefreshEnabled: true
+            dashboardRedirectURIs:
+              - "http://localhost:${toString cfg.privatePort}/nb-auth"
+              - "http://localhost:${toString cfg.privatePort}/nb-silent-auth"
+            cliRedirectURIs:
+              - "http://localhost:53000/"
+          store:
+            engine: "sqlite"
+            encryptionKey: "$STORE_KEY"
+        EOF
+        mv -f "${runtimeConfig}.tmp" "${runtimeConfig}"
+      '';
+    };
+
+    services.caddy = {
+      enable = true;
+      globalConfig = ''
+        auto_https disable_redirects
+      '';
+      virtualHosts."${cfg.domain}" = {
+        extraConfig = ''
+          ${
+            if cfg.acme then
+              ''
+                tls {
+                  issuer acme {
+                    disable_http_challenge
+                  }
+                }
+              ''
+            else
+              "tls internal"
+          }
+
+          @grpc {
+            header Content-Type application/grpc*
+            path /management.ManagementService/* /signalexchange.SignalExchange/*
+          }
+          handle @grpc {
+            reverse_proxy h2c://127.0.0.1:${toString cfg.listenPort}
+          }
+
+          @public path /oauth2/* /relay*
+          handle @public {
+            reverse_proxy 127.0.0.1:${toString cfg.listenPort}
+          }
+
+          handle {
+            respond "Forbidden" 403
+          }
+        '';
+      };
+
+      virtualHosts."http://:${toString cfg.privatePort}" = {
+        extraConfig = ''
+          bind 127.0.0.1 ${cfg.privateAddress}
+
+          @grpc {
+            header Content-Type application/grpc*
+            path /management.ManagementService/* /signalexchange.SignalExchange/*
+          }
+          handle @grpc {
+            reverse_proxy h2c://127.0.0.1:${toString cfg.listenPort}
+          }
+
+          @backend path /api/* /oauth2/* /relay* /ws-proxy/*
+          handle @backend {
+            reverse_proxy 127.0.0.1:${toString cfg.listenPort}
+          }
+
+          handle {
+            root * ${dashboardDrv}
+            try_files {path} {path}.html {path}/ /404.html
+            file_server
+          }
+        '';
+      };
+    };
+
+    # Ensure Caddy waits for wg-outer so binding cfg.privateAddress succeeds on boot.
+    systemd.services.caddy = {
+      after = [ "wireguard-wg-outer.service" ];
+      wants = [ "wireguard-wg-outer.service" ];
+    };
+
+    networking.firewall = {
+      allowedTCPPorts = [ 443 ];
+      allowedUDPPorts = [ cfg.stunPort ];
+      interfaces.wg-outer.allowedTCPPorts = [ cfg.privatePort ];
+    };
+  };
+}
