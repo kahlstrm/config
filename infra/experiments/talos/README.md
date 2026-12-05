@@ -95,7 +95,7 @@ allows `1.1.1.1:80`, and in `np-policed` while a privileged hostNetwork pod
 holds a node-wide `ETH_P_ALL` packet socket on the worker, once with
 `tcpdump -i any` and once with a socket read without a ring, as FRR's `bfdd`
 reads its own
-([ADR 2](../../docs/adr/0002-no-node-wide-packet-sockets-under-network-policies.md)).
+([kubernetes design](../../../docs/design/kubernetes.md)).
 
 Both also run the **policy shape check**: three probes each under the
 production `pod-network-only` policy (`to: [{namespaceSelector: {}}]`) and

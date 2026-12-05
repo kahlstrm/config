@@ -250,7 +250,7 @@ func (m *migration) rollback(label string, tryRestart bool) {
 			m.t.Errorf("%s after the rollback: %s down for %s", label, signal, outage)
 		}
 	}
-	// kube-network-policies enforces again, with ADR 4's window for new pods.
+	// kube-network-policies enforces again, with its startup window for new pods (docs/design/kubernetes.md).
 	m.refreshTargets()
 	_, policed := m.firstPacket()
 	m.none(policed, "external", 3)

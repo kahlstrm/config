@@ -1,5 +1,5 @@
 # One rustfs server with one drive: the claim on w1's local-storage disk. Single-node,
-# single-disk mode keeps no parity, so losing that disk loses the objects; see the ADR.
+# single-disk mode keeps no parity, so losing that disk loses the objects; see docs/design/kubernetes.md.
 # The claim keeps its data on w1 when deleted (local-storage retains it).
 apiVersion: v1
 kind: PersistentVolumeClaim

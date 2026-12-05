@@ -8,7 +8,7 @@
   ];
   networking.hostName = "klusse-w1";
   # Also for the workspace: its members' orbs get root here and can read the account's Amp
-  # token (infra/docs/adr/2026-11-19-docker-orbs-in-runner-vms.md).
+  # token (docs/design/agents.md).
   local.klusseRunner.orbs = {
     enable = true;
     workspace = true;

@@ -1,5 +1,5 @@
 # The klusse runner's image: the flake's pinned amp-cli and the read-only tools its threads use,
-# run as uid 65532 under a restricted pod (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md).
+# run as uid 65532 under a restricted pod (docs/design/agents.md).
 # HOME and /tmp are emptyDir mounts: Amp writes its state to HOME and its Bun runtime loads a
 # native module it unpacks to /tmp, so /tmp must allow exec.
 {

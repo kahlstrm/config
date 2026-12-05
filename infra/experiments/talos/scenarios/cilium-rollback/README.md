@@ -33,4 +33,4 @@ Each rollback:
    or `lxc` interfaces.
 5. **-steady**: asserts that every signal is up and that kube-network-policies
    blocks fresh policed pods' external connections three seconds after they
-   start (ADR 4's window still applies to their first packets).
+   start (the `kube-network-policies` startup window still applies to their first packets).

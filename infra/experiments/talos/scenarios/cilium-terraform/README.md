@@ -50,7 +50,7 @@ and fail the run if it does not hold:
 Steps:
 
 1. **flannel-probes**: with `cni = "flannel"`, the netpol-baseline probes:
-   ADR 4's first-packet window, blocked external connections at +3 s, and the
+   the `kube-network-policies` first-packet window, blocked external connections at +3 s, and the
    policy shapes. A plan afterwards must have no changes. Gates: etcd,
    manifests (Flannel).
 2. **tf-first-controlplane**: set `cni = "cilium"` and apply `c1` alone
@@ -87,7 +87,7 @@ Steps:
    no node has anything of Cilium left, every signal is up, Flannel's
    policies block policed pods at +3 s, and the plan has no changes. The
    rollback is not policed without gaps: restarted probers on Flannel have
-   ADR 4's window, which the results table shows as a leak or two in the
+   the `kube-network-policies` startup window, which the results table shows as a leak or two in the
    reboot steps. The cutover steps are asserted to have none.
 
 Every `upgrade-k8s` waits for every node to be Ready and the etcd gate, and

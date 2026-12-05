@@ -33,7 +33,7 @@ tests:
               summary: "Agents VM CPU steal on pannu: 6.25%"
               description: |
                 The agents VM's vCPUs have waited for a host CPU more than 5% of the time
-                for 10 minutes, a trigger to move it off pannu (agent VM placement ADR).
+                for 10 minutes on pannu (docs/design/agents.md).
                 Note whether a game was running.
 
   - name: steal under 5% per vCPU raises nothing
@@ -72,7 +72,7 @@ tests:
               summary: "Memory pressure on pannu: 15%"
               description: |
                 Some task on pannu has waited for memory more than 10% of the time for
-                5 minutes, a trigger to move the agents VM off pannu (agent VM placement ADR).
+                5 minutes (docs/design/agents.md).
       - eval_time: 20m
         alertname: PannuMemoryPressure
         exp_alerts: []
@@ -96,8 +96,8 @@ tests:
             exp_annotations:
               summary: The kernel on pannu killed a process for memory
               description: |
-                An OOM kill on pannu is a trigger to move the agents VM off it (agent VM
-                placement ADR). `journalctl -k --grep oom` on pannu shows what was killed.
+                The kernel on pannu OOM-killed a process (docs/design/agents.md).
+                `journalctl -k --grep oom` on pannu shows what was killed.
       - eval_time: 20m
         alertname: PannuOOMKill
         exp_alerts: []

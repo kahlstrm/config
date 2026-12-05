@@ -1,49 +1,27 @@
 # Coding agent environments
 
-## How agents work
+Operational guide for the coding agent runners and VMs. For the architectural
+and operational decisions behind this setup, see
+[docs/design/agents.md](design/agents.md).
 
-Agents run in Amp ([the runners ADR](../infra/docs/adr/2026-11-09-amp-runners-on-hosts.md)).
-Repository work happens in orbs, Amp-hosted or self-hosted on klusse, which
-reach the internet only. Work
-that needs the LAN goes to an Amp runner on the machine it concerns:
+## Running agents
 
-- **pannu and zima** each run a runner (`modules/amp-runner.nix`) as the
+- **pannu and zima** each run a host runner (`modules/amp-runner.nix`) as the
   unprivileged `amp` user. A thread there deploys merged `main` to its own host
   with `host-deploy deploy`, then follows it with `host-deploy status` and
-  `host-deploy log`, all without approval, and manages the host's services for
-  debugging.
+  `host-deploy log`, and manages the host's services for debugging.
 - **pannu** holds the break-glass read-only kubeconfig for klusse. It plans and
   applies no infrastructure: a maintainer applies every `infra/` layer from their
   machine.
 - **klusse** runs a runner pod (`infra/local-kubernetes/apps/amp-runner`) with
   read-only cluster access.
-- **pannu-agents**, a temporary runner in the agents VM, stands in for orbs:
-  root in that VM, no prompts, and worktrees of the checkouts in
-  `/home/amp/workspace`. It signs in with the account's one Amp access token,
-  which all runners share, so revoking it stops every runner. Its threads can
-  read the VM's credentials, that token included, and use its network exceptions
-  ([the compute runners ADR](../infra/docs/adr/2026-11-14-temporary-compute-runners.md)).
-- **klusse-w1**, a temporary runner in a KubeVirt VM on klusse's w1, works the
-  same way with the same token, but reaches only the internet: public HTTP and
-  HTTPS and two public DNS resolvers. It starts only after its boot-time
-  isolation check passes (`modules/klusse-runner`). It is personal and serves
-  no portals. It also runs self-hosted orbs, as the provider `klusse-w1` of
-  the account and `klusse-w1-workspace` of its workspace: each orb is a Docker container in the VM,
-  which keeps its files but not its processes when it pauses. Workspace
-  members' orbs have root in the VM and can read the account's token
-  ([the Docker orbs ADR](../infra/docs/adr/2026-11-19-docker-orbs-in-runner-vms.md)).
+- **pannu-agents** (in the agents VM) and **klusse-w1** (KubeVirt VM on `w1`,
+  also hosting the `klusse-w1` and `klusse-w1-workspace` Docker orb providers)
+  run as compute runners.
 - **poenttoe** has no runner yet, so a maintainer deploys it from their machine.
 
-Agents ship on their own: when told to ship, a thread merges its PR once
-`sol-loop` approves and CI is green, and no person reviews it
-([the frictionless shipping ADR](../infra/docs/adr/2026-11-10-agents-ship-without-approvals.md)).
 Admin work that no runner can do yet, such as `local-talos` applies and admin
 `talosctl`, runs on a maintainer's machine; see `infra/AGENTS.md`.
-
-The rest of this guide covers the agents VM, a persistent T3 environment on pannu
-that stays until the runners ADR's step M7, and the ops VM beside it, which takes
-no work and is being removed
-([the ops retirement ADR](../infra/docs/adr/2026-11-10-retire-the-ops-vm.md)).
 
 ## The agents VM
 
@@ -75,10 +53,10 @@ MicroVM runner links and runtime sockets remain under `/var/lib/microvms`.
 The VM requires the storage mount before starting. pannu's host runner (`amp`)
 lives on that partition too: `/mnt/agents/amp` is bind-mounted at its home,
 `/var/lib/amp-runner`, while `/mnt/agents` itself stays closed to `amp`
-([ADR](../infra/docs/adr/2026-11-23-room-on-pannu-for-runner-test-vms.md)).
+([agents design](design/agents.md)).
 
 Agent VMs run on QEMU's `q35` machine type instead of microvm.nix's default
-`microvm`; [ADR 10](../infra/docs/adr/0010-run-agent-vms-on-q35.md) records why.
+`microvm` ([agents design](design/agents.md)).
 
 ### GitHub access
 
@@ -195,12 +173,11 @@ the full stop timeout before systemd kills QEMU.
 
 ### The ops VM
 
-The `ops` VM (`machines/ops.nix`) still boots on pannu until the ops retirement
-ADR's stage 4 removes it. It holds the old root infrastructure credentials (an
-admin talosconfig and the `ops-terraform` GCP account), and nothing is delegated
-to it: agents no longer link to its T3, its link is not renewed, and its runner
-was removed before it ever ran. Its forced-command deploy key
-(`modules/ops-deploy.nix`) is still installed on pannu, zima and poenttoe until
-that stage, but agents deploy through their hosts' runners instead.
-[ADR 9](../infra/docs/adr/0009-approval-capped-ops-environment.md) records why ops
-was built this way.
+The `ops` VM (`machines/ops.nix`) still boots on pannu until it is fully
+removed ([agents design](design/agents.md)). It holds the old root
+infrastructure credentials (an admin talosconfig and the `ops-terraform` GCP
+account), and nothing is delegated to it: agents no longer link to its T3, its
+link is not renewed, and its runner was removed before it ever ran. Its
+forced-command deploy key (`modules/ops-deploy.nix`) is still installed on
+pannu, zima and poenttoe until removal, but agents deploy through their hosts'
+runners instead.

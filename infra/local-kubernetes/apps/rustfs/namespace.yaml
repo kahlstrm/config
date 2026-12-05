@@ -1,5 +1,5 @@
 # An S3 object store for the Katalyst proof of concept
-# (infra/docs/adr/2026-11-21-rustfs-for-the-katalyst-poc.md).
+# (docs/design/kubernetes.md).
 apiVersion: v1
 kind: Namespace
 metadata:

@@ -1,5 +1,5 @@
 # A temporary compute runner in a KubeVirt VM on klusse, which works like an orb
-# (infra/docs/adr/2026-11-14-temporary-compute-runners.md): the runner user has passwordless
+# (docs/design/agents.md): the runner user has passwordless
 # root and no approval prompts, and the VM is the boundary.
 #
 # The VM boots from a containerDisk (`system.build.containerDisk`), which its manifest pins by
