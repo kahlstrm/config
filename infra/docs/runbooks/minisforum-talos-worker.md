@@ -69,7 +69,7 @@ Report each step's output to the requesting thread, and stop on anything the
 step doesn't expect.
 
 1. **MAC address.** A maintainer adds the connected NIC's MAC under `macs` in
-   the `local-networking` Secret Manager secret with `just edit`.
+   the `local-networking` Secret Manager secret with `just edit local-networking`.
 2. **Lease and DNS.** Add the node to `k8s_worker_nodes` in `local-networking`;
    after merge, a maintainer plans and applies that layer. The plan adds only
    the node's DHCP lease and DNS records.
@@ -78,7 +78,7 @@ step doesn't expect.
    reads (`talosctl get links` and `get disks --insecure`) that it answers at
    its static address and lists the expected disk serials.
 4. **Node entry.** A maintainer adds the node's disk serials under
-   `disk_serials` in the `local-talos` secret with `just edit`. Add the node to
+   `disk_serials` in the `local-talos` secret with `just edit local-talos`. Add the node to
    `workers` in `local-talos/main.tf`, with its disks by serial:
    `install_disk_serial` and the storage selectors.
 5. **Disk preparation.** Skip cleanup if the selected disks are ready for
