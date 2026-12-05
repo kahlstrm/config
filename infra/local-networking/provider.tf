@@ -20,10 +20,6 @@ terraform {
       source  = "hashicorp/tls"
       version = "~> 4.0"
     }
-    zerotier = {
-      source  = "zerotier/zerotier"
-      version = "~> 1.0"
-    }
     acme = {
       source  = "vancluever/acme"
       version = "~> 3.0"
@@ -71,10 +67,6 @@ provider "routeros" {
   username = local.config["kuberack_rb5009"]["username"]
   password = local.config["kuberack_rb5009"]["password"]
   insecure = var.ALLOW_INSECURE
-}
-
-provider "zerotier" {
-  zerotier_central_token = local.config["zerotier_api_token"]
 }
 
 provider "acme" {

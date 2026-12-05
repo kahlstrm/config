@@ -9,7 +9,7 @@ The network is composed of two main logical networks, connected by a 2.5Gbps int
 - **Kuberack LAN**: `10.10.10.0/24` / `fd00:de:ad:10::/64` (portable stack on the RB5009 + CRS305 switch)
 - **Stationary LAN**: `10.1.1.0/24` / `fd00:de:ad:1::/64` (stationary stack; single gateway/DHCP on the stationary router at `10.1.1.1`)
 - **Transit Link**: `10.254.254.0/30` / `fd00:de:ad:ff::/64` (point-to-point between routers)
-- **ZeroTier VPN**: `10.255.255.0/24` (for site-to-site connectivity when separated)
+- **WireGuard VPN**: `10.253.1.0/24` (direct site-to-site + break-glass), `10.253.2.0/30` (relayed fallback via `poenttoe`), `10.255.254.0/30` (`wg-outer` between `stationary` and `poenttoe`)
 
 ### Network Diagram
 
@@ -48,7 +48,7 @@ graph TB
     end
 
     RB5009 -- "ether1 ↔ ether1<br/>Transit + Default Route" --> RB5009S
-    RB5009 <-.->|ZeroTier when separated| RB5009S
+    RB5009 <-.->|WireGuard when separated| RB5009S
 ```
 
 ## How It Works
@@ -65,8 +65,8 @@ This network is designed for high performance when docked and graceful reachabil
 
 ### Separated Mode (Fallback Operation)
 
-- **ZeroTier Paths**: High-distance routes over ZeroTier connect `10.10.10.0/24` and `10.1.1.0/24` when the wired interconnect is absent.
-- **Kuberack Upstream**: When separated, kuberack needs its own WAN connection or ZeroTier path to reach the internet.
+- **WireGuard Paths**: High-distance routes over `wg-direct` (distance 150) and `wg-relay` (distance 175 via `poenttoe`) connect `10.10.10.0/24` and `10.1.1.0/24` when the wired interconnect is absent.
+- **Kuberack Upstream**: When separated, kuberack uses its own WAN connection and dials out to stationary (`wg-direct`) and `poenttoe` (`wg-relay`).
 
 ## Adopting a bootstrapped router
 
@@ -141,7 +141,7 @@ DNS cache. Keep that list in sync with `dig NS kalski.xyz`.
   - Stationary: route to `fd00:de:ad:10::/64` via `fd00:de:ad:ff::1` (kuberack transit)
   - Kuberack: route to `fd00:de:ad:1::/64` via `fd00:de:ad:ff::2` (stationary transit)
 - Add static DNS A and AAAA records for both routers (resolving to local bridge IPs); disable AAAA records for routers with IPv6 disabled.
-- Create interface lists (WAN/LAN/MGMT_ALLOWED), baseline firewall/NAT, WAN DHCP client, enable DNS, generate self-signed certs, optionally install ZeroTier binary.
+- Create interface lists (WAN/LAN/MGMT_ALLOWED), baseline firewall/NAT, WAN DHCP client, enable DNS, generate self-signed certs.
 - DHCP servers and leases are configured by Terraform afterward.
 
 Run the bootstrap importer before the first apply after commissioning or reset.
@@ -166,18 +166,16 @@ Reconnect clients that retain old IPv6 routes or DNS settings.
 - DHCP: `stationary-dhcp` for 10.1.1.0/24 with static leases; `kuberack-dhcp` for 10.10.10.0/24 with static leases.
 - IPv6: manage the adopted settings and advertisements; request WAN prefix delegation only when enabled.
 - DNS: resolver settings plus static records/adlists on both routers.
-- Routing: manage adopted peer routes via transit; add ZeroTier fallback routes (distance 200) both ways.
-- ZeroTier instances/interfaces/addresses and MGMT_ALLOWED membership.
+- Routing: manage adopted peer routes via transit; add WireGuard fallback routes (distance 150 direct, distance 175 relayed) both ways.
+- WireGuard interfaces/peers/addresses (`wg-outer`, `wg-direct`, `wg-relay`), break-glass admin peer, and MGMT_ALLOWED membership.
 - Users/certs/QoS: mktxp & external_dns users, ACME certs, cake QoS on kuberack WAN, and uploading the bootstrap script.
 
 ## VPN
 
-When sites are separated, Zerotier maintains connectivity between the `10.10.10.0/24` and `10.1.1.0/24` networks:
+When sites are separated, native RouterOS WireGuard (`modules/wireguard/`) maintains connectivity between `10.10.10.0/24` and `10.1.1.0/24`:
 
-- **VPN Network**: `10.255.255.0/24`
-- **RB5009 VPN IP**: `10.255.255.1`
-- **RB5009UGS VPN IP**: `10.255.255.2`
-- **Purpose**: Site-to-site connectivity, service access, management
+- **`wg-direct` (`10.253.1.0/24`, distance 150)**: direct `kuberack` → `stationary:51821` tunnel plus the static `admin-breakglass` peer (`10.253.1.10/32`, rendered via `just wg-breakglass [raw|qr]`).
+- **`wg-relay` (`10.253.2.0/30`, distance 175, MTU 1340)**: CGNAT fallback relayed blindly via `poenttoe:51822` over `wg-outer` (`10.255.254.0/30`).
 
 ## Implementation
 
@@ -263,12 +261,12 @@ To bootstrap a new MikroTik device or to update an existing one with the latest 
   - [x] Set system identity for each router
   - [x] Add authoritative DNS records for all devices (pannu, JetKVM)
 - [x] VPN configuration
-  - [x] ZeroTier site-to-site tunnel configuration
+  - [x] WireGuard site-to-site tunnel configuration (`wg-direct` + `wg-relay`)
   - [x] Routing between sites when separated (fallback routes with proper metrics)
-  - [x] Management access via ZeroTier tunnel
+  - [x] Management access and break-glass peer via WireGuard
 - [x] Testing and validation
-  - [x] Test failover scenarios (~16-17 second convergence time)
-  - [x] Performance testing (~50Mbps through ZeroTier tunnel)
+  - [x] Test failover scenarios
+  - [x] Performance testing over WireGuard
 - [ ] Refactoring
   - [ ] move DHCP servers to terraform, with initial config being done with static IP configuration
 - [ ] CRS310 VLAN-based transit link (future enhancement)
@@ -278,27 +276,3 @@ To bootstrap a new MikroTik device or to update an existing one with the latest 
   - [ ] Set stationary-facing SFP+ as trunk (VLAN 1 + VLAN 100)
   - [ ] Move transit IP to VLAN interface on stationary (frees ether2 for bridge)
   - [ ] Benefits: No dedicated transit port needed, all router ports available for LAN
-
-## Important Notes
-
-### Device Mode Restrictions
-
-Some MikroTik devices have device-mode security features that may block certain packages like ZeroTier by default. If ZeroTier fails to start, you may need to:
-
-1. **Check if ZeroTier is enabled**:
-
-   ```
-   /system device-mode print
-   ```
-
-2. **Enable ZeroTier in device mode** (if not already enabled):
-
-   ```
-   /system device-mode update zerotier=yes
-   ```
-
-3. **Physically press the MODE button** on the device to confirm the change (if applicable)
-
-4. **Reboot the device** for the change to take effect
-
-Without this step, ZeroTier instances may fail to start with device-mode related errors.

@@ -14,7 +14,6 @@ locals {
       transit_ipv6_address_network = "${local.stationary.transit_ipv6}/64"
       wan_interface                = local.stationary.wan_interface
       cake_enabled                 = local.stationary.enable_cake
-      install_zerotier             = true
       management_routes = [
         {
           peer             = "kuberack"
@@ -41,7 +40,6 @@ locals {
       transit_ipv6_address_network = "${local.kuberack.transit_ipv6}/64"
       wan_interface                = local.kuberack.wan_interface
       cake_enabled                 = local.kuberack.enable_cake
-      install_zerotier             = true
       management_routes = [
         {
           peer             = "stationary"
