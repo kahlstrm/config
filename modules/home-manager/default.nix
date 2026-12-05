@@ -58,6 +58,7 @@ in
     ".claude/skills".source = agentSkillsPath;
     ".agents/skills".source = agentSkillsPath;
     ".gemini/GEMINI.md".source = configPath + /agents/instructions.md;
+    ".gemini/config/skills".source = agentSkillsPath;
     ".codex/AGENTS.md".source = configPath + /agents/instructions.md;
   }
   // (lib.optionalAttrs isDarwin { } // (lib.optionalAttrs isLinux { }));
