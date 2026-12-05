@@ -1,5 +1,5 @@
 # Runtime classes for the kata-pool handlers on the nodes labelled katalyst.build/kata (local-talos).
-# The overheads are working values, not decided.
+# The overheads are working values, not decided, except kata-pool-m512's.
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
@@ -43,7 +43,8 @@ metadata:
 handler: kata-pool-m512
 overhead:
   podFixed:
-    memory: 2560Mi
+    # A runner pod with its disk on a block volume holds about 0.7 GiB above its limits that the node can't reclaim.
+    memory: 1024Mi
     cpu: 250m
 scheduling:
   nodeSelector:
