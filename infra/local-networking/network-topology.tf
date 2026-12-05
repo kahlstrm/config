@@ -7,7 +7,7 @@ locals {
   }
   external_dns_records = {
     "poenttoe.kalski.xyz" = {
-      ip = "10.255.255.3"
+      ip = "10.255.254.2"
     }
   }
   transit_network = {
@@ -20,7 +20,6 @@ locals {
   stationary = {
     ip                = local.stationary_lan.gateway_ip
     ipv6              = "fd00:de:ad:1::1"
-    zerotier_ip       = "10.255.255.2"
     domain_name       = "stationary.networking.kalski.xyz"
     wan_interface     = "ether8"
     transit_address   = local.transit_network.stationary_address
@@ -47,7 +46,6 @@ locals {
     transit_interface = "ether1"
     ip                = "10.10.10.1"
     ipv6              = "fd00:de:ad:10::1"
-    zerotier_ip       = "10.255.255.1"
     domain_name       = "kuberack.networking.kalski.xyz"
     wan_interface     = "ether8"
     poe_out_ports     = 8 # RB5009UPr+S+: ether1-ether8 can each power a device

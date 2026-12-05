@@ -117,18 +117,6 @@ module "stationary" {
 }
 
 
-module "zerotier" {
-  source = "./modules/zerotier"
-  providers = {
-    routeros.stationary = routeros.stationary
-    routeros.kuberack   = routeros.kuberack
-    zerotier            = zerotier
-  }
-  stationary  = local.stationary
-  kuberack    = local.kuberack
-  poenttoe_ip = local.external_dns_records["poenttoe.kalski.xyz"].ip
-}
-
 module "wireguard" {
   source = "./modules/wireguard"
   providers = {
