@@ -56,7 +56,7 @@
     jellyfin = {
       enable = true;
       # Jellyfin 12 (nixos-26.11) migrates its database one way; run state-snapshot.service
-      # on zima before major upgrades (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md).
+      # on zima before major upgrades (docs/design/agents.md).
       expose.https = {
         enable = true;
         domainName = "jellyfin.${acmeHost}";

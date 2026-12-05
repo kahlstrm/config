@@ -158,7 +158,7 @@ func (t *Tally) String() string {
 }
 
 // NodeWidePacketSockets counts sockets in /proc/net/packet bound to every
-// interface (Iff 0) for IPv4 (0800) or all protocols (0003), as ADR 2 describes.
+// interface (Iff 0) for IPv4 (0800) or all protocols (0003); see docs/design/kubernetes.md.
 func NodeWidePacketSockets(procNetPacket string) int {
 	count := 0
 	for _, line := range strings.Split(procNetPacket, "\n")[1:] {

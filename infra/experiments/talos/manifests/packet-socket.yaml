@@ -1,5 +1,5 @@
 # A node-wide ETH_P_ALL packet socket on the worker that is read without a
-# ring, one packet per recv() call, as FRR's bfdd reads its socket (ADR 2).
+# ring, one packet per recv() call, as FRR's bfdd reads its socket (docs/design/kubernetes.md).
 apiVersion: v1
 kind: Namespace
 metadata:

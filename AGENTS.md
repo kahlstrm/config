@@ -64,6 +64,16 @@ This is a multi-machine NixOS/Darwin configuration repository that manages syste
 
 **Critical requirement**: The repository must be cloned to `~/config` for Neovim configuration and nh tool to work properly due to out-of-store symlinks.
 
+## Design docs and glossary
+
+Architectural and operational decisions live as living scope docs in
+[`docs/design/`](docs/design/README.md) (with shared repo terms in
+[`docs/design/glossary.md`](docs/design/glossary.md)). Before changing how a
+scope works, read its doc. When a change alters a decision—including an
+operational rule an agent might otherwise revert—update the scope doc in place
+(and `glossary.md` if terms change) in the same PR. Do not add dated or
+numbered ADRs, and do not tuck decisions into `README.md` files.
+
 ## Infrastructure
 
 Network, cloud, and Kubernetes configuration lives in `infra/`, with its own
@@ -88,7 +98,7 @@ from `~/config`. GitHub Actions workflows for both areas live at the root in
 - `nh search` - Search nixpkgs
 
 ### Remote Deployment
-Agents deploy merged `main` to pannu and zima without approval, from a thread on that host's Amp runner (`pannu` or `zima`): `host-deploy deploy`, then `host-deploy status` and `host-deploy log` ([the frictionless shipping ADR](infra/docs/adr/2026-11-10-agents-ship-without-approvals.md)). Poenttoe has no runner yet, so a maintainer deploys it from their machine until it gets one ([the ops retirement ADR](infra/docs/adr/2026-11-10-retire-the-ops-vm.md)). The `make` targets below run on a maintainer's machine and deploy any working tree.
+Agents deploy merged `main` to pannu and zima without approval, from a thread on that host's Amp runner (`pannu` or `zima`): `host-deploy deploy`, then `host-deploy status` and `host-deploy log` ([agents design](docs/design/agents.md)). Poenttoe has no runner yet, so a maintainer deploys it from their machine until it gets one. The `make` targets below run on a maintainer's machine and deploy any working tree.
 - `make deploy-pannu` - Deploy to pannu machine
 - `make deploy-zima` - Deploy to zima machine
 - `make deploy-poenttoe` - Deploy to poenttoe cloud VM

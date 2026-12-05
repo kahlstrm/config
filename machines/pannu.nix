@@ -144,7 +144,7 @@ in
     exclusiveFrom = [ (import ../modules/agents/vm/ops-settings.nix).network.guestAddress ];
   };
   # Amp threads deploy pannu from merged main and debug it through this runner, beside ops'
-  # path (infra/docs/adr/2026-11-09-amp-runners-on-hosts.md, step M2). Its access key is
+  # path (docs/design/agents.md). Its access key is
   # installed by hand into /etc/credstore.encrypted/amp-runner.token. It is the account's one
   # token, and the agents VM's runner gets it from there too (modules/agents/vm/host.nix).
   local.ampRunner.enable = true;
@@ -163,7 +163,7 @@ in
     "agent-storage.service"
   ];
   # Break-glass read-only cluster access while the klusse runner is down
-  # (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md). The token is
+  # (docs/design/agents.md). The token is
   # encrypted to pannu's host key alone, so nothing else decrypts it; to rotate, write it anew.
   # Enroll from the repository root once Flux has applied the break-glass-reader Secret:
   #   token=$(kubectl --context=admin@klusse --namespace=agent-debug get secret break-glass-reader-token --output=go-template='{{.data.token | base64decode}}') &&
@@ -368,7 +368,7 @@ in
     };
   };
   # The cluster's Prometheus scrapes this from a Kuberack node's address to watch
-  # contention between games and the agent VMs (infra ADR on agent VM placement).
+  # contention between games and the agent VMs (docs/design/agents.md).
   services.prometheus.exporters.node.enable = true;
   # IPv4 only: the module's firewallFilter also goes to ip6tables.
   networking.firewall.extraCommands = ''

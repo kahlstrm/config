@@ -184,7 +184,7 @@ func (b *bench) prepare() {
 	if !network.Contains(podIP) {
 		b.t.Fatalf("worker pod CIDR %s is outside %s", podCIDR, podNetwork)
 	}
-	// Packet-socket behaviour (ADR 2) depends on the kernel and on bridge netfilter.
+	// Packet-socket behaviour (docs/design/kubernetes.md) depends on the kernel and on bridge netfilter.
 	for _, file := range []string{"/proc/version", "/proc/sys/net/bridge/bridge-nf-call-iptables"} {
 		value, err := b.cluster.Talos(b.ctx, "-n", b.workerIP, "read", file)
 		fmt.Fprintf(b.results, "worker %s: %s %v\n", file, strings.TrimSpace(value), err)
@@ -228,7 +228,7 @@ func (b *bench) probeOn(label, namespace, node string, runs int, offsets []int, 
 		b.kubectl("", "-n", namespace, "wait", "--for=jsonpath={.status.phase}=Succeeded", "pod/"+p.Name, "--timeout=120s")
 		// Until the node reboots, Flannel's cni0 keeps its podCIDR's first
 		// address, which Cilium's IPAM can give a new pod; that pod can't be
-		// reached (ADR 11). It is the known collision, not a first-packet
+		// reached (docs/design/kubernetes.md). It is the known collision, not a first-packet
 		// result, so it is recorded and the run repeated.
 		if ip := strings.TrimSpace(b.kubectl("", "-n", namespace, "get", "pod", p.Name, "-o", "jsonpath={.status.podIP}")); gateway != "" && ip == gateway {
 			collisions++
@@ -337,7 +337,7 @@ func (b *bench) policyShapes() (production, ipBlock *lab.Tally) {
 		fmt.Fprintf(b.results, "%s policy:\n%s\n", shape, b.kubectl("", "-n", namespace, "get", "networkpolicy", "pod-network-only", "-o", "jsonpath={.spec}"))
 	}
 	must(b.t, lab.Sleep(b.ctx, 5*time.Second))
-	// Probe after ADR 4's window, so both stacks show their steady state.
+	// Probe after kube-network-policies' startup window, so both stacks show their steady state.
 	steady := []int{5}
 	targets := []string{"pod", "service", "dns", "external"}
 	return b.probe("production", "shape-production", shapeRuns, steady, targets...),
@@ -389,16 +389,16 @@ func baselinePatches(t *testing.T, p lab.Production, _ string) lab.Patches {
 func TestNetpolBaseline(t *testing.T) {
 	b := newBench(t, "netpol-baseline", setup{patches: baselinePatches})
 	_, policed := b.firstPacket()
-	// ADR 4: a new pod's connections pass until kube-network-policies learns
+	// docs/design/kubernetes.md: a new pod's connections pass until kube-network-policies learns
 	// its IP, about two seconds after it starts, and are blocked afterwards.
 	// This asserts that known window: some first packets reach the external
 	// address, and none do three seconds in.
 	if policed.Connected(0, "external") == 0 {
-		t.Error("no first packet reached the external address; the ADR 4 window has closed, so update ADR 4 and this baseline")
+		t.Error("no first packet reached the external address; the kube-network-policies startup window has closed, so update docs/design/kubernetes.md and this baseline")
 	}
 	b.none(policed, "external", 3)
 
-	// ADR 2 says a node-wide packet socket makes kube-network-policies drop
+	// docs/design/kubernetes.md: a node-wide packet socket makes kube-network-policies drop
 	// new connections from policed pods that leave the node. The lab has not
 	// reproduced that, with either holder, so the results are recorded only.
 	for _, holder := range []string{tcpdump, packetSocket} {
@@ -425,7 +425,7 @@ func TestNetpolBaseline(t *testing.T) {
 		t.Error("spoof baseline: the spoofer did not reach the external address from the victim's address; the spoof no longer reproduces")
 	}
 
-	// Inbound, ADR 4's window is recorded rather than asserted: the scan
+	// Inbound, the kube-network-policies startup window is recorded rather than asserted: the scan
 	// must reach every unpoliced server, which shows it would see the window.
 	open, _ := b.inboundFirstPacket()
 	b.reachedEveryServer(open)

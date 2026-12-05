@@ -1,5 +1,5 @@
 # Self-hosted Amp orbs in a klusse runner VM, as Docker containers
-# (infra/docs/adr/2026-11-19-docker-orbs-in-runner-vms.md). `amp orb provider` connects out to
+# (docs/design/agents.md). `amp orb provider` connects out to
 # Amp and runs ./orb-dispatch.sh for each spawn, pause and delete job. An orb is one container
 # of Amp's orb image: pausing stops it and keeps its files, and its processes end.
 #
