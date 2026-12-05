@@ -1,4 +1,4 @@
-# KubeVirt runs Amp orbs as VMs (ADR 7). Copied from upstream's kubevirt-operator.yaml at
+# KubeVirt runs compute runner VMs on klusse (docs/design/agents.md). Copied from upstream's kubevirt-operator.yaml at
 # v1.9.1 (kubevirt/kubevirt@481e62f7) with the operator image pinned by digest. The
 # operator deploys the other KubeVirt components at its own version.
 ---

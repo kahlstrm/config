@@ -105,9 +105,9 @@ processes on the node, such as kubelet probes, always passes.
 
 The kernel silently drops new connections from policed pods while a node-wide
 packet socket is open, such as FRR's or `tcpdump -i any`; see
-[ADR 2](../docs/adr/0002-no-node-wide-packet-sockets-under-network-policies.md).
+[the kubernetes design doc](../../docs/design/kubernetes.md).
 Policies also apply to a new pod only after about two seconds; see
-[ADR 4](../docs/adr/0004-network-policies-apply-seconds-after-pod-start.md).
+[the kubernetes design doc](../../docs/design/kubernetes.md).
 
 Talos only creates missing manifests on its own, so after changing the Flannel
 settings, sync the running cluster with `talosctl upgrade-k8s --to <current
@@ -123,7 +123,7 @@ and the [talos-cluster](../modules/talos-cluster) module adds its patches:
 - `cilium`: no Talos CNI (`cluster.network.cni.name: none`) and no kube-proxy
   on every node, and [manifests/cilium.yaml](manifests/cilium.yaml) as an
   inline manifest on the control planes, so Talos owns Cilium as it owns the
-  Flux Operator ([ADR 11](../docs/adr/0011-replace-flannel-with-cilium.md)).
+  Flux Operator ([kubernetes design](../../docs/design/kubernetes.md)).
 
 The switch exists for the migration from Flannel. Changing it is not a plain
 apply. The first control plane's new config makes Talos install the new CNI on
@@ -341,7 +341,7 @@ variables. Talos writes its boot entries during installs and upgrades; without
 them the installer stops before writing U-Boot and the device trees, yet the
 node still reboots into the new Talos version. The variables last only until
 the next reboot; see
-[ADR 1](../docs/adr/0001-pi5-sd-boot-with-volatile-efi-variables.md).
+[the kubernetes design doc](../../docs/design/kubernetes.md).
 [versions.json](versions.json) pins the Talos and overlay versions.
 
 The `Talos Raspberry Pi 5 installer` workflow builds the installer on pull
@@ -383,7 +383,7 @@ Upgrade one Talos minor at a time:
    PoE power cycle on kuberack ([Recovering a control
    plane](#recovering-a-control-plane)), plus UART or JetKVM virtual media. Rollback,
    downgrades and same-version UKI changes do not take effect on their own;
-   see [ADR 1](../docs/adr/0001-pi5-sd-boot-with-volatile-efi-variables.md).
+   see [the kubernetes design doc](../../docs/design/kubernetes.md).
    Record the starting version with `talosctl -n <ip> version`.
 3. Apply each node on its own, starting with c1, then c2, c3, w1, and w2:
 

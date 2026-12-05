@@ -51,7 +51,7 @@ in
   services.openssh.enable = true;
   local.opsDeploy.enable = true;
   # Amp threads deploy and debug zima through this runner
-  # (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md). Its access key is zima's own;
+  # (docs/design/agents.md). Its access key is zima's own;
   # a maintainer installs it once, as root on zima, and pastes the key followed by Ctrl-D:
   #   install -d -m 0700 /etc/credstore.encrypted && systemd-creds encrypt --name=amp-runner.token - /etc/credstore.encrypted/amp-runner.token
   # and then deploys main with `make deploy-zima`. The runner starts during that deploy, or

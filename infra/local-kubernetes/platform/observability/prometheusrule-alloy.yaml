@@ -25,6 +25,6 @@ spec:
             description: |
               Pod logs from {{ $labels.node }} are not reaching Loki. If the node has a taint,
               add a matching toleration to the Alloy DaemonSet in
-              platform/alloy/alloy.yaml (ADR 5). Check with:
+              platform/alloy/alloy.yaml (docs/design/kubernetes.md). Check with:
               kubectl get pods -n alloy -o wide
               kubectl describe ds alloy -n alloy

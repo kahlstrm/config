@@ -224,7 +224,7 @@ func TestCiliumTerraform(t *testing.T) {
 	m.step("flannel-probes")
 	_, policed := m.firstPacket()
 	if policed.Connected(0, "external") == 0 {
-		t.Error("no first packet reached the external address; the ADR 4 window has closed")
+		t.Error("no first packet reached the external address; the kube-network-policies startup window has closed")
 	}
 	m.none(policed, "external", 3)
 	ipBlock, namespaceSelector := m.policyShapes()

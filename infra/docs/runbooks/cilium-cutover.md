@@ -1,6 +1,6 @@
 # Cilium cutover runbook
 
-Maintainer runbook for moving `klusse` from Flannel (`kube-network-policies` + `kube-proxy`) to Talos-owned Cilium ([ADR 11](../adr/0011-replace-flannel-with-cilium.md)). Delete this runbook and its helper pods (`cni0-remove.yaml`, `cni-repair.yaml`, `cni-pods`) once the cutover is accepted and `#228` is merged.
+Maintainer runbook for moving `klusse` from Flannel (`kube-network-policies` + `kube-proxy`) to Talos-owned Cilium ([kubernetes design](../../../docs/design/kubernetes.md)). Delete this runbook and its helper pods (`cni0-remove.yaml`, `cni-repair.yaml`, `cni-pods`) once the cutover is accepted and `#228` is merged.
 
 Until `#228` merges after acceptance, `local-talos` keeps `default = "flannel"`. Pass `-var cni=cilium` during the cutover and `-var cni=flannel` to roll back.
 
