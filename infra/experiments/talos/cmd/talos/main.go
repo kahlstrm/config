@@ -18,13 +18,10 @@ import (
 
 var scenarios = map[string]string{
 	"netpol-baseline":        "TestNetpolBaseline",
-	"netpol-frr":             "TestNetpolFRR",
 	"cilium":                 "TestCilium",
 	"cilium-api-down":        "TestCiliumAPIDown",
 	"cilium-migration":       "TestCiliumMigration",
-	"cilium-helm-handover":   "TestCiliumHelmHandover",
 	"cilium-upgrade":         "TestCiliumUpgrade",
-	"cilium-l2":              "TestCiliumL2",
 	"cilium-rollback":        "TestCiliumRollback",
 	"cilium-failures":        "TestCiliumFailures",
 	"cilium-terraform":       "TestCiliumTerraform",
