@@ -54,7 +54,7 @@ deleting the released volume and its directory under `/var/mnt/local-storage`.
 
 The External Secrets Operator syncs internet-usable credentials and bearer URLs
 from the `local-kubernetes` secret in Google Secret Manager, a JSON object edited
-with `just edit` from this directory. Only the namespaces listed in the
+with `just edit local-kubernetes` from `infra/`. Only the namespaces listed in the
 `gcp-secret-manager` ClusterSecretStore may read it. Reference a key with an
 `ExternalSecret`:
 

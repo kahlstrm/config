@@ -17,10 +17,10 @@ Terraform layer for Hetzner Cloud resources.
    terraform apply -target module.secrets
    ```
 
-3. Set the Hetzner API token in the `hetzner-infra` secret:
+3. Set the Hetzner API token in the `hetzner-infra` secret (from `infra/`):
 
    ```bash
-   just edit
+   just edit hetzner-infra
    ```
 
 Use this JSON shape:
