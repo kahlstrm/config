@@ -5,7 +5,9 @@ on:
       - flake.nix
       - flake.lock
       - machines/poenttoe.nix
+      - modules/netbird-server/**
       - tests/vpn-layer1-relay.nix
+      - tests/vpn-layer2-netbird.nix
       - .github/workflows/vpn.yml
   push:
     branches: [main]
@@ -13,7 +15,9 @@ on:
       - flake.nix
       - flake.lock
       - machines/poenttoe.nix
+      - modules/netbird-server/**
       - tests/vpn-layer1-relay.nix
+      - tests/vpn-layer2-netbird.nix
       - .github/workflows/vpn.yml
 permissions:
   contents: read
@@ -28,3 +32,13 @@ jobs:
         run: sudo chmod a+rw /dev/kvm
       - name: Run Layer 1 WireGuard relay and hardening VM test
         run: nix build .#checks.x86_64-linux.vpn-layer1-relay --no-link -L
+  vpn-layer2-netbird:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Run Layer 2 NetBird control-plane VM test
+        run: nix build .#checks.x86_64-linux.vpn-layer2-netbird --no-link -L
