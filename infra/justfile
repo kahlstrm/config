@@ -1,14 +1,9 @@
 # Show available commands
-[no-cd]
 help:
     #!/usr/bin/env bash
-    SECRET_NAME=$(basename $(pwd))
     echo "Secret Management Commands:"
-    echo "  just edit              - Edit the secret for current folder ($SECRET_NAME)"
-    echo "  just view              - View current secret value"
-    echo "  just list-versions     - List all versions of the secret"
-    echo "  just clean             - Clean old versions (keep latest 2)"
-    echo "  just clean --dry-run   - Dry run: show what would be deleted"
+    echo "  just edit <secret>      - View or edit a secret (skips upload if unchanged)"
+    echo "  just clean [secret...]  - Clean old versions (keep latest 2; all secrets if omitted)"
     echo ""
     echo "Home Assistant:"
     echo "  just ha-entities [re]  - List entities, optionally filtered by regex"
@@ -35,8 +30,6 @@ help:
     echo "T3 mobile lab (nix develop .#t3-mobile):"
     echo "  just t3-mobile scenarios          - List available experiments"
     echo "  just t3-mobile run blocked-resume - Reopen the Android app while its network is blocked"
-    echo ""
-    echo "Current secret: $SECRET_NAME"
 
 # Persistent CHR lab; e.g. just chr --version 7.23.5 start
 [positional-arguments]
@@ -57,15 +50,20 @@ cilium-render:
 t3-mobile +args:
     go -C experiments/t3-mobile run ./cmd/t3mobile "$@"
 
-# Edit secret
-[no-cd]
-edit:
+# View or edit a secret (skips upload if unchanged; e.g. just edit local-networking)
+[positional-arguments]
+edit secret:
     #!/usr/bin/env bash
     set -euo pipefail
-    SECRET_NAME=$(basename $(pwd))
+    umask 077
+    SECRET_NAME="${1%/}"
+    if [ -z "$SECRET_NAME" ] || [[ "$SECRET_NAME" == -* ]]; then
+        echo "Error: invalid secret name '$1'. Usage: just edit <secret>" >&2
+        exit 1
+    fi
     echo "Editing secret: $SECRET_NAME"
     TEMP_FILE=$(mktemp --suffix=.json)
-    trap 'rm -f "$TEMP_FILE" "${TEMP_FILE}.raw" "${TEMP_FILE}.formatted"' EXIT
+    trap 'rm -f "$TEMP_FILE" "${TEMP_FILE}.orig" "${TEMP_FILE}.raw" "${TEMP_FILE}.formatted"' EXIT
 
     echo "Downloading current secret..."
     LATEST_VERSION=$(gcloud secrets versions list "$SECRET_NAME" --limit=1 --format='value(name)')
@@ -79,7 +77,8 @@ edit:
         echo "Error: Could not fetch latest secret version. Aborting without editing or uploading." >&2
         exit 1
     fi
-    ${EDITOR:-vim} $TEMP_FILE
+    cp "$TEMP_FILE" "${TEMP_FILE}.orig"
+    ${EDITOR:-vim} "$TEMP_FILE"
 
     echo "Validating and formatting JSON..."
     if [ ! -s "$TEMP_FILE" ]; then
@@ -93,78 +92,117 @@ edit:
     fi
 
     # Format the JSON properly
-    jq . < $TEMP_FILE > ${TEMP_FILE}.formatted
-    mv ${TEMP_FILE}.formatted $TEMP_FILE
+    jq . < "$TEMP_FILE" > "${TEMP_FILE}.formatted"
+    mv "${TEMP_FILE}.formatted" "$TEMP_FILE"
+
+    if cmp -s "${TEMP_FILE}.orig" "$TEMP_FILE"; then
+        echo "No changes made. Skipping upload."
+        exit 0
+    fi
 
     echo "Uploading new version..."
-    gcloud secrets versions add $SECRET_NAME --data-file=$TEMP_FILE
+    gcloud secrets versions add "$SECRET_NAME" --data-file="$TEMP_FILE"
 
     # Show final version count
-    FINAL_VERSIONS=$(gcloud secrets versions list $SECRET_NAME --filter="state:ENABLED" --format="value(name)" | wc -l)
+    FINAL_VERSIONS=$(gcloud secrets versions list "$SECRET_NAME" --filter="state:ENABLED" --format="value(name)" | wc -l)
     echo "Active versions: $FINAL_VERSIONS"
     echo "Secret $SECRET_NAME updated successfully!"
 
-# View secret
-[no-cd]
-view:
-    #!/usr/bin/env bash
-    SECRET_NAME=$(basename $(pwd))
-    echo "Current value of $SECRET_NAME:" >&2
-    gcloud secrets versions access latest --secret="$SECRET_NAME" | jq .
-
-# List all versions
-[no-cd]
-list-versions:
-    #!/usr/bin/env bash
-    SECRET_NAME=$(basename $(pwd))
-    echo "All versions of $SECRET_NAME:"
-    gcloud secrets versions list $SECRET_NAME --format="table(name,state,createTime)"
-
-# Clean old versions (keep latest 2)
-[no-cd]
-clean dry_run="false":
+# Clean old secret versions (keep latest 2; all secrets if none specified)
+[positional-arguments]
+clean *secrets:
     #!/usr/bin/env bash
     set -euo pipefail
-    SECRET_NAME=$(basename $(pwd))
 
-    # Normalize dry_run to true if it's not false
-    DRY_RUN=false
-    if [ "{{dry_run}}" != "false" ]; then
-        DRY_RUN=true
-    fi
-
-    if [ "$DRY_RUN" = "true" ]; then
-        echo "DRY RUN: What would be deleted from $SECRET_NAME (keeping latest 2)..."
+    SECRETS=()
+    if [ "$#" -gt 0 ]; then
+        declare -A SEEN=()
+        for arg in "$@"; do
+            name="${arg%/}"
+            if [ -z "$name" ] || [[ "$name" == -* ]]; then
+                echo "Error: invalid secret name '$arg'. Usage: just clean [secret...]" >&2
+                exit 1
+            fi
+            if [ -z "${SEEN[$name]+x}" ]; then
+                SEEN["$name"]=1
+                SECRETS+=("$name")
+            fi
+        done
     else
-        echo "Cleaning old versions of $SECRET_NAME (keeping latest 2)..."
-    fi
-
-    # Get version IDs (basename) only
-    OLD_VERSIONS=$(gcloud secrets versions list $SECRET_NAME --filter="state:ENABLED" --format="value(name.basename())" --sort-by="~createTime" | tail -n +3)
-
-    if [ -n "$OLD_VERSIONS" ]; then
-        if [ "$DRY_RUN" = "true" ]; then
-            echo "Would destroy versions:"
-            for version in $OLD_VERSIONS; do
-                echo "  - $version"
-            done
-            
-            KEEP_VERSIONS=$(gcloud secrets versions list $SECRET_NAME --filter="state:ENABLED" --format="value(name.basename())" --sort-by="~createTime" | head -n 2)
-            echo "Would keep versions:"
-            for version in $KEEP_VERSIONS; do
-                echo "  - $version"
-            done
-        else
-            echo "Destroying versions..."
-            for version in $OLD_VERSIONS; do
-                echo "  - Destroying version $version..."
-                gcloud secrets versions destroy "$version" --secret="$SECRET_NAME" --quiet
-            done
-            echo "Cleanup complete"
+        RAW_SECRETS=$(gcloud secrets list --format="value(name.basename())" --sort-by=name)
+        if [ -z "$RAW_SECRETS" ]; then
+            echo "No secrets found."
+            exit 0
         fi
-    else
-        echo "No old versions to clean up (<= 2 versions exist)."
+        mapfile -t SECRETS <<<"$RAW_SECRETS"
     fi
+
+    KEEP_LINES=()
+    DELETE_LINES=()
+    DELETE_SECRETS=()
+    DELETE_VERSIONS=()
+
+    for secret in "${SECRETS[@]}"; do
+        RAW_VERSIONS=$(gcloud secrets versions list "$secret" \
+            --filter="state:ENABLED" \
+            --format="value(name.basename(),createTime)" \
+            --sort-by="~createTime")
+        if [ -z "$RAW_VERSIONS" ]; then
+            continue
+        fi
+        mapfile -t VERSIONS <<<"$RAW_VERSIONS"
+        for i in "${!VERSIONS[@]}"; do
+            IFS=$' \t' read -r version created <<<"${VERSIONS[$i]}"
+            if [ -n "${created:-}" ]; then
+                label="  - $secret v$version ($created)"
+            else
+                label="  - $secret v$version"
+            fi
+            if [ "$i" -lt 2 ]; then
+                KEEP_LINES+=("$label")
+            else
+                DELETE_LINES+=("$label")
+                DELETE_SECRETS+=("$secret")
+                DELETE_VERSIONS+=("$version")
+            fi
+        done
+    done
+
+    echo "About to keep (latest 2 enabled per secret):"
+    if [ "${#KEEP_LINES[@]}" -gt 0 ]; then
+        printf '%s\n' "${KEEP_LINES[@]}"
+    else
+        echo "  (none)"
+    fi
+
+    echo ""
+    echo "About to delete:"
+    if [ "${#DELETE_LINES[@]}" -gt 0 ]; then
+        printf '%s\n' "${DELETE_LINES[@]}"
+    else
+        echo "  (none)"
+        echo ""
+        echo "No old versions to clean up (<= 2 enabled versions per secret)."
+        exit 0
+    fi
+
+    echo ""
+    read -r -p "Destroy ${#DELETE_VERSIONS[@]} version(s)? [y/N] " REPLY || REPLY=""
+    case "$REPLY" in
+        [yY]|[yY][eE][sS])
+            echo "Destroying versions..."
+            for i in "${!DELETE_VERSIONS[@]}"; do
+                secret="${DELETE_SECRETS[$i]}"
+                version="${DELETE_VERSIONS[$i]}"
+                echo "  - Destroying $secret v$version..."
+                gcloud secrets versions destroy "$version" --secret="$secret" --quiet
+            done
+            echo "Cleanup complete."
+            ;;
+        *)
+            echo "Aborted."
+            ;;
+    esac
 
 
 # Home Assistant lives in the local-networking secret regardless of the current
@@ -178,7 +216,7 @@ ha-entities filter="":
     set -euo pipefail
     SECRET=$(gcloud secrets versions access latest --secret=local-networking)
     HA_URL=$(jq -er '.home_assistant.url' <<<"$SECRET") || {
-        echo "No home_assistant in the local-networking secret. Add it with: cd local-networking && just edit" >&2
+        echo "No home_assistant in the local-networking secret. Add it with: just edit local-networking" >&2
         exit 1
     }
     TOKEN=$(jq -er '.home_assistant.token' <<<"$SECRET")

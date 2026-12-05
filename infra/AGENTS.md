@@ -157,14 +157,13 @@ Kubernetes secrets manually.**
 
 ### Editing Secret Manager secrets
 
-Secrets are stored as JSON blobs in Google Secret Manager, named after the
-directory. Run `just` commands from that directory:
+Secrets are stored as JSON blobs in Google Secret Manager, named after each
+layer. Run `just` commands from `infra/`:
 
 ```bash
-just help           # Show available commands
-just edit           # Edit the secret for the current directory (opens $EDITOR)
-just view           # View current secret value
-just clean --dry-run  # Preview old version cleanup
+just help                  # Show available commands
+just edit local-networking # View or edit a secret in $EDITOR (skips upload if unchanged)
+just clean                 # Clean old versions across all secrets (prompts before deleting)
 ```
 
 Terraform layers also read their own secrets this way, such as
