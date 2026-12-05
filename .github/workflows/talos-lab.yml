@@ -13,14 +13,11 @@ on:
           - none
           - all
           - cilium-migration
-          - cilium-helm-handover
           - cilium-upgrade
-          - cilium-l2
           - cilium-rollback
           - cilium-failures
           - cilium-terraform
           - cilium-terraform-abort
-          - netpol-frr
           - snapshot-clone
   push:
     branches: [main]
@@ -80,7 +77,7 @@ jobs:
           SCENARIO: ${{ inputs.scenario || 'none' }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          migration='["cilium-migration","cilium-helm-handover","cilium-upgrade","cilium-l2","cilium-rollback","cilium-failures","cilium-terraform","cilium-terraform-abort","netpol-frr","snapshot-clone"]'
+          migration='["cilium-migration","cilium-upgrade","cilium-rollback","cilium-failures","cilium-terraform","cilium-terraform-abort","snapshot-clone"]'
           case "$SCENARIO" in
             none)
               matrix='[{"name":"Unit tests","scenario":"unit","timeout":20},

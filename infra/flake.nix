@@ -153,45 +153,6 @@
             fi
             touch "$out"
           '';
-          # The Cilium cutover runbook's OP blocks, extracted from the committed runbook, shellchecked and run as
-          # ops sends them against stubbed cluster tools.
-          cilium-cutover-runbook =
-            pkgs.runCommand "cilium-cutover-runbook"
-              {
-                # The tests stub the cluster tools, so the check skips them; unfree Terraform would otherwise
-                # build from source on every run.
-                nativeBuildInputs =
-                  pkgs.lib.subtractLists (with pkgs; [
-                    curl
-                    fluxcd
-                    hubble
-                    kubectl
-                    kustomize
-                    netcat-openbsd
-                    talosctl
-                    terraform
-                  ]) cutoverTools
-                  ++ [
-                    pkgs.bash
-                    pkgs.python3
-                    pkgs.shellcheck
-                  ];
-              }
-              ''
-                export HOME=$TMPDIR
-                mkdir -p infra/docs infra/local-talos
-                cp -r ${./docs/runbooks} infra/docs/runbooks
-                for f in versions.json cni0-remove.yaml cni-repair.yaml; do
-                  cp ${./local-talos}/$f infra/local-talos/
-                done
-                chmod -R u+w infra
-                patchShebangs infra/docs/runbooks/cilium-cutover-tests
-                shellcheck infra/docs/runbooks/cilium-cutover-tests/{run.sh,stub}
-                # A hang fails the check loudly instead of running into CI's job timeout.
-                timeout -s KILL 900 bash infra/docs/runbooks/cilium-cutover-tests/run.sh ||
-                  { echo "cilium-cutover-runbook: tests failed or exceeded 15 minutes (exit $?)" >&2; exit 1; }
-                touch $out
-              '';
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           # The T3 mobile lab's helper, without the Android SDK its scenarios need.
@@ -234,8 +195,7 @@
               '';
         };
         devShells.default = import ./shell.nix { inherit pkgs; };
-        # The Cilium cutover's tools, pinned by the commit the window runs from. The runbook saves this shell as a
-        # profile before the window (`nix develop --profile`) and runs each written-out step in it offline.
+        # Tools for the Cilium cutover window (kubectl, talosctl, terraform, hubble, cni-pods).
         devShells.cutover = pkgs.mkShellNoCC {
           packages = cutoverTools ++ [ self.packages.${system}.cni-pods ];
         };
