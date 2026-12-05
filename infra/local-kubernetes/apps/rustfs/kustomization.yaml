@@ -8,7 +8,7 @@ resources:
   - rustfs-admin.sops.yaml
   # The proof of concept's key.
   - katalyst-poc-key.sops.yaml
-  # The self-hosted deployment's keys; katalyst/ holds the same fleet keys, and the issuer's
+  # The self-hosted deployment's keys; katalyst/ holds the same fleet node key, and the issuer's
   # secret as KATALYST_STORAGE_ADMIN_SECRET in its vars.json.
   - katalyst-fleet-node.sops.yaml
   - katalyst-fleet-deploy.sops.yaml

@@ -7,11 +7,10 @@ namespace: katalyst
 resources:
   - namespace.yaml
   - bundle.yaml
-  # Generated keys; rustfs/ holds the same fleet keys.
+  # Generated keys; rustfs/ holds the same fleet key.
   - katalyst-fleet-node.sops.yaml
-  - katalyst-fleet-deploy.sops.yaml
+  - katalyst-control-plane-cluster-key.sops.yaml
   - celld-vars-template.sops.yaml
   - vars.yaml
-  - celld.yaml
   - ingress.yaml
   - deploy.yaml
