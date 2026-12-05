@@ -15,7 +15,7 @@ let
   cache = (import ./cache-endpoint.nix).guest network;
   bambuddy = (import ./bambuddy-endpoint.nix).guest network;
   # Machines whose ops-deploy account (modules/ops-deploy.nix) ops reaches over SSH: the
-  # address ops connects to (pannu at its gateway, zima on the LAN, poenttoe over ZeroTier,
+  # address ops connects to (pannu at its gateway, zima on the LAN, poenttoe over WireGuard,
   # since its public firewall closes SSH) and the lib/ssh-keys.nix host key name.
   deployTargets = {
     pannu = {
@@ -27,7 +27,7 @@ let
       hostKey = "zima.kalski.xyz";
     };
     poenttoe = {
-      address = "10.255.255.3";
+      address = "10.255.254.2";
       hostKey = "poenttoe.kalski.xyz";
     };
   };

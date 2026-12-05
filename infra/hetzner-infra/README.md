@@ -89,44 +89,10 @@ Set up once, from a maintainer's machine:
 `terraform output backup_offsite_repository` prints the restic repository location, which
 goes to `backup/offsite` in the private secrets repository.
 
-## ZeroTier Setup
+## WireGuard Outer Tunnel
 
-The ZeroTier identity and network membership for this server (`poenttoe`) are managed in the `local-networking` layer. After the server is provisioned and running NixOS, you must manually configure ZeroTier to match the pre-authorized identity.
+`poenttoe` terminates the outer WireGuard tunnel (`wg-outer`, `10.255.254.2/30`, DNS `poenttoe.kalski.xyz`) on UDP `51820` and forwards UDP `51822` to `stationary` (`10.255.254.1`) via DNAT+MASQUERADE.
 
-1.  **Get the Identity Key:**
-    Retrieve the generated private key from the `local-networking` layer:
-
-    ```bash
-    cd ../local-networking
-    terraform output -raw poenttoe_zerotier_private_key
-    ```
-
-    *Note: This output is the content of the `identity.secret` file.*
-
-2.  **Get the Network ID:**
-
-    ```bash
-    terraform output -raw zerotier_network_id
-    ```
-
-3.  **Configure the Server:**
-    SSH into `poenttoe` and run the following (replace `<PRIVATE_KEY_CONTENT>` and `<NETWORK_ID>`):
-
-    ```bash
-    # Stop the service
-    sudo systemctl stop zerotierone
-
-    # Write the identity file (be careful with permissions!)
-    sudo echo "<PRIVATE_KEY_CONTENT>" > /var/lib/zerotier-one/identity.secret
-    sudo chmod 600 /var/lib/zerotier-one/identity.secret
-    sudo chown zerotier-one:zerotier-one /var/lib/zerotier-one/identity.secret
-
-    # Start the service
-    sudo systemctl start zerotierone
-
-    # Join the network
-    sudo zerotier-cli join <NETWORK_ID>
-    ```
-
-4.  **Verify:**
-    The server should automatically be authorized and assigned the IP `10.255.255.3` (DNS: `poenttoe.kalski.xyz`).
+1. On first boot, `poenttoe` generates `/var/lib/wireguard/wg-outer.key` automatically (backed up by `local.backup`).
+2. Read `poenttoe`'s public key (`sudo wg show wg-outer public-key`) and set `poenttoe_outer_public_key` in `infra/local-networking/main.tf`.
+3. Read `stationary`'s public key (`terraform -chdir=infra/local-networking output -raw stationary_wg_outer_public_key`) and set `stationaryOuterPublicKey` in `machines/poenttoe.nix`.

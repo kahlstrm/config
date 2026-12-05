@@ -58,18 +58,6 @@ output "stationary_domain" {
   sensitive   = true
 }
 
-output "zerotier_network_id" {
-  description = "ZeroTier Network ID"
-  value       = module.zerotier.network_id
-  sensitive   = true
-}
-
-output "poenttoe_zerotier_private_key" {
-  description = "ZeroTier private key for poenttoe server"
-  value       = module.zerotier.poenttoe_private_key
-  sensitive   = true
-}
-
 output "stationary_wg_outer_public_key" {
   description = "WireGuard public key of stationary's wg-outer interface for poenttoe"
   value       = module.wireguard.stationary_outer_public_key
