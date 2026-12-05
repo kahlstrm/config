@@ -73,7 +73,7 @@ func (b *bench) spoofSource(label, annotations string) spoofed {
 		b.t.Fatalf("spoof %s: the spoofer did not reach the external address without a policy, so its blocked requests would show nothing", label)
 	}
 	b.kubectl("", "-n", "spoof", "apply", "-f", b.production.PodNetworkPolicy())
-	// Wait out ADR 4's window until the policy denies the spoofer's own address.
+	// Wait out kube-network-policies' startup window until the policy denies the spoofer's own address.
 	var result spoofed
 	result.own = true
 	for try := 0; try < 10 && result.own; try++ {

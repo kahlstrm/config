@@ -32,7 +32,7 @@ The test asserts:
   packet per call, as FRR's `bfdd` reads its own
   ([packet-socket.yaml](../../manifests/packet-socket.yaml)). These are the
   sockets
-  [ADR 2](../../../../docs/adr/0002-no-node-wide-packet-sockets-under-network-policies.md)
+  [the kubernetes design doc](../../../../../docs/design/kubernetes.md)
   keeps off the production nodes.
 - The production `namespaceSelector` shape allows the echo pod, its Service
   and DNS, and blocks the external address, as on the current stack. The

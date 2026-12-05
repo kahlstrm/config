@@ -45,7 +45,7 @@ changes, including temporary resources and experiments.
 Frictionless first, guardrails second: when told to ship, an agent merges its own
 PR once `sol-loop` approves and CI is green, without waiting for a person's
 approval. Before adding a guardrail or an approval prompt, test it against
-[the frictionless shipping ADR](docs/adr/2026-11-10-agents-ship-without-approvals.md).
+[the agents design doc](../docs/design/agents.md).
 
 Agents open PRs and verify results through Git and read-only access: `kubectl`
 on the klusse runner, or on pannu's runner while that one is down, and on the
@@ -53,7 +53,7 @@ agents VM, which also has read-only `talosctl` (Talos `os:reader`). The agents
 VM may also delete or evict pods so their controllers recreate them, and run test
 pods in the `agent-sandbox` namespace, which reach only the pod network once
 their policy applies, about two seconds after they start
-([ADR 4](docs/adr/0004-network-policies-apply-seconds-after-pod-start.md)).
+([kubernetes design](../docs/design/kubernetes.md)).
 
 Pannu runs no infrastructure applier. A maintainer runs from merged `main` on
 their machine: `terraform` plan and apply for every layer, admin `talosctl`,
@@ -67,7 +67,7 @@ removes one lifts it in the same PR. A maintainer edits Secret Manager secrets
 with `just edit` on their machine; `local-kubernetes` holds `sops_age_key`. That
 path is temporary: each layer drops it when it moves to the private secrets
 repository
-([the private secrets repository ADR](docs/adr/2026-11-11-secrets-in-a-private-sops-repository.md)).
+([secrets design](../docs/design/secrets.md)).
 
 A PR that needs an apply sends its rollout to the requesting thread, not the PR
 description: the layers in order, what each plan should show, and the checks
@@ -137,7 +137,7 @@ See the [lab README](experiments/t3-mobile/README.md).
 ## Secret Management
 
 Every secret is moving to sops files in a private repository; see
-[the private secrets repository ADR](docs/adr/2026-11-11-secrets-in-a-private-sops-repository.md).
+[the secrets design doc](../docs/design/secrets.md).
 Until a layer reads from that repository, its secrets, new ones included,
 follow the rules below and move with the rest of the layer.
 
@@ -228,5 +228,6 @@ Bootstrap script changes regenerate `bootstrap/generated/*.rsc` - review with `g
 - File layout: `provider.tf`, `backend.tf`, `main.tf`, `outputs.tf`, `secrets.tf`
 - Follow existing hostname patterns (e.g., `kuberack-rb5009`, `c1.k8s.kalski.xyz`)
 - Commits: short imperative summaries, lowercase (e.g., "add dhcp static lease for pannu")
-- Architecture decision records: name new ones by date and topic, without a
-  number; see [docs/adr/README.md](docs/adr/README.md)
+- Design docs: record and update architectural and operational decisions in
+  [`../docs/design/`](../docs/design/README.md) in the same PR; do not add
+  dated ADRs or tuck decisions into `README.md` files.

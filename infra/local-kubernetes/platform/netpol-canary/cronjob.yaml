@@ -1,7 +1,7 @@
 # Checks that NetworkPolicies are enforced by trying to reach the cable modem,
 # which the pod's policy denies. It waits 10 s first, because policies apply to a
 # new pod only after a few seconds; see
-# infra/docs/adr/0004-network-policies-apply-seconds-after-pod-start.md.
+# docs/design/kubernetes.md.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
