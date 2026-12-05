@@ -72,6 +72,11 @@ pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } 
   (cd "$TMPDIR/client-existing" && ${t3ClientSettingsScript})
   jq -e '.confirmTerminalClose == false and .fontSizeTerminal == 12' "$TMPDIR/client-existing/.t3/userdata/client-settings.json"
 
+  mkdir -p "$TMPDIR/client-legacy/.t3/userdata"
+  printf '%s\n' '{"settings":{"confirmTerminalClose":true,"fontSizeTerminal":12}}' > "$TMPDIR/client-legacy/.t3/userdata/client-settings.json"
+  (cd "$TMPDIR/client-legacy" && ${t3ClientSettingsScript})
+  jq -e '(has("settings") | not) and .confirmTerminalClose == false and .fontSizeTerminal == 12' "$TMPDIR/client-legacy/.t3/userdata/client-settings.json"
+
   # T3 keybindings: fresh home seeds split overrides without touching other commands.
   mkdir -p "$TMPDIR/kb-fresh"
   (cd "$TMPDIR/kb-fresh" && ${t3KeybindingsScript})

@@ -21,6 +21,8 @@ in
     import ../../lib/t3-settings.nix {
       inherit lib jq home;
       filename = "client-settings.json";
+      # T3 reads legacy {"settings": {...}} wrappers from .settings and writes the flat object back.
+      unwrapKey = "settings";
       settings = {
         confirmTerminalClose = false;
       };
