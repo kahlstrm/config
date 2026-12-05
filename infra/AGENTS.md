@@ -19,7 +19,7 @@ Each infrastructure layer is applied separately in order:
 # State bucket and the appliers' service accounts (a maintainer's machine only)
 cd gcp-project && terraform init && terraform plan && terraform apply
 
-# Networking layer (MikroTik routers, DHCP, DNS, ZeroTier)
+# Networking layer (MikroTik routers, DHCP, DNS, WireGuard)
 cd local-networking && terraform init && terraform validate && terraform plan && terraform apply
 
 # Talos Kubernetes cluster (depends on local-networking via remote state)
@@ -194,7 +194,7 @@ and validation.
 - `modules/kuberack/` and `modules/stationary/` - MikroTik router configs for each site
 - `modules/rb5009/` - Shared RB5009 router configuration
 - `modules/dhcp/`, `modules/dns/`, `modules/cert/` - Network services
-- `modules/zerotier/` - VPN site-to-site connectivity
+- `modules/wireguard/` - Site-to-site WireGuard (`wg-direct`, `wg-relay`), outer relay tunnel (`wg-outer`), and break-glass peer
 - `modules/bootstrap/` - Bootstrap script, Terraform resources, and adoption metadata
 - `bootstrap/generated/` - Generated `.rsc` commissioning scripts
 
@@ -209,7 +209,7 @@ and validation.
 - **Kuberack LAN**: `10.10.10.0/24` / `fd00:de:ad:10::/64` (portable)
 - **Stationary LAN**: `10.1.1.0/24` / `fd00:de:ad:1::/64`
 - **Transit Link**: `10.254.254.0/30` / `fd00:de:ad:ff::/64` (point-to-point between routers)
-- **ZeroTier VPN**: `10.255.255.0/24` (fallback when sites are separated)
+- **WireGuard VPN**: `10.253.1.0/24` (direct site-to-site + break-glass), `10.253.2.0/30` (relayed fallback via `poenttoe`), `10.255.254.0/30` (`wg-outer` between `stationary` and `poenttoe`)
 
 ## Validation
 
