@@ -31,7 +31,7 @@
     diskDirectory = "/mnt/agents";
   };
   # A temporary Amp runner beside T3, which works like an orb: passwordless root in this VM and
-  # no approval prompts (infra/docs/adr/2026-11-14-temporary-compute-runners.md). It shares
+  # no approval prompts (docs/design/agents.md). It shares
   # the VM's network exceptions, and with root its threads read the VM's credentials below.
   local.ampRunner = {
     enable = true;

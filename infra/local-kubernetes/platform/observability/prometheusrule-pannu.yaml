@@ -1,6 +1,5 @@
-# The measurements that decide whether the agents VM moves off pannu
-# (infra/docs/adr/2026-11-08-agent-vm-placement.md). Each alert is a trigger
-# for that move, not an outage.
+# Host contention measurements for pannu while it hosts the agents VM
+# (docs/design/agents.md). Warning-level signals, not outages.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -24,7 +23,7 @@ spec:
             summary: "Agents VM CPU steal on pannu: {{ $value | humanizePercentage }}"
             description: |
               The agents VM's vCPUs have waited for a host CPU more than 5% of the time
-              for 10 minutes, a trigger to move it off pannu (agent VM placement ADR).
+              for 10 minutes on pannu (docs/design/agents.md).
               Note whether a game was running.
         - alert: PannuMemoryPressure
           expr: |
@@ -36,7 +35,7 @@ spec:
             summary: "Memory pressure on pannu: {{ $value | humanizePercentage }}"
             description: |
               Some task on pannu has waited for memory more than 10% of the time for
-              5 minutes, a trigger to move the agents VM off pannu (agent VM placement ADR).
+              5 minutes (docs/design/agents.md).
         - alert: PannuOOMKill
           expr: |
             increase(node_vmstat_oom_kill{job="pannu"}[10m]) > 0
@@ -45,8 +44,8 @@ spec:
           annotations:
             summary: The kernel on pannu killed a process for memory
             description: |
-              An OOM kill on pannu is a trigger to move the agents VM off it (agent VM
-              placement ADR). `journalctl -k --grep oom` on pannu shows what was killed.
+              The kernel on pannu OOM-killed a process (docs/design/agents.md).
+              `journalctl -k --grep oom` on pannu shows what was killed.
         # Covers pannu being down, the scrape failing and the collector not running,
         # so the triggers above are not silently unmeasured.
         - alert: PannuMetricsMissing

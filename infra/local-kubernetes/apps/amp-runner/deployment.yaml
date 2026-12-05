@@ -1,4 +1,4 @@
-# The klusse Amp runner (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md): threads
+# The klusse Amp runner (docs/design/agents.md): threads
 # started on runner `klusse` run here with alert-investigator's read-only rights. Amp tells
 # runners apart by hostname and working directory, so both are fixed, and Recreate stops the old
 # pod before a new one registers the same runner. The image comes from

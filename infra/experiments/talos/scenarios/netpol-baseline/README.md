@@ -13,11 +13,11 @@ The test asserts:
 - Without a policy, every probe connects to the external address and the echo
   pod at +0, +1 and +3 s.
 - Under the pod-network-and-DNS policy, the echo pod connects at every offset.
-- The known window of
-  [ADR 4](../../../../docs/adr/0004-network-policies-apply-seconds-after-pod-start.md):
+- The known startup window documented in
+  [the kubernetes design doc](../../../../../docs/design/kubernetes.md):
   at least one probe reaches the external address with its first packet, and
   none reach it at +3 s. If no first packet gets through any more, the test
-  fails so that ADR 4 and this baseline are updated together.
+  fails so that the design doc and this baseline are updated together.
 - Both policy shapes, production's `namespaceSelector` and the earlier
   `ipBlock`, allow the echo pod, its Service and DNS, and block the external
   address.
@@ -34,7 +34,7 @@ The test asserts:
 
 It also runs the [cilium](../cilium/README.md) scenario's packet-socket check
 and records the results without asserting them.
-[ADR 2](../../../../docs/adr/0002-no-node-wide-packet-sockets-under-network-policies.md)
+[The kubernetes design doc](../../../../../docs/design/kubernetes.md)
 expects allowed connections that leave the node to be dropped once the policy
 applies, but the lab has not reproduced that with either socket holder.
 `results.txt` records the worker's kernel and

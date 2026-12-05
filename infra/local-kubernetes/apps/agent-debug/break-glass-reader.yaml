@@ -1,5 +1,5 @@
 # Read-only cluster access from outside the cluster, for when the in-cluster klusse runner is down
-# (infra/docs/adr/2026-11-09-one-runner-per-managed-thing.md). Bound only to the reader role:
+# (docs/design/agents.md). Bound only to the reader role:
 # no pod deletion, evictions, sandbox pods or monitoring proxy. The token is enrolled on the
 # runner host by hand; see local.ampRunner.kubernetesTokenFile in machines/pannu.nix.
 apiVersion: v1

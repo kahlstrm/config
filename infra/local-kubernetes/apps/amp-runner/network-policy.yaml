@@ -2,7 +2,7 @@
 # the control planes, which kube-proxy translates the kubernetes Service to) and HTTPS to the
 # internet for ampcode.com and GitHub: nothing else on the LAN. Prometheus and Alertmanager are
 # reached through the API server's service proxy. A pod's first seconds are unpoliced
-# (infra/docs/adr/0004-network-policies-apply-seconds-after-pod-start.md).
+# (docs/design/kubernetes.md).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

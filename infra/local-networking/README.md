@@ -100,7 +100,7 @@ importer never automatically retries with certificate verification disabled.
 Each router serves a Let's Encrypt certificate issued with a new key on the
 first apply of each month, and holds Let's Encrypt's intermediates and
 cross-signed root, pinned by URL in `main.tf`. See
-[ADR 3](../docs/adr/0003-router-certificates-with-a-pinned-chain.md) for why.
+[the networking design doc](../../docs/design/networking.md) for why.
 Test changes with `nix develop .#chr-bootstrap --command just chr run cert-renewal`
 from `~/config/infra`.
 

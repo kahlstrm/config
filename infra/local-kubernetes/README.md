@@ -24,7 +24,7 @@ infrastructure-controllers → infrastructure-configs → platform → apps
   Pocket ID (OIDC login), Loki, Alloy, kube-prometheus-stack and Harbor. HelmRelease `dependsOn`
   orders services inside the layer, e.g. Loki → Alloy. Alloy reads pod logs from
   each node's files rather than through the Kubernetes API
-  ([ADR 5](../docs/adr/0005-collect-pod-logs-from-node-files.md)).
+  ([kubernetes design](../../docs/design/kubernetes.md)).
 - `apps`: workloads, each in its own directory with a `kustomization.yaml`.
 
 Each component is one file holding its Namespace, chart source and HelmRelease,
@@ -34,7 +34,7 @@ Put new components in the lowest layer whose dependencies are already satisfied.
 ## Data survives its removal from Git
 
 Removing a volume from Git, by mistake or on purpose, leaves its data on the node
-([the frictionless shipping ADR](../docs/adr/2026-11-10-agents-ship-without-approvals.md)):
+([agents design](../../docs/design/agents.md)):
 
 - Each layer's Kustomization in `clusters/klusse` marks every
   PersistentVolumeClaim and CustomResourceDefinition it applies with
@@ -137,7 +137,7 @@ HTTPS on the internet.
 The [netpol-canary](platform/netpol-canary) CronJob checks enforcement every 15
 minutes: its pod must not reach the cable modem 10 seconds after it starts.
 It does not check a pod's first seconds, which policies do not cover
-([ADR 4](../docs/adr/0004-network-policies-apply-seconds-after-pod-start.md)).
+([kubernetes design](../../docs/design/kubernetes.md)).
 `NetworkPolicyCanaryFailing` fires when it has not succeeded for 40 minutes.
 
 ## Validation
