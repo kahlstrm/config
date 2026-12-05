@@ -44,16 +44,11 @@ VMs on GitHub's 4-CPU runners:
   which identity the endpoint had during the outage cannot be read without
   the API. On that evidence, production needs neither that policy nor a
   change of `policyEnforcementMode`.
-- **Pod source-address spoofing**: a root pod with `NET_ADMIN`/`NET_RAW` that
-  claims another pod's IP and sends a gratuitous ARP bypassed its egress deny
-  policy under Flannel; under Cilium its datapath drops the spoofed traffic
-  ("Invalid source ip") while the victim pod's own traffic stays unaffected.
-  Repository manifest validation (`validate.sh`) rejects the
+- **Source-IP verification**: Cilium keeps
+  `enable-source-ip-verification: "true"` in `manifests/cilium.yaml`, and
+  repository validation (`validate.sh`) checks that setting and rejects the
   `config.cilium.io/delegate-source-ip-verification` and
-  `config.cilium.io/disable-source-ip-verification` annotations and asserts
-  `enable-source-ip-verification: "true"` in `manifests/cilium.yaml`. This
-  contains root inside a Kata VM guest or unprivileged `NET_ADMIN`/`NET_RAW`
-  pods, not a privileged `runc` pod (which is node root).
+  `config.cilium.io/disable-source-ip-verification` annotations.
 - **VM-based (Kata) pods**: `socketLB.hostNamespaceOnly: true` keeps socket load
   balancing in the host namespace so Kata pods (whose sockets live in the guest
   kernel) reach ClusterIP Services via per-packet translation.
