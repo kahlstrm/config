@@ -1,4 +1,4 @@
-# T3 Code 0.1.13 until nixpkgs ships it
+# T3 Code 0.1.14 until nixpkgs ships it
 {
   lib,
   stdenv,
@@ -8,7 +8,7 @@
   darwin ? null,
 }:
 let
-  needsBump = !lib.versionAtLeast t3code.version "0.1.13";
+  needsBump = !lib.versionAtLeast t3code.version "0.1.14";
   isDarwin = stdenv.hostPlatform.isDarwin;
   unwrapped =
     if !needsBump then
@@ -16,16 +16,28 @@ let
     else
       t3code.unwrapped.overrideAttrs (
         finalAttrs: old: {
-          version = "0.1.13";
+          version = "0.1.14";
           src = fetchFromGitHub {
             owner = "pingdotgg";
             repo = "t3code";
             tag = "v${finalAttrs.version}";
-            hash = "sha256-Frk9YQmkR5MrIo0+eMmYqFkit/Y2tf3JkOXy1c6srbs=";
+            hash = "sha256-sR8dtnMN4GgSDIxpHf184n5LmclPPLGXsw+twSI/IlE=";
           };
           pnpmDeps = old.pnpmDeps.overrideAttrs {
-            outputHash = "sha256-5ncmrXOIU3sxrB6XaauC/6PPL4YyHaUO62ST1y1O2B8=";
+            outputHash = "sha256-OOWOuXgI5fEcdAF+SjJnJW5waKB9vMxHHYk1JtesL1o=";
           };
+          # v0.1.14 already binds apps/web/vite.config.ts to 127.0.0.1 upstream.
+          postPatch =
+            builtins.replaceStrings
+              [
+                ''
+                  substituteInPlace apps/web/vite.config.ts \
+                    --replace-fail 'const host = explicitHost || "localhost";' \
+                                   'const host = explicitHost || "127.0.0.1";'
+                ''
+              ]
+              [ "" ]
+              (old.postPatch or "");
         }
       );
   patched = t3code.override {
