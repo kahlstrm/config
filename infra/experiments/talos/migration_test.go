@@ -64,11 +64,6 @@ type start struct {
 	cilium bool
 	// chart selects another chart for a bootstrapped Cilium; see ciliumChart.
 	chart string
-	// metallb is a merge patch for production's MetalLB HelmRelease.
-	metallb string
-	// drops marks a starting stack that is expected to drop policed pods'
-	// allowed traffic (ADR 2), so the baseline is not asserted healthy.
-	drops bool
 	// terraform, if set, provisions the cluster through production's
 	// talos-cluster module instead of talosctl's configs.
 	terraform *terraformLab
@@ -107,9 +102,7 @@ func newMigration(t *testing.T, scenario string, from start) *migration {
 	m.discover()
 	m.platform(from)
 	m.watch()
-	if !from.drops {
-		m.healthy("baseline")
-	}
+	m.healthy("baseline")
 	return m
 }
 
@@ -155,9 +148,6 @@ func (m *migration) platform(from start) {
 		"-f", p.Kubernetes("infrastructure", "controllers", "openebs.yaml"),
 		"-f", p.Kubernetes("infrastructure", "controllers", "metallb.yaml"),
 		"-f", p.Kubernetes("infrastructure", "configs", "local-storage.yaml"))
-	if from.metallb != "" {
-		m.kubectl("", "-n", "metallb-system", "patch", "helmrelease", "metallb", "--type=merge", "-p", from.metallb)
-	}
 	m.kubectl("", "wait", "helmrelease", "--all", "-A", "--for=condition=Ready", "--timeout=10m")
 	pool, err := os.ReadFile(p.Kubernetes("infrastructure", "configs", "metallb-pool.yaml"))
 	must(m.t, err)
@@ -646,28 +636,6 @@ func (m *migration) ciliumConfig(key string) string {
 	return m.kubectl("", "-n", "kube-system", "get", "configmap", "cilium-config", "-o", "jsonpath={.data."+key+"}")
 }
 
-// inventory lists the Cilium objects in Talos's manifest inventory, which
-// `upgrade-k8s` prunes once they are no longer in the machine config.
-func (m *migration) inventory() []string {
-	m.t.Helper()
-	var inventory struct{ Data map[string]string }
-	must(m.t, json.Unmarshal([]byte(m.kubectl("", "-n", "kube-system", "get", "configmap", "talos-bootstrap-manifests-inventory", "-o", "json")), &inventory))
-	keys := []string{}
-	for key := range inventory.Data {
-		if regexp.MustCompile(`cilium|hubble`).MatchString(key) {
-			keys = append(keys, key)
-		}
-	}
-	slices.Sort(keys)
-	return keys
-}
-
-// reconcile asks Flux to reconcile a HelmRelease now.
-func (m *migration) reconcile(namespace, name string) {
-	m.t.Helper()
-	m.kubectl("", "-n", namespace, "annotate", "helmrelease", name, "--overwrite", "reconcile.fluxcd.io/requestedAt="+time.Now().Format(time.RFC3339Nano))
-}
-
 // eventually polls check every two seconds until it holds, and fails after timeout.
 func (m *migration) eventually(what string, timeout time.Duration, check func() bool) time.Duration {
 	m.t.Helper()
@@ -681,33 +649,6 @@ func (m *migration) eventually(what string, timeout time.Duration, check func() 
 	took := time.Since(started).Round(time.Second)
 	m.record("%s after %s", what, took)
 	return took
-}
-
-// holder is the node that answers ARP for the LoadBalancer address.
-func (m *migration) holder() string {
-	m.t.Helper()
-	// Refresh the host's neighbour entry.
-	client := &http.Client{Timeout: time.Second}
-	if response, err := client.Get("http://" + *m.lb.Load() + "/"); err == nil {
-		response.Body.Close()
-	}
-	node, err := m.cluster.Holder(m.ctx, *m.lb.Load(), m.nodes())
-	must(m.t, err)
-	m.record("%s announces %s", node, *m.lb.Load())
-	return node
-}
-
-// freeze stops a node's VM for d, as a power loss or a hang would silence it,
-// then lets it run again and waits for it and every workload to be ready.
-func (m *migration) freeze(node string, d time.Duration) {
-	m.t.Helper()
-	must(m.t, m.cluster.Freeze(m.ctx, node, false))
-	m.record("froze %s for %s", node, d)
-	err := lab.Sleep(m.ctx, d)
-	must(m.t, errors.Join(err, m.cluster.Freeze(context.Background(), node, true)))
-	m.kubectl("", "wait", "--for=condition=Ready", "node/"+node, "--timeout=10m")
-	m.waitWorkloads()
-	m.record("%s back", node)
 }
 
 // report records a step's outages without asserting them.

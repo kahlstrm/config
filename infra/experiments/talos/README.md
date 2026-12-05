@@ -184,16 +184,10 @@ start the VM again.
   Cilium owned by Talos through an inline manifest, step by step.
 - [cilium-upgrade](scenarios/cilium-upgrade/README.md): a values change and a
   patch release of Talos-owned Cilium.
-- [cilium-helm-handover](scenarios/cilium-helm-handover/README.md): Flux takes
-  over Cilium after the cutover; what later `upgrade-k8s` runs do to it.
-- [cilium-l2](scenarios/cilium-l2/README.md): LoadBalancer failover with
-  MetalLB's L2 mode on Cilium, and with Cilium's L2 announcements instead.
 - [cilium-rollback](scenarios/cilium-rollback/README.md): back to production's
   stack from the middle of the cutover and from its end.
 - [cilium-failures](scenarios/cilium-failures/README.md): a worker reboot
   during the cutover, and a node whose Cilium agent is removed or killed.
-- [netpol-frr](scenarios/netpol-frr/README.md): production's stack with
-  MetalLB's FRR mode, which ADR 2 blames for dropped egress.
 - [cilium-terraform](scenarios/cilium-terraform/README.md): three control
   planes behind an API VIP and two workers, provisioned through production's
   talos-cluster module, switched to Cilium and back with its `cni` setting,
