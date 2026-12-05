@@ -133,11 +133,17 @@ resource "routeros_interface_list_member" "kuberack_direct_mgmt" {
   comment   = "Allow management via direct WireGuard"
 }
 
+resource "routeros_wireguard_keys" "direct_psk" {
+  provider = routeros.stationary
+  number   = 1
+}
+
 resource "routeros_interface_wireguard_peer" "stationary_direct_kuberack" {
   provider        = routeros.stationary
   interface       = routeros_interface_wireguard.stationary_direct.name
   name            = "kuberack-direct"
   public_key      = routeros_interface_wireguard.kuberack_direct.public_key
+  preshared_key   = routeros_wireguard_keys.direct_psk.keys[0].preshared
   allowed_address = ["${local.direct_kuberack_ip}/32", var.kuberack_lan_cidr]
   comment         = "Kuberack direct site-to-site"
 }
@@ -147,6 +153,7 @@ resource "routeros_interface_wireguard_peer" "kuberack_direct_stationary" {
   interface            = routeros_interface_wireguard.kuberack_direct.name
   name                 = "stationary-direct"
   public_key           = routeros_interface_wireguard.stationary_direct.public_key
+  preshared_key        = routeros_wireguard_keys.direct_psk.keys[0].preshared
   allowed_address      = [local.direct_subnet_cidr, var.stationary_lan_cidr, "${local.outer_poenttoe_ip}/32"]
   endpoint_address     = local.stationary_endpoint
   endpoint_port        = "51821"
@@ -267,11 +274,17 @@ resource "routeros_interface_list_member" "kuberack_relay_mgmt" {
   comment   = "Allow management via relayed WireGuard"
 }
 
+resource "routeros_wireguard_keys" "relay_psk" {
+  provider = routeros.stationary
+  number   = 1
+}
+
 resource "routeros_interface_wireguard_peer" "stationary_relay_kuberack" {
   provider        = routeros.stationary
   interface       = routeros_interface_wireguard.stationary_relay.name
   name            = "kuberack-relay"
   public_key      = routeros_interface_wireguard.kuberack_relay.public_key
+  preshared_key   = routeros_wireguard_keys.relay_psk.keys[0].preshared
   allowed_address = ["${local.relay_kuberack_ip}/32", var.kuberack_lan_cidr]
   comment         = "Kuberack relayed site-to-site"
 }
@@ -281,6 +294,7 @@ resource "routeros_interface_wireguard_peer" "kuberack_relay_stationary" {
   interface            = routeros_interface_wireguard.kuberack_relay.name
   name                 = "stationary-relay"
   public_key           = routeros_interface_wireguard.stationary_relay.public_key
+  preshared_key        = routeros_wireguard_keys.relay_psk.keys[0].preshared
   allowed_address      = ["${local.relay_stationary_ip}/32", var.stationary_lan_cidr, "${local.outer_poenttoe_ip}/32"]
   endpoint_address     = var.poenttoe_endpoint
   endpoint_port        = "51822"
