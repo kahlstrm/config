@@ -176,7 +176,7 @@ Development configs (especially Neovim) use `useOutOfStoreSymlink` for live edit
 Write programs that this repository packages and runs, such as services, deploy runners and helpers, in Go, not Python. Use the standard library only, build them with `buildGoModule` and `vendorHash = null`, and run their unit tests with `go test` in the build (`doCheck = true`). `modules/agent-github/package.nix` and `modules/agents/environment/deploy-runner.nix` are the pattern. NixOS VM test scripts stay Python, because the test driver requires it.
 
 ### VM Tests
-After each state change in a NixOS test script (boot, service restart, reload), wait for the changed service to answer with one `wait_until_succeeds`, then assert with single-shot `succeed`/`fail`. Negative checks stay single-shot, and run after a positive readiness check so they cannot pass because the network is still down.
+Exercise production NixOS modules and IaC directly in VM tests instead of duplicating their configuration in test fixtures, and design modules so test nodes can import them cleanly (stubbing only secret inputs or external endpoints). After each state change in a NixOS test script (boot, service restart, reload), wait for the changed service to answer with one `wait_until_succeeds`, then assert with single-shot `succeed`/`fail`. Negative checks stay single-shot, and run after a positive readiness check so they cannot pass because the network is still down.
 
 ### Machine Configuration Template
 New machines need:

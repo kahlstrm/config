@@ -23,6 +23,7 @@ in
     ../modules/amp-runner.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix
+    ../modules/netbird-client
 
     resolvedModules.jovian
     (import ../modules/bambuddy.nix {
@@ -295,6 +296,7 @@ in
     "--accept-dns=false"
   ];
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
+  local.netbirdClient.enable = true;
 
   # Set your time zone.
   time.timeZone = "UTC";
