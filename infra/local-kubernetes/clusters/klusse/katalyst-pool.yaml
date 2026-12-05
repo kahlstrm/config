@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/KatalystSoftware/katalyst
   ref:
-    commit: "8b2d63dfa3234936bd001efae883f41fa13eeb9b"
+    commit: "73d84769e4fbab9cf6f019102f18565775724ef2"
   interval: 10m
   secretRef:
     name: katalyst-deploy-key
@@ -50,10 +50,6 @@ spec:
   path: ./deploy/pool
   prune: true
   deletionPolicy: Orphan
-  # Block mode for the Kata set: its disk is a raw ci-disk claim, read by a sidecar the component
-  # inserts at initContainers/0, ahead of dind. Components apply before the patches below.
-  components:
-    - components/kata-block-disk
   patches:
     - target:
         kind: ResourceQuota
@@ -62,10 +58,10 @@ spec:
       patch: |
         - op: replace
           path: /spec/hard/requests.memory
-          value: 48Gi
+          value: 36Gi
         - op: replace
           path: /spec/hard/limits.memory
-          value: 48Gi
+          value: 36Gi
     - target:
         kind: HelmRelease
         name: klusse-katalyst
@@ -130,17 +126,8 @@ spec:
           path: /spec/values/template/spec/runtimeClassName
           value: kata-pool-m512
         - op: test
-          path: /spec/values/template/spec/initContainers/0/name
-          value: disk
-        - op: replace
-          path: /spec/values/template/spec/initContainers/0/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: test
-          path: /spec/values/template/spec/initContainers/1/name
-          value: dind
-        - op: replace
-          path: /spec/values/template/spec/initContainers/1/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
+          path: /spec/values/template/spec/containers/0/name
+          value: runner
         - op: replace
           path: /spec/values/template/spec/containers/0/image
           value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
