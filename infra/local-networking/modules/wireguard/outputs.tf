@@ -21,7 +21,7 @@ output "breakglass_client_conf" {
     PublicKey = ${routeros_interface_wireguard.stationary_direct.public_key}
     PresharedKey = ${routeros_wireguard_keys.breakglass.keys[0].preshared}
     Endpoint = ${local.stationary_endpoint}:51821
-    AllowedIPs = ${var.stationary_lan_cidr}, ${var.kuberack_lan_cidr}, ${local.direct_subnet_cidr}
+    AllowedIPs = ${var.stationary_lan_cidr}, ${var.kuberack_lan_cidr}, ${local.direct_subnet_cidr}, ${local.outer_poenttoe_ip}/32
     PersistentKeepalive = 25
   EOT
 }

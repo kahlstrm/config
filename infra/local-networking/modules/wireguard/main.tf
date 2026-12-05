@@ -24,6 +24,7 @@ resource "routeros_ip_cloud" "stationary" {
   ddns_enabled         = "yes"
   ddns_update_interval = "10m"
   update_time          = "yes"
+  back_to_home_vpn     = "revoked-and-disabled"
 
   lifecycle {
     postcondition {
@@ -146,7 +147,7 @@ resource "routeros_interface_wireguard_peer" "kuberack_direct_stationary" {
   interface            = routeros_interface_wireguard.kuberack_direct.name
   name                 = "stationary-direct"
   public_key           = routeros_interface_wireguard.stationary_direct.public_key
-  allowed_address      = [local.direct_subnet_cidr, var.stationary_lan_cidr]
+  allowed_address      = [local.direct_subnet_cidr, var.stationary_lan_cidr, "${local.outer_poenttoe_ip}/32"]
   endpoint_address     = local.stationary_endpoint
   endpoint_port        = "51821"
   persistent_keepalive = "25s"
@@ -194,6 +195,16 @@ resource "routeros_ip_route" "kuberack_stationary_direct" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+resource "routeros_ip_route" "kuberack_poenttoe_direct" {
+  provider      = routeros.kuberack
+  dst_address   = "${local.outer_poenttoe_ip}/32"
+  gateway       = local.direct_stationary_ip
+  distance      = 150
+  check_gateway = "ping"
+  comment       = "Fallback route to poenttoe via stationary direct WireGuard"
+  depends_on    = [routeros_ip_address.kuberack_direct]
 }
 
 # --- Relayed inner WireGuard (distance 200, MTU 1340, zero-trust via poenttoe) ---
@@ -270,7 +281,7 @@ resource "routeros_interface_wireguard_peer" "kuberack_relay_stationary" {
   interface            = routeros_interface_wireguard.kuberack_relay.name
   name                 = "stationary-relay"
   public_key           = routeros_interface_wireguard.stationary_relay.public_key
-  allowed_address      = ["${local.relay_stationary_ip}/32", var.stationary_lan_cidr]
+  allowed_address      = ["${local.relay_stationary_ip}/32", var.stationary_lan_cidr, "${local.outer_poenttoe_ip}/32"]
   endpoint_address     = var.poenttoe_endpoint
   endpoint_port        = "51822"
   persistent_keepalive = "25s"
@@ -303,4 +314,14 @@ resource "routeros_ip_route" "kuberack_stationary_relay" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+resource "routeros_ip_route" "kuberack_poenttoe_relay" {
+  provider      = routeros.kuberack
+  dst_address   = "${local.outer_poenttoe_ip}/32"
+  gateway       = local.relay_stationary_ip
+  distance      = 175
+  check_gateway = "ping"
+  comment       = "CGNAT fallback route to poenttoe via stationary relayed WireGuard"
+  depends_on    = [routeros_ip_address.kuberack_relay]
 }
