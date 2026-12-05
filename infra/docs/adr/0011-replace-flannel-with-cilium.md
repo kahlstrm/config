@@ -44,6 +44,19 @@ VMs on GitHub's 4-CPU runners:
   which identity the endpoint had during the outage cannot be read without
   the API. On that evidence, production needs neither that policy nor a
   change of `policyEnforcementMode`.
+- **Pod source-address spoofing**: a root pod with `NET_ADMIN`/`NET_RAW` that
+  claims another pod's IP and sends a gratuitous ARP bypassed its egress deny
+  policy under Flannel; under Cilium its datapath drops the spoofed traffic
+  ("Invalid source ip") while the victim pod's own traffic stays unaffected.
+  Repository manifest validation (`validate.sh`) rejects the
+  `config.cilium.io/delegate-source-ip-verification` and
+  `config.cilium.io/disable-source-ip-verification` annotations and asserts
+  `enable-source-ip-verification: "true"` in `manifests/cilium.yaml`. This
+  contains root inside a Kata VM guest or unprivileged `NET_ADMIN`/`NET_RAW`
+  pods, not a privileged `runc` pod (which is node root).
+- **VM-based (Kata) pods**: `socketLB.hostNamespaceOnly: true` keeps socket load
+  balancing in the host namespace so Kata pods (whose sockets live in the guest
+  kernel) reach ClusterIP Services via per-packet translation.
 - With FRR's `bfdd` running, allowed traffic from policed pods kept working
   under Cilium; under the current stack it was dropped.
 - Hubble showed each drop with its pods and reason.
@@ -155,8 +168,8 @@ Not covered by the lab, and so gated at the cutover instead:
   [the Pi 5 frames ADR](2026-11-01-single-buffer-frames-on-pi5-control-planes.md)). The first
   control-plane apply is the first time it runs, on all three at once.
 - **Production's webhooks and aggregated APIs** (cert-manager,
-  external-secrets, KubeVirt, metrics-server), which the API server reaches
-  from the host network, and KubeVirt's virtual machines, which `cni-pods`
+  external-secrets, metrics-server), which the API server reaches
+  from the host network, and Kata / pod-network VMs, which `cni-pods`
   leaves alone.
 - **Timing**: the lab's numbers come from overcommitted VMs; production's
   agents may start faster, but are on different hardware.
