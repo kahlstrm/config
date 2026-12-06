@@ -15,12 +15,6 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable-nixos";
     };
-    # The private secrets repository, encrypted to its consumers and the recovery key; see
-    # docs/design/secrets.md.
-    secrets = {
-      url = "git+ssh://git@github.com/kahlstrm/secrets";
-      flake = false;
-    };
 
     nixpkgs-unstable-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     nixpkgs-unstable-nixos.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -220,6 +214,8 @@
           system-configs = import ./tests/system-configs.nix { inherit pkgs inputs; };
           nixarr-sso = import ./tests/nixarr-sso.nix { inherit pkgs; };
           backup = import ./tests/backup.nix { inherit pkgs; };
+          secrets-sync = pkgs.callPackage ./modules/secrets-sync/package.nix { };
+          secrets-sync-vm = import ./tests/secrets-sync.nix { inherit pkgs; };
           vpn-layer1-relay = import ./tests/vpn-layer1-relay.nix { inherit pkgs; };
           vpn-layer2-netbird = import ./tests/vpn-layer2-netbird.nix { inherit pkgs; };
           btrfs-ready-retrigger = import ./tests/btrfs-ready-retrigger.nix { inherit pkgs; };
