@@ -38,7 +38,7 @@ let
     }
 
     provider "netbird" {
-      management_url = "http://poenttoe.kalski.xyz:8080"
+      management_url = "https://netbird-admin.kalski.xyz"
       token          = var.pat
     }
     EOF
@@ -314,7 +314,10 @@ pkgs.testers.runNixOSTest {
         ];
         networking.hosts = {
           "192.0.2.2" = [ "netbird.kalski.xyz" ];
-          "10.255.254.2" = [ "poenttoe.kalski.xyz" ];
+          "10.255.254.2" = [
+            "poenttoe.kalski.xyz"
+            "netbird-admin.kalski.xyz"
+          ];
         };
 
         networking.wireguard.interfaces.wg-outer = {
@@ -446,12 +449,22 @@ pkgs.testers.runNixOSTest {
     # STUN UDP 3479 must be listening on fake_poenttoe.
     fake_poenttoe.succeed("ss -ulnp | grep -q ':3479 '")
 
-    # Negative WAN checks: admin API, ws-proxy, and Dashboard must return 403 on public :443.
+    # Export Caddy's internal CA cert for private HTTPS checks and client enrollment.
+    caddy_ca = fake_poenttoe.succeed("cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt")
+    fake_client.succeed(f"cat <<'EOF' > /run/netbird-test-ca.crt\n{caddy_ca}\nEOF")
+
+    # Negative WAN checks: admin API, ws-proxy, and Dashboard must return 403 on public :443
+    # for both netbird.kalski.xyz and netbird-admin.kalski.xyz.
     for path in ["/api/setup", "/api/peers", "/ws-proxy/test", "/"]:
         code = fake_client.succeed(
-            f"curl -sk -o /dev/null -w '%{{http_code}}' https://netbird.kalski.xyz{path}"
+            f"curl --cacert /run/netbird-test-ca.crt -s -o /dev/null -w '%{{http_code}}' https://netbird.kalski.xyz{path}"
         ).strip()
-        assert code == "403", f"Expected 403 on WAN {path}, got {code}"
+        assert code == "403", f"Expected 403 on WAN netbird.kalski.xyz{path}, got {code}"
+        code = fake_client.succeed(
+            f"curl --cacert /run/netbird-test-ca.crt --resolve netbird-admin.kalski.xyz:443:192.0.2.2 "
+            f"-s -o /dev/null -w '%{{http_code}}' https://netbird-admin.kalski.xyz{path}"
+        ).strip()
+        assert code == "403", f"Expected 403 on WAN netbird-admin.kalski.xyz{path}, got {code}"
 
     # Regression check: duplicate Content-Type headers must not bypass the WAN 403 via @grpc.
     for path in ["/api/peers", "/ws-proxy/test"]:
@@ -465,15 +478,27 @@ pkgs.testers.runNixOSTest {
     # Negative WAN check: private :8080 must not be reachable on WAN.
     fake_client.fail("curl -sf --max-time 2 http://192.0.2.2:8080/")
 
-    # Positive wg-outer checks: Dashboard and /api/peers must reach netbird-server on private listener.
+    # Positive wg-outer checks: Dashboard and /api/peers must reach netbird-server over private HTTPS
+    # (and the break-glass :8080 listener).
+    fake_client.succeed("curl --cacert /run/netbird-test-ca.crt -sf https://netbird-admin.kalski.xyz/ | grep -qi 'netbird'")
+    fake_client.succeed(
+        "curl --cacert /run/netbird-test-ca.crt -sf https://netbird-admin.kalski.xyz/OidcTrustedDomains.js | grep -q 'https://netbird-admin.kalski.xyz'"
+    )
+    code = fake_client.succeed(
+        "curl --cacert /run/netbird-test-ca.crt -s -o /dev/null -w '%{http_code}' https://netbird-admin.kalski.xyz/api/peers"
+    ).strip()
+    assert code == "401", f"Expected 401 from netbird-server on wg-outer HTTPS /api/peers, got {code}"
     fake_client.succeed("curl -sf http://poenttoe.kalski.xyz:8080/ | grep -qi 'netbird'")
     fake_client.succeed(
         "curl -sf http://poenttoe.kalski.xyz:8080/OidcTrustedDomains.js | grep -q 'http://localhost:8080'"
     )
+    fake_client.fail(
+        "curl -sf http://poenttoe.kalski.xyz:8080/OidcTrustedDomains.js | grep -q 'https://netbird-admin.kalski.xyz'"
+    )
     code = fake_client.succeed(
         "curl -s -o /dev/null -w '%{http_code}' http://poenttoe.kalski.xyz:8080/api/peers"
     ).strip()
-    assert code == "401", f"Expected 401 from netbird-server on wg-outer /api/peers, got {code}"
+    assert code == "401", f"Expected 401 from netbird-server on wg-outer :8080 /api/peers, got {code}"
 
     # Headless initial setup over wg-outer: mint owner account + PAT.
     # Leave the seeded Default allow-all policy intact so Terraform proves it imports and disables it.
@@ -492,9 +517,14 @@ pkgs.testers.runNixOSTest {
 
     # Public WAN MUST still return 403 even with a valid PAT; /api/setup must refuse retry with 412.
     code = fake_client.succeed(
-        f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Authorization: Token {pat}' https://netbird.kalski.xyz/api/peers"
+        f"curl --cacert /run/netbird-test-ca.crt -s -o /dev/null -w '%{{http_code}}' -H 'Authorization: Token {pat}' https://netbird.kalski.xyz/api/peers"
     ).strip()
-    assert code == "403", f"Expected 403 on WAN /api/peers with valid PAT, got {code}"
+    assert code == "403", f"Expected 403 on WAN netbird.kalski.xyz /api/peers with valid PAT, got {code}"
+    code = fake_client.succeed(
+        f"curl --cacert /run/netbird-test-ca.crt --resolve netbird-admin.kalski.xyz:443:192.0.2.2 "
+        f"-s -o /dev/null -w '%{{http_code}}' -H 'Authorization: Token {pat}' https://netbird-admin.kalski.xyz/api/peers"
+    ).strip()
+    assert code == "403", f"Expected 403 on WAN netbird-admin.kalski.xyz /api/peers with valid PAT, got {code}"
     code = fake_client.succeed(
         "curl -s -o /dev/null -w '%{http_code}' -X POST http://poenttoe.kalski.xyz:8080/api/setup "
         "-H 'Content-Type: application/json' "
@@ -504,7 +534,7 @@ pkgs.testers.runNixOSTest {
 
     # --- Apply real infra/netbird/{main,admin,media,outputs}.tf verbatim via OpenTofu ---
     fake_client.succeed("cp -r ${netbirdTfSrc} /tmp/tf && chmod -R u+w /tmp/tf")
-    tf_env = f"TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' TF_VAR_zima_dns_label=fake-zima"
+    tf_env = f"SSL_CERT_FILE=/run/netbird-test-ca.crt TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' TF_VAR_zima_dns_label=fake-zima"
     apply_out = fake_client.succeed(
         f"{tf_env} tofu -chdir=/tmp/tf apply -auto-approve -input=false -no-color 2>&1"
     )
@@ -569,8 +599,7 @@ pkgs.testers.runNixOSTest {
     admin_key = mint_key("test-admin", "admin")
     media_key = mint_key("test-media", "media")
 
-    # Export Caddy's internal CA cert so NetBird clients trust https://netbird.kalski.xyz.
-    caddy_ca = fake_poenttoe.succeed("cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt")
+    # Seed Caddy's internal CA cert on NetBird clients so they trust https://netbird.kalski.xyz.
     for node, key in [(fake_zima, zima_key), (fake_pannu, pannu_key)]:
         name = node.name.removeprefix("fake_")
         node.succeed(f"printf '%s' '{key}' > /run/netbird-{name}-key && chmod 600 /run/netbird-{name}-key")

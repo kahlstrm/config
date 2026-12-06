@@ -9,6 +9,9 @@ locals {
     "poenttoe.kalski.xyz" = {
       ip = "10.255.254.2"
     }
+    "netbird-admin.kalski.xyz" = {
+      ip = "10.255.254.2"
+    }
   }
   transit_network = {
     kuberack_address     = "10.254.254.1/30"
