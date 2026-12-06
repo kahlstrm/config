@@ -9,7 +9,7 @@
 }:
 let
   cfg = config.local.netbirdClient;
-  secretPath = "${inputs.secrets}/netbird/${config.networking.hostName}-setup-key";
+  secretPath = "${inputs.secrets}/hosts/${config.networking.hostName}/netbird-setup-key";
   hasSetupKey = builtins.pathExists secretPath;
   parsedUrl = builtins.match "^(https?)://([^/]+)/?$" cfg.managementUrl;
   urlScheme = if parsedUrl != null then builtins.elemAt parsedUrl 0 else "https";
