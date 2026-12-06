@@ -61,7 +61,7 @@ assert lib.hasInfix "file:///Applications/T3%20Code%20(Beta).app/"
 pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } ''
   # html_preview: T3 cannot run the browser it downloads on NixOS, so each wrapper supplies one that renders.
   for program in ${t3code}/bin/*; do
-    browser=$(${pkgs.binutils}/bin/strings "$program" | grep -m1 '/chrome-headless-shell$') || { echo "$program sets no preview browser" >&2; exit 1; }
+    browser=$(${pkgs.binutils}/bin/strings "$program" | sed -n "s/^ *--set-default 'T3CODE_PREVIEW_BROWSER_PATH' '\\(.*\\)'$/\\1/p" | grep -m1 .) || { echo "$program sets no preview browser" >&2; exit 1; }
     HOME=$TMPDIR "$browser" --no-sandbox --dump-dom 'data:text/html,<p>rendered</p>' | grep -q rendered
   done
 
