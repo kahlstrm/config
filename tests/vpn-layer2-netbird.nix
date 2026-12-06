@@ -5,6 +5,7 @@
 # - Real `terraform apply` of infra/netbird/{main,admin,media,outputs}.tf against the live poenttoe VM
 # - Real NetBird peer enrollment (zima + pannu routers, admin, media) + kernel WireGuard/ACL packet verification
 # - media split DNS, pannu game ports, homelab-exit opt-in, and zima -> pannu HA failover/failback
+#   for both admin LAN routes; media forwarding blocked on both routers
 { pkgs }:
 let
   netbirdProvider = pkgs.fetchzip {
@@ -107,13 +108,15 @@ let
 
   # Simulated home router peer (zima / pannu): imports the production modules/netbird-client
   # and enrolls via its systemd login unit (without explicit --management-url). eth2 sits on
-  # the home LAN (10.1.1.0/24) plus a stand-in "internet" subnet (198.51.100.0/24) that only
+  # the home LAN (10.1.1.0/24), a stand-in kuberack LAN (10.10.10.0/24, really reached via the
+  # transit link), and a stand-in "internet" subnet (198.51.100.0/24) that only
   # routers can reach, used to prove homelab-exit traffic egresses through the router.
   mkRouterNode =
     {
       name,
       wanIp,
       lanIp,
+      kuberackIp,
       inetIp,
       tcpPorts,
       udpPorts ? [ ],
@@ -152,6 +155,10 @@ let
       networking.interfaces.eth2.ipv4.addresses = [
         {
           address = lanIp;
+          prefixLength = 24;
+        }
+        {
+          address = kuberackIp;
           prefixLength = 24;
         }
         {
@@ -333,6 +340,7 @@ pkgs.testers.runNixOSTest {
       name = "zima";
       wanIp = "192.0.2.20";
       lanIp = "10.1.1.2";
+      kuberackIp = "10.10.10.2";
       inetIp = "198.51.100.2";
       tcpPorts = [
         443
@@ -349,6 +357,7 @@ pkgs.testers.runNixOSTest {
       name = "pannu";
       wanIp = "192.0.2.21";
       lanIp = "10.1.1.3";
+      kuberackIp = "10.10.10.3";
       inetIp = "198.51.100.3";
       tcpPorts = [
         8443
@@ -372,6 +381,10 @@ pkgs.testers.runNixOSTest {
         networking.interfaces.eth1.ipv4.addresses = [
           {
             address = "10.1.1.50";
+            prefixLength = 24;
+          }
+          {
+            address = "10.10.10.50";
             prefixLength = 24;
           }
           {
@@ -583,6 +596,7 @@ pkgs.testers.runNixOSTest {
     fake_admin.succeed(f"curl -sf --max-time 3 http://{zima_nb_ip}:8443/ | grep -qx 'ZIMA_8443_OK'")
     # fake_lanhost echoes the source it saw: 10.1.1.2 means primary fake_zima (metric 100) masqueraded it.
     fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.10.10.50/ | grep -qx 'LAN_OK 10.10.10.2'")
     # fake_admin's tunnel to fake_pannu comes up independently of fake_zima's; wait for it.
     fake_admin.wait_until_succeeds(f"curl -sf --max-time 3 http://{pannu_nb_ip}:8443/ | grep -qx 'PANNU_8443_OK'")
 
@@ -641,27 +655,31 @@ pkgs.testers.runNixOSTest {
     fake_media.fail(f"curl -sf --max-time 2 http://{pannu_nb_ip}:8443/")
 
     # Bypass fake_media's local route + WireGuard AllowedIPs to force packets for 10.1.1.50 onto
-    # fake_zima's WireGuard tunnel, and prove the SYN arrives on fake_zima's nb-kalski interface
-    # and NEVER leaves fake_zima's LAN eth2 interface (dropped by access_control_groups).
-    zima_wg_pub = fake_zima.succeed("wg show nb-kalski public-key").strip()
-    media_allowed = fake_media.succeed(
-        f"wg show nb-kalski allowed-ips | awk '$1 == \"{zima_wg_pub}\" {{print $2}}'"
-    ).strip()
-    assert media_allowed, f"Could not find fake_zima peer {zima_wg_pub} in fake_media allowed-ips"
-    fake_media.succeed(f"wg set nb-kalski peer '{zima_wg_pub}' allowed-ips '{media_allowed},10.1.1.0/24'")
-    fake_media.succeed("ip route replace 10.1.1.0/24 dev nb-kalski")
-    fake_zima.succeed(
-        "rm -f /tmp/media-in.pcap /tmp/media-lan.pcap && "
-        "systemd-run --unit=media-cap-in tcpdump -ni nb-kalski --immediate-mode -c 1 'dst host 10.1.1.50 and tcp dst port 80' -w /tmp/media-in.pcap && "
-        "systemd-run --unit=media-cap-lan tcpdump -ni eth2 --immediate-mode -c 1 'dst host 10.1.1.50 and tcp dst port 80' -w /tmp/media-lan.pcap"
-    )
-    fake_zima.wait_until_succeeds("test -f /tmp/media-in.pcap && test -f /tmp/media-lan.pcap")
-    fake_media.fail("curl -sf --max-time 2 http://10.1.1.50/")
-    fake_zima.wait_until_succeeds("! systemctl is-active media-cap-in")
-    fake_zima.succeed("systemctl stop media-cap-lan")
-    fake_zima.succeed("tcpdump -nr /tmp/media-in.pcap | grep -q '10.1.1.50.80'")
-    lan_capture = fake_zima.succeed("tcpdump -nr /tmp/media-lan.pcap").strip()
-    assert lan_capture == "", f"Expected zero media packets on LAN eth2, got: {lan_capture!r}"
+    # each router's WireGuard tunnel in turn, and prove the SYN arrives on the router's nb-kalski
+    # interface and NEVER leaves its LAN eth2 interface (dropped by access_control_groups).
+    def assert_media_forwarding_blocked(router):
+        router_wg_pub = router.succeed("wg show nb-kalski public-key").strip()
+        media_allowed = fake_media.succeed(
+            f"wg show nb-kalski allowed-ips | awk '$1 == \"{router_wg_pub}\" {{print $2}}'"
+        ).strip()
+        assert media_allowed, f"Could not find {router.name} peer {router_wg_pub} in fake_media allowed-ips"
+        fake_media.succeed(f"wg set nb-kalski peer '{router_wg_pub}' allowed-ips '{media_allowed},10.1.1.0/24'")
+        fake_media.succeed("ip route replace 10.1.1.0/24 dev nb-kalski")
+        router.succeed(
+            "rm -f /tmp/media-in.pcap /tmp/media-lan.pcap && "
+            "systemd-run --unit=media-cap-in tcpdump -ni nb-kalski --immediate-mode -c 1 'dst host 10.1.1.50 and tcp dst port 80' -w /tmp/media-in.pcap && "
+            "systemd-run --unit=media-cap-lan tcpdump -ni eth2 --immediate-mode -c 1 'dst host 10.1.1.50 and tcp dst port 80' -w /tmp/media-lan.pcap"
+        )
+        router.wait_until_succeeds("test -f /tmp/media-in.pcap && test -f /tmp/media-lan.pcap")
+        fake_media.fail("curl -sf --max-time 2 http://10.1.1.50/")
+        router.wait_until_succeeds("! systemctl is-active media-cap-in")
+        router.succeed("systemctl stop media-cap-lan")
+        router.succeed("tcpdump -nr /tmp/media-in.pcap | grep -q '10.1.1.50.80'")
+        lan_capture = router.succeed("tcpdump -nr /tmp/media-lan.pcap").strip()
+        assert lan_capture == "", f"Expected zero media packets on {router.name} LAN eth2, got: {lan_capture!r}"
+
+    for router in [fake_zima, fake_pannu]:
+        assert_media_forwarding_blocked(router)
 
     # --- Unidirectional check: fake_zima cannot initiate connections back to fake_admin (bidirectional = false) ---
     fake_admin.succeed(f"curl -sf --max-time 3 http://{admin_nb_ip}:9999/ | grep -qx 'ADMIN_9999_OK'")
@@ -670,12 +688,12 @@ pkgs.testers.runNixOSTest {
     # --- HA failover: stop NetBird on fake_zima; admin's LAN route moves to fake_pannu (metric 200) ---
     fake_zima.succeed("systemctl stop netbird-kalski.service")
     fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.3'")
-    # Media still cannot use the failover router to reach the LAN.
-    fake_media.fail("curl -sf --max-time 2 http://10.1.1.50/")
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.10.10.50/ | grep -qx 'LAN_OK 10.10.10.3'")
 
     # Failback: restart NetBird on fake_zima; the metric-100 route wins again.
     fake_zima.succeed("systemctl start netbird-kalski.service")
     fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.10.10.50/ | grep -qx 'LAN_OK 10.10.10.2'")
 
     # State & secret hygiene on fake_poenttoe.
     fake_poenttoe.succeed("test -f /var/lib/netbird-server/store.db")
