@@ -315,6 +315,7 @@ return {
           },
           dartls = {},
           clangd = {},
+          hls = {},
         }
       )
 
