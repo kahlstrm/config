@@ -809,11 +809,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1796560636,
-        "narHash": "sha256-I54aaKtaIShx/YCOPR7Awqr3AGiB7IKCuDthTd5nud0=",
+        "lastModified": 1796570053,
+        "narHash": "sha256-56TzVroAX7JYRAPPNU0QvGxv/mxEFaVdVwC7Z/aYcXE=",
         "ref": "refs/heads/main",
-        "rev": "af9048f3be49ce2981bb22882dfea1b3b68ad816",
-        "revCount": 3,
+        "rev": "d316050716c35d2070a4c15b72310e22f20f2732",
+        "revCount": 4,
         "type": "git",
         "url": "ssh://git@github.com/kahlstrm/secrets"
       },
