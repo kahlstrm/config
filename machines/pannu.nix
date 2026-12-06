@@ -1,6 +1,7 @@
 {
   pkgs,
   currentSystemUser,
+  inputs,
   lib,
   config,
   resolvedModules,
@@ -12,6 +13,13 @@ let
   bambuddyPort = 8180;
   bambuddySlicerPort = 3001;
   bambuddyFailureDetectionPort = 3333;
+  cloudflareEnvPath = "${inputs.secrets}/hosts/pannu/cloudflare.env";
+  hasCloudflareEnv = builtins.pathExists cloudflareEnvPath;
+  cloudflareEnvFile =
+    if hasCloudflareEnv then
+      config.sops.secrets."cloudflare-env".path
+    else
+      "/var/lib/secrets/cloudflare.env";
 in
 {
   imports = [
@@ -66,7 +74,7 @@ in
     paths = [
       # Bambuddy runs with DynamicUser, so /var/lib/bambuddy is a symlink to this.
       "/var/lib/private/bambuddy"
-      # The DNS credentials for ACME, which live nowhere else.
+      # Legacy local secrets directory (kept in backups until /var/lib/secrets/cloudflare.env is retired post-sops-nix cutover).
       "/var/lib/secrets"
       "/etc/ssh/ssh_host_ed25519_key"
       "/etc/ssh/ssh_host_rsa_key"
@@ -358,6 +366,11 @@ in
   #   };
   # };
 
+  sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
+    sopsFile = cloudflareEnvPath;
+    format = "binary";
+  };
+
   security.acme = {
     acceptTerms = true;
     defaults.email = "kalle.ahlstrom@iki.fi";
@@ -365,7 +378,7 @@ in
       inherit (config.services.nginx) group;
       domain = "p.kalski.xyz";
       dnsProvider = "cloudflare";
-      environmentFile = "/var/lib/secrets/cloudflare.env";
+      environmentFile = cloudflareEnvFile;
       extraDomainNames = [ "*.p.kalski.xyz" ];
     };
   };
