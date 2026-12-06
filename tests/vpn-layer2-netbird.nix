@@ -583,7 +583,8 @@ pkgs.testers.runNixOSTest {
     fake_admin.succeed(f"curl -sf --max-time 3 http://{zima_nb_ip}:8443/ | grep -qx 'ZIMA_8443_OK'")
     # fake_lanhost echoes the source it saw: 10.1.1.2 means primary fake_zima (metric 100) masqueraded it.
     fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
-    fake_admin.succeed(f"curl -sf --max-time 3 http://{pannu_nb_ip}:8443/ | grep -qx 'PANNU_8443_OK'")
+    # fake_admin's tunnel to fake_pannu comes up independently of fake_zima's; wait for it.
+    fake_admin.wait_until_succeeds(f"curl -sf --max-time 3 http://{pannu_nb_ip}:8443/ | grep -qx 'PANNU_8443_OK'")
 
     # Confirm homelab-exit (0.0.0.0/0) is offered to fake_admin, but NOT installed in ANY IPv4
     # routing table (skip_auto_apply = true).
