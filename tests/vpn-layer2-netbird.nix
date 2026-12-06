@@ -3,7 +3,8 @@
 # - Caddy public :443 listener allows /oauth2/*, gRPC (h2c), /relay* and returns 403 on /api/*, /ws-proxy/*, /
 # - Caddy private wg-outer :8080 listener serves Dashboard and /api/* over WireGuard only (unreachable on WAN)
 # - Real `terraform apply` of infra/netbird/{main,admin,media,outputs}.tf against the live poenttoe VM
-# - Real NetBird peer enrollment (zima router, admin, media) + kernel WireGuard/ACL packet verification
+# - Real NetBird peer enrollment (zima + pannu routers, admin, media) + kernel WireGuard/ACL packet verification
+# - media split DNS, pannu game ports, homelab-exit opt-in, and zima -> pannu HA failover/failback
 { pkgs }:
 let
   netbirdProvider = pkgs.fetchzip {
@@ -54,8 +55,124 @@ let
 
   stubSecrets = pkgs.runCommand "netbird-stub-secrets" { } ''
     mkdir -p "$out/netbird"
-    touch "$out/netbird/fake-zima-setup-key"
+    touch "$out/netbird/fake-zima-setup-key" "$out/netbird/fake-pannu-setup-key"
   '';
+
+  # Tiny HTTP responder: replies BODY, or "BODY <client-ip>" with --echo-client so tests
+  # can tell which router forwarded (masqueraded) a request.
+  httpServer = pkgs.writeText "http-server.py" ''
+    import http.server, sys
+    port, body, echo = int(sys.argv[1]), sys.argv[2], "--echo-client" in sys.argv[3:]
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write((body + (" " + self.client_address[0] if echo else "")).encode())
+    http.server.HTTPServer(("0.0.0.0", port), H).serve_forever()
+  '';
+
+  udpEchoServer = pkgs.writeText "udp-echo.py" ''
+    import socket, sys
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("0.0.0.0", int(sys.argv[1])))
+    while True:
+        _, addr = s.recvfrom(1024)
+        s.sendto(sys.argv[2].encode(), addr)
+  '';
+
+  mkResponder = script: args: {
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${script} ${args}";
+  };
+  httpService = port: body: mkResponder httpServer "${toString port} ${body}";
+
+  # Minimal sops-nix option stub so production modules/netbird-client evaluates without sops-nix.
+  sopsStub =
+    { lib, ... }:
+    {
+      options.sops.secrets = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              sopsFile = lib.mkOption { type = lib.types.path; };
+              format = lib.mkOption { type = lib.types.str; };
+              path = lib.mkOption { type = lib.types.str; };
+            };
+          }
+        );
+        default = { };
+      };
+    };
+
+  # Simulated home router peer (zima / pannu): imports the production modules/netbird-client
+  # and enrolls via its systemd login unit (without explicit --management-url). eth2 sits on
+  # the home LAN (10.1.1.0/24) plus a stand-in "internet" subnet (198.51.100.0/24) that only
+  # routers can reach, used to prove homelab-exit traffic egresses through the router.
+  mkRouterNode =
+    {
+      name,
+      wanIp,
+      lanIp,
+      inetIp,
+      tcpPorts,
+      udpPorts ? [ ],
+      services,
+    }:
+    { pkgs, lib, ... }:
+    {
+      imports = [
+        ../modules/netbird-client
+        sopsStub
+      ];
+
+      networking.hostName = "fake-${name}";
+      _module.args.inputs.secrets = stubSecrets;
+      local.netbirdClient.enable = true;
+      sops.secrets."netbird-setup-key".path = "/run/netbird-${name}-key";
+
+      # Seed Caddy's internal CA and defer service start until Terraform has generated the setup key.
+      services.netbird.clients.kalski.environment.SSL_CERT_FILE = "/run/netbird-test-ca.crt";
+      systemd.services = {
+        netbird-kalski.wantedBy = lib.mkForce [ ];
+      }
+      // services;
+
+      virtualisation.vlans = [
+        1
+        2
+      ];
+      networking.useDHCP = false;
+      networking.interfaces.eth1.ipv4.addresses = [
+        {
+          address = wanIp;
+          prefixLength = 24;
+        }
+      ];
+      networking.interfaces.eth2.ipv4.addresses = [
+        {
+          address = lanIp;
+          prefixLength = 24;
+        }
+        {
+          address = inetIp;
+          prefixLength = 24;
+        }
+      ];
+      networking.hosts = {
+        "192.0.2.2" = [ "netbird.kalski.xyz" ];
+      };
+      networking.firewall.allowedTCPPorts = tcpPorts;
+      networking.firewall.allowedUDPPorts = udpPorts;
+
+      environment.systemPackages = [
+        pkgs.curl
+        pkgs.iproute2
+        pkgs.jq
+        pkgs.tcpdump
+        pkgs.wireguard-tools
+      ];
+    };
 
   mkClientNode =
     {
@@ -212,88 +329,43 @@ pkgs.testers.runNixOSTest {
         ];
       };
 
-    # Simulated home LAN router peer: imports the production modules/netbird-client and
-    # enrolls via its systemd login unit (without explicit --management-url).
-    fake_zima =
-      { pkgs, lib, ... }:
-      {
-        imports = [
-          ../modules/netbird-client
-          {
-            options.sops.secrets = lib.mkOption {
-              type = lib.types.attrsOf (
-                lib.types.submodule {
-                  options = {
-                    sopsFile = lib.mkOption { type = lib.types.path; };
-                    format = lib.mkOption { type = lib.types.str; };
-                    path = lib.mkOption {
-                      type = lib.types.str;
-                      default = "/run/netbird-zima-key";
-                    };
-                  };
-                }
-              );
-              default = { };
-            };
-          }
-        ];
-
-        networking.hostName = "fake-zima";
-        _module.args.inputs.secrets = stubSecrets;
-        local.netbirdClient.enable = true;
-
-        # Seed Caddy's internal CA and defer service start until Terraform has generated the setup key.
-        services.netbird.clients.kalski.environment.SSL_CERT_FILE = "/run/netbird-test-ca.crt";
-        systemd.services.netbird-kalski.wantedBy = lib.mkForce [ ];
-
-        virtualisation.vlans = [
-          1
-          2
-        ];
-        networking.useDHCP = false;
-        networking.interfaces.eth1.ipv4.addresses = [
-          {
-            address = "192.0.2.20";
-            prefixLength = 24;
-          }
-        ];
-        networking.interfaces.eth2.ipv4.addresses = [
-          {
-            address = "10.1.1.2";
-            prefixLength = 24;
-          }
-        ];
-        networking.hosts = {
-          "192.0.2.2" = [ "netbird.kalski.xyz" ];
-        };
-        networking.firewall.allowedTCPPorts = [
-          443
-          8443
-        ];
-
-        systemd.services.zima-443 = {
-          wantedBy = [ "multi-user.target" ];
-          after = [ "network.target" ];
-          serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 -c 'import http.server; h=type(\"H\",(http.server.BaseHTTPRequestHandler,),{\"do_GET\":lambda s:(s.send_response(200),s.end_headers(),s.wfile.write(b\"ZIMA_443_OK\"))}); http.server.HTTPServer((\"0.0.0.0\",443),h).serve_forever()'";
-        };
-        systemd.services.zima-8443 = {
-          wantedBy = [ "multi-user.target" ];
-          after = [ "network.target" ];
-          serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 -c 'import http.server; h=type(\"H\",(http.server.BaseHTTPRequestHandler,),{\"do_GET\":lambda s:(s.send_response(200),s.end_headers(),s.wfile.write(b\"ZIMA_8443_OK\"))}); http.server.HTTPServer((\"0.0.0.0\",8443),h).serve_forever()'";
-        };
-
-        environment.systemPackages = [
-          pkgs.curl
-          pkgs.iproute2
-          pkgs.jq
-          pkgs.tcpdump
-          pkgs.wireguard-tools
-        ];
+    fake_zima = mkRouterNode {
+      name = "zima";
+      wanIp = "192.0.2.20";
+      lanIp = "10.1.1.2";
+      inetIp = "198.51.100.2";
+      tcpPorts = [
+        443
+        8443
+      ];
+      services = {
+        zima-443 = httpService 443 "ZIMA_443_OK";
+        zima-8443 = httpService 8443 "ZIMA_8443_OK";
       };
+    };
 
-    # Simulated home LAN host behind fake_zima on 10.1.1.50.
+    # HA failover router (metric 200) that also hosts the media game ports.
+    fake_pannu = mkRouterNode {
+      name = "pannu";
+      wanIp = "192.0.2.21";
+      lanIp = "10.1.1.3";
+      inetIp = "198.51.100.3";
+      tcpPorts = [
+        8443
+        27020
+      ];
+      udpPorts = [ 7777 ];
+      services = {
+        pannu-8443 = httpService 8443 "PANNU_8443_OK";
+        pannu-rcon = httpService 27020 "RCON_OK";
+        pannu-ark = mkResponder udpEchoServer "7777 ARK_OK";
+      };
+    };
+
+    # Simulated home LAN host behind the routers on 10.1.1.50, also standing in for an
+    # internet host on 198.51.100.10; replies "LAN_OK <client-ip>".
     fake_lanhost =
-      { pkgs, ... }:
+      { ... }:
       {
         virtualisation.vlans = [ 2 ];
         networking.useDHCP = false;
@@ -302,34 +374,27 @@ pkgs.testers.runNixOSTest {
             address = "10.1.1.50";
             prefixLength = 24;
           }
+          {
+            address = "198.51.100.10";
+            prefixLength = 24;
+          }
         ];
-        networking.defaultGateway = "10.1.1.2";
         networking.firewall.allowedTCPPorts = [ 80 ];
 
-        systemd.services.lan-http = {
-          wantedBy = [ "multi-user.target" ];
-          after = [ "network.target" ];
-          serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 -c 'import http.server; h=type(\"H\",(http.server.BaseHTTPRequestHandler,),{\"do_GET\":lambda s:(s.send_response(200),s.end_headers(),s.wfile.write(b\"LAN_OK\"))}); http.server.HTTPServer((\"0.0.0.0\",80),h).serve_forever()'";
-        };
+        systemd.services.lan-http = mkResponder httpServer "80 LAN_OK --echo-client";
       };
 
     # Simulated admin peer (allowed to reach router, LAN routes; DNS management disabled; exit node opt-in).
     fake_admin = mkClientNode {
       ip = "192.0.2.30";
       routingFeatures = "client";
-      extraConfig =
-        { pkgs, ... }:
-        {
-          networking.firewall.allowedTCPPorts = [ 9999 ];
-          systemd.services.admin-9999 = {
-            wantedBy = [ "multi-user.target" ];
-            after = [ "network.target" ];
-            serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 -c 'import http.server; h=type(\"H\",(http.server.BaseHTTPRequestHandler,),{\"do_GET\":lambda s:(s.send_response(200),s.end_headers(),s.wfile.write(b\"ADMIN_9999_OK\"))}); http.server.HTTPServer((\"0.0.0.0\",9999),h).serve_forever()'";
-          };
-        };
+      extraConfig = {
+        networking.firewall.allowedTCPPorts = [ 9999 ];
+        systemd.services.admin-9999 = httpService 9999 "ADMIN_9999_OK";
+      };
     };
 
-    # Simulated media peer (restricted to router:443 only; blocked from other ports and LAN routes).
+    # Simulated media peer (zima:443 + pannu game ports only; blocked from other ports and LAN routes).
     fake_media = mkClientNode {
       ip = "192.0.2.40";
       routingFeatures = "client";
@@ -345,6 +410,9 @@ pkgs.testers.runNixOSTest {
     fake_client.wait_for_unit("wireguard-wg-outer.service")
     fake_zima.wait_for_unit("zima-443.service")
     fake_zima.wait_for_unit("zima-8443.service")
+    fake_pannu.wait_for_unit("pannu-8443.service")
+    fake_pannu.wait_for_unit("pannu-rcon.service")
+    fake_pannu.wait_for_unit("pannu-ark.service")
     fake_lanhost.wait_for_unit("lan-http.service")
     fake_admin.wait_for_unit("admin-9999.service")
 
@@ -429,13 +497,17 @@ pkgs.testers.runNixOSTest {
     # --- Apply real infra/netbird/{main,admin,media,outputs}.tf verbatim via OpenTofu ---
     fake_client.succeed("cp -r ${netbirdTfSrc} /tmp/tf && chmod -R u+w /tmp/tf")
     fake_client.succeed(
-        f"TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' "
+        f"TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' TF_VAR_zima_dns_label=fake-zima "
         "tofu -chdir=/tmp/tf apply -auto-approve -input=false"
     )
     zima_key = fake_client.succeed(
         "TF_CLI_CONFIG_FILE=${tfCliConfig} tofu -chdir=/tmp/tf output -raw zima_setup_key"
     ).strip()
     assert len(zima_key) > 10, f"Unexpected zima_setup_key: {zima_key!r}"
+    pannu_key = fake_client.succeed(
+        "TF_CLI_CONFIG_FILE=${tfCliConfig} tofu -chdir=/tmp/tf output -raw pannu_setup_key"
+    ).strip()
+    assert len(pannu_key) > 10, f"Unexpected pannu_setup_key: {pannu_key!r}"
 
     # Mint test-only one-off setup keys for admin and media peers using the Terraform-created groups.
     groups = json.loads(
@@ -466,18 +538,26 @@ pkgs.testers.runNixOSTest {
 
     # Export Caddy's internal CA cert so NetBird clients trust https://netbird.kalski.xyz.
     caddy_ca = fake_poenttoe.succeed("cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt")
-    fake_zima.succeed(f"printf '%s' '{zima_key}' > /run/netbird-zima-key && chmod 600 /run/netbird-zima-key")
-    for node in [fake_zima, fake_admin, fake_media]:
+    for node, key in [(fake_zima, zima_key), (fake_pannu, pannu_key)]:
+        name = node.name.removeprefix("fake_")
+        node.succeed(f"printf '%s' '{key}' > /run/netbird-{name}-key && chmod 600 /run/netbird-{name}-key")
+    for node in [fake_zima, fake_pannu, fake_admin, fake_media]:
         node.succeed(f"cat <<'EOF' > /run/netbird-test-ca.crt\n{caddy_ca}\nEOF")
         node.succeed("systemctl start netbird-kalski.service")
         node.wait_for_unit("netbird-kalski.service")
 
-    # fake_zima enrolls automatically via modules/netbird-client's netbird-kalski-login.service
+    # Routers enroll automatically via modules/netbird-client's netbird-kalski-login.service
     # (no explicit --management-url flag — exercises config.ManagementURL in 50-nixos.json).
-    fake_zima.wait_for_unit("netbird-kalski-login.service")
-    zima_nb_ip = fake_zima.wait_until_succeeds(
-        "netbird-kalski status --json | jq -er '.netbirdIp | select(length > 0)'"
-    ).strip().split("/")[0]
+    def get_peer_ip(node):
+        out = node.wait_until_succeeds(
+            "netbird-kalski status --json | jq -er '.netbirdIp | select(length > 0)'"
+        ).strip()
+        return out.split("/")[0]
+
+    for node in [fake_zima, fake_pannu]:
+        node.wait_for_unit("netbird-kalski-login.service")
+    zima_nb_ip = get_peer_ip(fake_zima)
+    pannu_nb_ip = get_peer_ip(fake_pannu)
 
     # Reusing zima's one-off key on another peer must be rejected.
     fake_admin.fail(
@@ -487,24 +567,36 @@ pkgs.testers.runNixOSTest {
     fake_media.succeed(f"netbird-kalski up --setup-key '{media_key}'")
 
     # Wait for fake_admin and fake_media peers to come online and get their NetBird overlay IPs.
-    def get_peer_ip(node):
-        out = node.wait_until_succeeds(
-            "netbird-kalski status --json | jq -er '.netbirdIp | select(length > 0)'"
-        ).strip()
-        return out.split("/")[0]
-
     admin_nb_ip = get_peer_ip(fake_admin)
     media_nb_ip = get_peer_ip(fake_media)
 
     # --- Positive checks: fake_admin reaches fake_zima:443, :8443, and fake_lanhost (10.1.1.50) ---
     fake_admin.wait_until_succeeds(f"curl -sf --max-time 3 http://{zima_nb_ip}:443/ | grep -qx 'ZIMA_443_OK'")
     fake_admin.succeed(f"curl -sf --max-time 3 http://{zima_nb_ip}:8443/ | grep -qx 'ZIMA_8443_OK'")
-    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK'")
+    # fake_lanhost echoes the source it saw: 10.1.1.2 means primary fake_zima (metric 100) masqueraded it.
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
+    fake_admin.succeed(f"curl -sf --max-time 3 http://{pannu_nb_ip}:8443/ | grep -qx 'PANNU_8443_OK'")
 
     # Confirm homelab-exit (0.0.0.0/0) is offered to fake_admin, but NOT installed in ANY IPv4
     # routing table (skip_auto_apply = true).
     assert "homelab-exit" in fake_admin.succeed("netbird-kalski networks list")
-    fake_admin.fail("ip -4 route show table all | grep -E '(^| )default ' | grep -q 'nb-kalski'")
+    exit_route = "ip -4 route show table all | grep -E '(^| )default ' | grep -q 'nb-kalski'"
+    fake_admin.fail(exit_route)
+    fake_admin.fail("curl -sf --max-time 2 http://198.51.100.10/")
+
+    # Opt in to homelab-exit with -a (append): plain `select` replaces the selection and would drop
+    # the LAN routes. The default route appears, "internet" traffic egresses via fake_zima, and
+    # the LAN route stays selected.
+    fake_admin.succeed("netbird-kalski networks select -a homelab-exit")
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://198.51.100.10/ | grep -qx 'LAN_OK 198.51.100.2'")
+    fake_admin.succeed(exit_route)
+    fake_admin.succeed("ip -4 route show table all | grep -E '^10\\.1\\.1\\.0/24 ' | grep -q 'nb-kalski'")
+
+    # Opt back out: the default route is withdrawn and the "internet" host is unreachable again.
+    fake_admin.succeed("netbird-kalski networks deselect homelab-exit")
+    fake_admin.wait_until_succeeds(f"! {exit_route}")
+    fake_admin.fail("curl -sf --max-time 2 http://198.51.100.10/")
+    fake_admin.succeed("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
 
     # Positive DNS control on fake_media (NetBird DNS active resolves fake_zima's FQDN via
     # systemd-resolved), then verify DNS is disabled on fake_admin (disabled_management_groups)
@@ -519,6 +611,22 @@ pkgs.testers.runNixOSTest {
     # --- Positive & negative checks: fake_media reaches fake_zima:443 ONLY; blocked on :8443 and 10.1.1.50 ---
     fake_media.wait_until_succeeds(f"curl -sf --max-time 3 http://{zima_nb_ip}:443/ | grep -qx 'ZIMA_443_OK'")
     fake_media.fail(f"curl -sf --max-time 2 http://{zima_nb_ip}:8443/")
+
+    # Split DNS: the media-only zone's wildcard CNAME resolves *.zima.kalski.xyz to fake_zima's
+    # NetBird IP and serves zima:443 by name; admin peers never receive the zone.
+    fake_media.wait_until_succeeds(f"getent ahostsv4 jellyfin.zima.kalski.xyz | grep -q '^{zima_nb_ip} '")
+    fake_media.succeed(f"getent ahostsv4 seerr.zima.kalski.xyz | grep -q '^{zima_nb_ip} '")
+    fake_media.succeed("curl -sf --max-time 3 http://jellyfin.zima.kalski.xyz:443/ | grep -qx 'ZIMA_443_OK'")
+    fake_admin.fail("getent ahostsv4 jellyfin.zima.kalski.xyz")
+
+    # pannu game ports: ARK 7777/udp and RCON 27020/tcp allowed; other pannu ports blocked.
+    ark_probe = (
+        "python3 -c \"import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2); "
+        f"s.sendto(b'ping', ('{pannu_nb_ip}', 7777)); print(s.recv(64).decode())\" | grep -qx ARK_OK"
+    )
+    fake_media.wait_until_succeeds(ark_probe)
+    fake_media.succeed(f"curl -sf --max-time 3 http://{pannu_nb_ip}:27020/ | grep -qx 'RCON_OK'")
+    fake_media.fail(f"curl -sf --max-time 2 http://{pannu_nb_ip}:8443/")
 
     # Bypass fake_media's local route + WireGuard AllowedIPs to force packets for 10.1.1.50 onto
     # fake_zima's WireGuard tunnel, and prove the SYN arrives on fake_zima's nb-kalski interface
@@ -545,6 +653,16 @@ pkgs.testers.runNixOSTest {
 
     # --- Unidirectional check: fake_zima cannot initiate connections back to fake_admin (bidirectional = false) ---
     fake_zima.fail(f"curl -sf --max-time 2 http://{admin_nb_ip}:9999/")
+
+    # --- HA failover: stop NetBird on fake_zima; admin's LAN route moves to fake_pannu (metric 200) ---
+    fake_zima.succeed("systemctl stop netbird-kalski.service")
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.3'")
+    # Media still cannot use the failover router to reach the LAN.
+    fake_media.fail("curl -sf --max-time 2 http://10.1.1.50/")
+
+    # Failback: restart NetBird on fake_zima; the metric-100 route wins again.
+    fake_zima.succeed("systemctl start netbird-kalski.service")
+    fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
 
     # State & secret hygiene on fake_poenttoe.
     fake_poenttoe.succeed("test -f /var/lib/netbird-server/store.db")

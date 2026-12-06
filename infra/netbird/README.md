@@ -15,7 +15,11 @@ The PAT is read via `ephemeral "google_secret_manager_secret_version"` so it is 
 ## DNS
 
 - **`admin` peers:** No NetBird DNS override—workstation/device resolvers stay untouched so VPN DNS cannot break local resolution.
-- **`media` peers:** Split DNS for `*.zima.kalski.xyz` → `zima`'s NetBird IP (added in `media.tf` once `zima` enrolls) so Jellyfin HTTPS certificates match without exposing LAN DNS (`10.1.1.1`).
+- **`media` peers:** A NetBird DNS zone `zima.kalski.xyz`, distributed only to `media`, with a wildcard CNAME `*.zima.kalski.xyz` → `zima`'s NetBird peer name (`zima.netbird.selfhosted`). The NetBird client resolves it locally, so Jellyfin's public certificate matches without exposing LAN DNS (`10.1.1.1`) and without hard-coding a NetBird IP. The target assumes `zima` enrolls with the DNS label `zima` (`var.zima_dns_label`).
+
+## Exit node
+
+`homelab-exit` (`0.0.0.0/0`) is offered to `admin` peers but off by default (`skip_auto_apply = true`). Turn it on with `netbird networks select -a homelab-exit` and off with `netbird networks deselect homelab-exit`. Without `-a`, `select` replaces the whole selection and drops the LAN routes.
 
 ## First-time setup
 
@@ -37,4 +41,4 @@ The PAT is read via `ephemeral "google_secret_manager_secret_version"` so it is 
    cd ~/config/infra/netbird && terraform plan && terraform apply
    ```
 5. Store the single-use, 24h-expiring router setup keys (`terraform output -raw zima_setup_key` and `pannu_setup_key`) encrypted in the private secrets repository (one file per router). From the repository root (`~/config`), run `nix flake update secrets` and deploy `zima` and `pannu` within the 24-hour key window. To re-enroll a rebuilt router later, run `terraform apply -replace='netbird_setup_key.router["<host>"]'`.
-6. Once `zima` enrolls and receives its NetBird IP, add the split-DNS record for `*.zima.kalski.xyz` for the `media` group pointing to `zima`'s NetBird IP (follow-up after initial enrollment).
+6. After `zima` enrolls, confirm `netbird status` on it reports the FQDN `zima.netbird.selfhosted`; otherwise set `zima_dns_label` to its actual label and re-apply.

@@ -52,3 +52,30 @@ resource "netbird_policy" "media_pannu_rcon" {
     destinations  = [netbird_group.router["pannu"].id]
   }
 }
+
+# Split DNS for media peers only: *.zima.kalski.xyz -> zima's NetBird peer name, resolved
+# by the NetBird client's local resolver, so the public *.zima.kalski.xyz cert stays valid.
+variable "zima_dns_label" {
+  description = "NetBird DNS label of the zima peer (derived from its hostname)"
+  type        = string
+  default     = "zima"
+}
+
+locals {
+  peer_dns_domain = coalesce(netbird_account_settings.default.dns_domain, "netbird.selfhosted")
+}
+
+resource "netbird_dns_zone" "zima_media" {
+  name                = "zima-media"
+  domain              = "zima.kalski.xyz"
+  distribution_groups = [netbird_group.media.id]
+  enabled             = true
+}
+
+resource "netbird_dns_record" "zima_media_wildcard" {
+  zone_id = netbird_dns_zone.zima_media.id
+  name    = "*.zima.kalski.xyz"
+  type    = "CNAME"
+  content = "${var.zima_dns_label}.${local.peer_dns_domain}"
+  ttl     = 300
+}
