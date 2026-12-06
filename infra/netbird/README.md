@@ -1,6 +1,6 @@
 # NetBird (`infra/netbird/`)
 
-Declarative Terraform layer managing the self-hosted NetBird control plane on `poenttoe` over its private HTTPS admin listener (`https://netbird-admin.kalski.xyz`, routed over `wg-outer` with `403` on public WAN).
+Declarative Terraform layer managing the self-hosted NetBird control plane on `poenttoe` over its private HTTPS admin listener (`https://netbird-admin.kalski.xyz`, LAN-only DNS over `wg-outer` with Cloudflare DNS-01 TLS and `403` outside `wg-outer`/loopback).
 
 ## Secrets (`netbird` in GCP Secret Manager)
 
@@ -24,7 +24,7 @@ Routing, ACL and DNS decisions live in [docs/design/vpn.md](../../docs/design/vp
    ```sh
    cd ~/config/infra/netbird && terraform init && terraform apply -target=google_secret_manager_secret.netbird
    ```
-2. Open `https://netbird-admin.kalski.xyz` from LAN (or break-glass via `ssh -N -L 8080:127.0.0.1:8080 poenttoe.kalski.xyz` at `http://localhost:8080`), create the owner account, and create an Admin Service User token under **Team -> Service Users**.
+2. Open `https://netbird-admin.kalski.xyz` from LAN (until the DNS-01 certificate is issued—or for break-glass—use `ssh -N -L 8080:127.0.0.1:8080 poenttoe.kalski.xyz` at `http://localhost:8080`), create the owner account, and create an Admin Service User token under **Team -> Service Users**.
 3. Save the token to GCP Secret Manager from `infra/`:
    ```sh
    just edit netbird

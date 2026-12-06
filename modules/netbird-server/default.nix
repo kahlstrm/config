@@ -15,7 +15,8 @@ let
       NETBIRD_MGMT_GRPC_API_ENDPOINT = "http://localhost:${toString cfg.privatePort}";
     };
   });
-  tlsBlock =
+  useAdminDnsAcme = cfg.acme && cfg.adminAcmeEnvironmentFile != null;
+  publicTlsBlock =
     if cfg.acme then
       ''
         tls {
@@ -24,6 +25,11 @@ let
           }
         }
       ''
+    else
+      "tls internal";
+  adminTlsBlock =
+    if useAdminDnsAcme then
+      "tls /var/lib/acme/${cfg.adminDomain}/fullchain.pem /var/lib/acme/${cfg.adminDomain}/key.pem"
     else
       "tls internal";
   privateHandlers = dashboardRoot: ''
@@ -99,7 +105,19 @@ in
     acme = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Use Caddy automatic ACME certificates (set false in offline VM tests).";
+      description = "Use automatic ACME certificates (set false in offline VM tests).";
+    };
+
+    acmeEmail = lib.mkOption {
+      type = lib.types.str;
+      default = "kalle.ahlstrom@iki.fi";
+      description = "Contact email for security.acme DNS-01 certificates.";
+    };
+
+    adminAcmeEnvironmentFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Cloudflare DNS-01 environment file for the private admin domain cert (null uses Caddy internal TLS).";
     };
 
     disableGeoliteUpdate = lib.mkOption {
@@ -210,6 +228,17 @@ in
       '';
     };
 
+    security.acme = lib.mkIf useAdminDnsAcme {
+      acceptTerms = true;
+      defaults.email = cfg.acmeEmail;
+      certs.${cfg.adminDomain} = {
+        inherit (config.services.caddy) group;
+        dnsProvider = "cloudflare";
+        environmentFile = cfg.adminAcmeEnvironmentFile;
+        reloadServices = [ "caddy.service" ];
+      };
+    };
+
     services.caddy = {
       enable = true;
       globalConfig = ''
@@ -217,7 +246,7 @@ in
       '';
       virtualHosts."${cfg.domain}" = {
         extraConfig = ''
-          ${tlsBlock}
+          ${publicTlsBlock}
 
           @grpc {
             header Content-Type application/grpc*
@@ -240,7 +269,7 @@ in
 
       virtualHosts."${cfg.adminDomain}" = {
         extraConfig = ''
-          ${tlsBlock}
+          ${adminTlsBlock}
 
           @private remote_ip ${lib.concatStringsSep " " cfg.privateAllowedCidrs}
           handle @private {
@@ -262,10 +291,16 @@ in
       };
     };
 
-    # Ensure Caddy waits for wg-outer so binding cfg.privateAddress succeeds on boot.
+    # Ensure Caddy waits for wg-outer (and the DNS-01 cert when enabled) before starting.
     systemd.services.caddy = {
-      after = [ "wireguard-wg-outer.service" ];
-      wants = [ "wireguard-wg-outer.service" ];
+      after = [
+        "wireguard-wg-outer.service"
+      ]
+      ++ lib.optionals useAdminDnsAcme [ "acme-${cfg.adminDomain}.service" ];
+      wants = [
+        "wireguard-wg-outer.service"
+      ]
+      ++ lib.optionals useAdminDnsAcme [ "acme-${cfg.adminDomain}.service" ];
     };
 
     networking.firewall = {

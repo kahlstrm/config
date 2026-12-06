@@ -1,11 +1,15 @@
 {
+  config,
   currentSystemUser,
+  inputs,
   lib,
   ...
 }:
 let
   # stationary's wg-outer public key from `infra/local-networking`.
   stationaryOuterPublicKey = "TqgjmGGHGNOT+FJX+s2ZOaTHpNjw9mMcB9rY2iR/0CU=";
+  cloudflareEnvPath = "${inputs.secrets}/hosts/poenttoe/cloudflare.env";
+  hasCloudflareEnv = builtins.pathExists cloudflareEnvPath;
 in
 {
   imports = [
@@ -30,7 +34,15 @@ in
     ];
   };
 
-  local.netbirdServer.enable = true;
+  local.netbirdServer = {
+    enable = true;
+    adminAcmeEnvironmentFile = lib.mkIf hasCloudflareEnv config.sops.secrets."cloudflare-env".path;
+  };
+
+  sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
+    sopsFile = cloudflareEnvPath;
+    format = "binary";
+  };
 
   networking.hostName = "poenttoe";
 
