@@ -1,5 +1,7 @@
 {
   currentSystemUser,
+  inputs,
+  lib,
   pkgs,
   config,
   ...
@@ -8,6 +10,13 @@ let
   acmeMail = "kalle.ahlstrom@iki.fi";
   acmeHost = "zima.kalski.xyz";
   stateDir = "/mnt/data/media/.state/nixarr";
+  cloudflareEnvPath = "${inputs.secrets}/hosts/zima/cloudflare.env";
+  hasCloudflareEnv = builtins.pathExists cloudflareEnvPath;
+  cloudflareEnvFile =
+    if hasCloudflareEnv then
+      config.sops.secrets."cloudflare-env".path
+    else
+      "/data/.secret/cloudflare.env";
 in
 {
   imports = [
@@ -147,6 +156,11 @@ in
 
   environment.systemPackages = with pkgs; [ btrfs-progs ];
 
+  sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
+    sopsFile = cloudflareEnvPath;
+    format = "binary";
+  };
+
   security.acme = {
     acceptTerms = true;
     defaults.email = acmeMail;
@@ -154,13 +168,13 @@ in
       inherit (config.services.nginx) group;
       domain = acmeHost;
       dnsProvider = "cloudflare";
-      environmentFile = "/data/.secret/cloudflare.env";
+      environmentFile = cloudflareEnvFile;
       extraDomainNames = [ "*.${acmeHost}" ];
     };
     certs."jet.kalski.xyz" = {
       domain = "jet.kalski.xyz";
       dnsProvider = "cloudflare";
-      environmentFile = "/data/.secret/cloudflare.env";
+      environmentFile = cloudflareEnvFile;
       # Need to setup host root SSH-key and add public key to jetKVM for this to work
       # Settings -> Advanced
       # Developer Mode on
