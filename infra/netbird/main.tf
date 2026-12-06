@@ -5,6 +5,37 @@ locals {
   }
 }
 
+data "netbird_group" "all" {
+  name = "All"
+}
+
+data "netbird_policy" "default" {
+  name = "Default"
+}
+
+import {
+  to = netbird_policy.default
+  id = data.netbird_policy.default.id
+}
+
+# Import and disable NetBird's built-in allow-all policy so only explicit policies grant access.
+resource "netbird_policy" "default" {
+  name        = "Default"
+  description = "Disabled built-in NetBird default allow-all policy"
+  enabled     = false
+
+  rule {
+    name          = "Default"
+    description   = "Disabled built-in NetBird default allow-all rule"
+    enabled       = false
+    action        = "accept"
+    protocol      = "all"
+    bidirectional = true
+    sources       = [data.netbird_group.all.id]
+    destinations  = [data.netbird_group.all.id]
+  }
+}
+
 resource "netbird_account_settings" "default" {
   peer_login_expiration_enabled       = true
   peer_login_expiration               = 2592000 # 30 days

@@ -475,7 +475,8 @@ pkgs.testers.runNixOSTest {
     ).strip()
     assert code == "401", f"Expected 401 from netbird-server on wg-outer /api/peers, got {code}"
 
-    # Headless initial setup over wg-outer: mint owner account + PAT, delete seeded Default policy.
+    # Headless initial setup over wg-outer: mint owner account + PAT.
+    # Leave the seeded Default allow-all policy intact so Terraform proves it imports and disables it.
     setup_resp = fake_client.succeed(
         "curl -sf -X POST http://poenttoe.kalski.xyz:8080/api/setup "
         "-H 'Content-Type: application/json' "
@@ -486,14 +487,8 @@ pkgs.testers.runNixOSTest {
 
     default_policy_id = fake_client.succeed(
         f"curl -sf -H 'Authorization: Token {pat}' http://poenttoe.kalski.xyz:8080/api/policies "
-        "| jq -er '.[] | select(.name == \"Default\") | .id'"
+        "| jq -er '.[] | select(.name == \"Default\" and .enabled == true) | .id'"
     ).strip()
-    fake_client.succeed(
-        f"curl -sf -X DELETE -H 'Authorization: Token {pat}' http://poenttoe.kalski.xyz:8080/api/policies/{default_policy_id}"
-    )
-    fake_client.succeed(
-        f"curl -sf -H 'Authorization: Token {pat}' http://poenttoe.kalski.xyz:8080/api/policies | jq -e 'length == 0'"
-    )
 
     # Public WAN MUST still return 403 even with a valid PAT; /api/setup must refuse retry with 412.
     code = fake_client.succeed(
@@ -516,6 +511,27 @@ pkgs.testers.runNixOSTest {
     # Before zima enrolls, the zima peer checks must warn (without failing the apply).
     assert "zima_single_peer" in apply_out and "zima_dns_label" in apply_out, (
         f"Expected zima peer check warnings before enrollment:\n{apply_out}"
+    )
+
+    # Confirm Terraform imported and disabled the seeded Default policy in-place.
+    fake_client.succeed(
+        f"curl -sf -H 'Authorization: Token {pat}' http://poenttoe.kalski.xyz:8080/api/policies "
+        f"| jq -e '.[] | select(.id == \"{default_policy_id}\" and .name == \"Default\" and .enabled == false and (.rules | all(.enabled == false)))'"
+    )
+
+    # Second apply must be a clean no-op (import block is idempotent once in state), and a
+    # subsequent plan must have zero managed resource changes or imports. (Scoped data reads
+    # inside check blocks make `plan -detailed-exitcode` return 2 even with 0 resource changes.)
+    reapply_out = fake_client.succeed(
+        f"{tf_env} tofu -chdir=/tmp/tf apply -auto-approve -input=false -no-color 2>&1"
+    )
+    assert "0 added, 0 changed, 0 destroyed" in reapply_out and "Importing" not in reapply_out, (
+        f"Expected idempotent second apply, got:\n{reapply_out}"
+    )
+    fake_client.succeed(
+        f"{tf_env} tofu -chdir=/tmp/tf plan -out=/tmp/replan.tfplan -input=false -no-color >/dev/null && "
+        f"{tf_env} tofu -chdir=/tmp/tf show -json /tmp/replan.tfplan "
+        "| jq -e '[.resource_changes[]? | select(.mode == \"managed\" and (.change.actions != [\"no-op\"] or .change.importing != null))] | length == 0'"
     )
     zima_key = fake_client.succeed(
         "TF_CLI_CONFIG_FILE=${tfCliConfig} tofu -chdir=/tmp/tf output -raw zima_setup_key"
