@@ -5,10 +5,6 @@
 # Generic bases and opt-in components come from KatalystSoftware/katalyst's deploy/kubernetes/:
 #   - katalyst-deploy (pinned commit) for stable self-hosted control plane and machines
 #   - katalyst-deploy-main (main branch) for poc machines
-#
-# Stage 1 handoff: katalyst-control-plane deploys workerd alongside celld until verified ready;
-# katalyst-machines-base and katalyst-poc-machines-base stage the upstream baseline NetworkPolicy
-# while existing RBAC/Deployment carry prune: disabled for zero-gap Stage 2 ownership transfer.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -177,8 +173,6 @@ spec:
             kustomize.toolkit.fluxcd.io/prune: disabled
   wait: true
 ---
-# Stage 1: installs katalyst's baseline NetworkPolicy alongside existing policies; RBAC and
-# Deployment transfer here in Stage 2 after prune: disabled is applied in apps/katalyst-machines.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -198,18 +192,30 @@ spec:
   targetNamespace: katalyst-machines
   components:
     - ../components/network-policy
+    - ../components/userns
+    - ../components/private-registry
+  images:
+    - name: ghcr.io/katalystsoftware/katalyst-dispatcher
+      newTag: 0.714.0
+      digest: sha256:ddd2c2d47754d51e83f0e4198411bd47e782174d48f335462e29cc08fae604c1
   prune: true
   deletionPolicy: Orphan
   patches:
     - target:
-        kind: ServiceAccount|Role|RoleBinding|Deployment
+        kind: Deployment
         name: katalyst-provider
       patch: |
-        $patch: delete
-        apiVersion: v1
-        kind: Any
+        apiVersion: apps/v1
+        kind: Deployment
         metadata:
           name: katalyst-provider
+        spec:
+          template:
+            spec:
+              # Cluster DNS: the dispatcher reaches the API at kubernetes.default.svc.
+              hostAliases:
+                - ip: 10.96.0.21
+                  hostnames: [katalyst.kube.kalski.xyz]
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -247,9 +253,8 @@ spec:
             kustomize.toolkit.fluxcd.io/prune: disabled
   wait: true
 ---
-# Stage 1: installs katalyst main's baseline NetworkPolicy alongside existing policies; RBAC
-# transfers here in Stage 2 after prune: disabled is applied in apps/katalyst-poc-machines
-# (rolling.yaml continues to manage Deployment/katalyst-provider-main).
+# RBAC and baseline NetworkPolicy from katalyst main; the auto-rolling provider Deployment itself
+# is rendered by apps/katalyst-poc-machines/rolling.yaml (Flux ResourceSet).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -273,12 +278,12 @@ spec:
   deletionPolicy: Orphan
   patches:
     - target:
-        kind: ServiceAccount|Role|RoleBinding|Deployment
+        kind: Deployment
         name: katalyst-provider
       patch: |
         $patch: delete
-        apiVersion: v1
-        kind: Any
+        apiVersion: apps/v1
+        kind: Deployment
         metadata:
           name: katalyst-provider
   wait: true
