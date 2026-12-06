@@ -53,10 +53,9 @@ let
     }
   '';
 
-  stubSecrets = pkgs.runCommand "netbird-stub-secrets" { } ''
-    mkdir -p "$out/netbird"
-    touch "$out/netbird/fake-zima-setup-key" "$out/netbird/fake-pannu-setup-key"
-  '';
+  # Plain source path (not a derivation) so modules/netbird-client's pathExists check
+  # evaluates without import-from-derivation; keys are written at test runtime.
+  stubSecrets = ./fixtures/netbird-secrets;
 
   # Tiny HTTP responder: replies BODY, or "BODY <client-ip>" with --echo-client so tests
   # can tell which router forwarded (masqueraded) a request.
@@ -660,6 +659,7 @@ pkgs.testers.runNixOSTest {
     assert lan_capture == "", f"Expected zero media packets on LAN eth2, got: {lan_capture!r}"
 
     # --- Unidirectional check: fake_zima cannot initiate connections back to fake_admin (bidirectional = false) ---
+    fake_admin.succeed(f"curl -sf --max-time 3 http://{admin_nb_ip}:9999/ | grep -qx 'ADMIN_9999_OK'")
     fake_zima.fail(f"curl -sf --max-time 2 http://{admin_nb_ip}:9999/")
 
     # --- HA failover: stop NetBird on fake_zima; admin's LAN route moves to fake_pannu (metric 200) ---
