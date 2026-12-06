@@ -59,6 +59,12 @@ assert lib.hasInfix ''"/Library/Application Support/T3Code/policy.json"''
 assert lib.hasInfix "file:///Applications/T3%20Code%20(Beta).app/"
   darwin.system.activationScripts.postActivation.text;
 pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  # html_preview: T3 cannot run the browser it downloads on NixOS, so each wrapper supplies one that renders.
+  for program in ${t3code}/bin/*; do
+    browser=$(${pkgs.binutils}/bin/strings "$program" | grep -m1 '/chrome-headless-shell$') || { echo "$program sets no preview browser" >&2; exit 1; }
+    HOME=$TMPDIR "$browser" --no-sandbox --dump-dom 'data:text/html,<p>rendered</p>' | grep -q rendered
+  done
+
   HOME=$TMPDIR ${t3Server}/bin/t3 policy check ${policyFile}
   jq -e '.limits.telemetry == false' ${policyFile}
 

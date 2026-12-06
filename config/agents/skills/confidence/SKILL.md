@@ -16,4 +16,4 @@ Assess confidence in: $ARGUMENTS (default: the current task's changes and claims
 4. List gaps separately: what was not covered, why, and what would cover it.
 5. Give a verdict: Ship, Ship with caveats, or Not yet. The weakest claim on a risky path sets it, not an average.
 6. Report what exists. Propose checks for the gaps, and run them only when asked or when the calling skill says to.
-7. When `html_render` is available and the work is non-trivial, render a compact visual: claims coloured by tier, gaps, and a topology or flow diagram when the change has one. Otherwise use a markdown table. Put the verdict and gaps in the reply text either way.
+7. When `html_render` is available and the work is non-trivial, render a compact visual: claims coloured by tier, gaps, and a topology or flow diagram when the change has one. If `html_preview` fails, call `html_render` anyway. Otherwise use a markdown table. Put the verdict and gaps in the reply text either way.

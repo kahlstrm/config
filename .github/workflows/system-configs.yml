@@ -12,6 +12,7 @@ on:
       - modules/home-manager/t3code.nix
       - modules/nixos/**
       - modules/shared.nix
+      - pkgs/t3code*
       - tests/system-configs.nix
       - .github/workflows/system-configs.yml
   push:
@@ -27,6 +28,7 @@ on:
       - modules/home-manager/t3code.nix
       - modules/nixos/**
       - modules/shared.nix
+      - pkgs/t3code*
       - tests/system-configs.nix
       - .github/workflows/system-configs.yml
 permissions:
