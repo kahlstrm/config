@@ -6,6 +6,7 @@ kind: ConfigMap
 metadata:
   name: katalyst-control-plane
 data:
+  # Fresh workerd state under control-plane/ (celld's bucket-root state is not migrated).
   WORKERD_CLUSTER_BUCKET: s3://katalyst-fleet/control-plane
   AWS_ENDPOINT_URL: https://s3.kube.kalski.xyz:9000
   AWS_REGION: us-east-1
