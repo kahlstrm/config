@@ -39,3 +39,15 @@ resource "cloudflare_dns_record" "netbird_aaaa" {
   proxied = false
   ttl     = 300
 }
+
+# Public A record exists solely for Caddy TLS-ALPN-01 ACME on poenttoe (no AAAA so
+# RouterOS split-horizon static A override never leaks an upstream AAAA to LAN clients);
+# HTTP returns 403 outside wg-outer, and LAN DNS resolves netbird-admin.kalski.xyz to 10.255.254.2.
+resource "cloudflare_dns_record" "netbird_admin_a" {
+  zone_id = data.cloudflare_zone.kalski_xyz.id
+  name    = "netbird-admin"
+  content = hcloud_server.poenttoe.ipv4_address
+  type    = "A"
+  proxied = false
+  ttl     = 300
+}

@@ -9,6 +9,43 @@ let
   dataDir = "/var/lib/netbird-server";
   runtimeConfig = "/run/netbird-server/config.yaml";
   dashboardDrv = config.services.netbird.server.dashboard.finalDrv;
+  localDashboardDrv = dashboardDrv.overrideAttrs (old: {
+    env = (old.env or { }) // {
+      NETBIRD_MGMT_API_ENDPOINT = "http://localhost:${toString cfg.privatePort}";
+      NETBIRD_MGMT_GRPC_API_ENDPOINT = "http://localhost:${toString cfg.privatePort}";
+    };
+  });
+  tlsBlock =
+    if cfg.acme then
+      ''
+        tls {
+          issuer acme {
+            disable_http_challenge
+          }
+        }
+      ''
+    else
+      "tls internal";
+  privateHandlers = dashboardRoot: ''
+    @grpc {
+      header Content-Type application/grpc*
+      path /management.ManagementService/* /signalexchange.SignalExchange/*
+    }
+    handle @grpc {
+      reverse_proxy h2c://127.0.0.1:${toString cfg.listenPort}
+    }
+
+    @backend path /api/* /oauth2/* /relay* /ws-proxy/*
+    handle @backend {
+      reverse_proxy 127.0.0.1:${toString cfg.listenPort}
+    }
+
+    handle {
+      root * ${dashboardRoot}
+      try_files {path} {path}.html {path}/ /404.html
+      file_server
+    }
+  '';
 in
 {
   options.local.netbirdServer = {
@@ -18,6 +55,21 @@ in
       type = lib.types.str;
       default = "netbird.kalski.xyz";
       description = "Public domain for NetBird OIDC, gRPC, and relay traffic.";
+    };
+
+    adminDomain = lib.mkOption {
+      type = lib.types.str;
+      default = "netbird-admin.kalski.xyz";
+      description = "Private HTTPS domain for the NetBird Admin API and Dashboard (403 outside privateAllowedCidrs).";
+    };
+
+    privateAllowedCidrs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "127.0.0.1/32"
+        "10.255.254.0/30"
+      ];
+      description = "Client CIDRs allowed to reach the private HTTPS admin listener.";
     };
 
     privateAddress = lib.mkOption {
@@ -68,7 +120,7 @@ in
     services.netbird.server.dashboard = {
       enable = true;
       enableNginx = false;
-      managementServer = "http://localhost:${toString cfg.privatePort}";
+      managementServer = "https://${cfg.adminDomain}";
       settings = {
         AUTH_AUTHORITY = "https://${cfg.domain}/oauth2";
         AUTH_CLIENT_ID = "netbird-dashboard";
@@ -141,8 +193,13 @@ in
             issuer: "https://${cfg.domain}/oauth2"
             signKeyRefreshEnabled: true
             dashboardRedirectURIs:
+              - "https://${cfg.adminDomain}/nb-auth"
+              - "https://${cfg.adminDomain}/nb-silent-auth"
               - "http://localhost:${toString cfg.privatePort}/nb-auth"
               - "http://localhost:${toString cfg.privatePort}/nb-silent-auth"
+            dashboardPostLogoutRedirectURIs:
+              - "https://${cfg.adminDomain}/"
+              - "http://localhost:${toString cfg.privatePort}/"
             cliRedirectURIs:
               - "http://localhost:53000/"
           store:
@@ -160,18 +217,7 @@ in
       '';
       virtualHosts."${cfg.domain}" = {
         extraConfig = ''
-          ${
-            if cfg.acme then
-              ''
-                tls {
-                  issuer acme {
-                    disable_http_challenge
-                  }
-                }
-              ''
-            else
-              "tls internal"
-          }
+          ${tlsBlock}
 
           @grpc {
             header Content-Type application/grpc*
@@ -192,28 +238,26 @@ in
         '';
       };
 
+      virtualHosts."${cfg.adminDomain}" = {
+        extraConfig = ''
+          ${tlsBlock}
+
+          @private remote_ip ${lib.concatStringsSep " " cfg.privateAllowedCidrs}
+          handle @private {
+            ${privateHandlers dashboardDrv}
+          }
+
+          handle {
+            respond "Forbidden" 403
+          }
+        '';
+      };
+
       virtualHosts."http://:${toString cfg.privatePort}" = {
         extraConfig = ''
           bind 127.0.0.1 ${cfg.privateAddress}
 
-          @grpc {
-            header Content-Type application/grpc*
-            path /management.ManagementService/* /signalexchange.SignalExchange/*
-          }
-          handle @grpc {
-            reverse_proxy h2c://127.0.0.1:${toString cfg.listenPort}
-          }
-
-          @backend path /api/* /oauth2/* /relay* /ws-proxy/*
-          handle @backend {
-            reverse_proxy 127.0.0.1:${toString cfg.listenPort}
-          }
-
-          handle {
-            root * ${dashboardDrv}
-            try_files {path} {path}.html {path}/ /404.html
-            file_server
-          }
+          ${privateHandlers localDashboardDrv}
         '';
       };
     };
