@@ -63,11 +63,6 @@ spec:
                     - {key: access-key, path: katalyst-fleet-node/access-key}
                     - {key: secret-key, path: katalyst-fleet-node/secret-key}
               - secret:
-                  name: katalyst-fleet-deploy
-                  items:
-                    - {key: access-key, path: katalyst-fleet-deploy/access-key}
-                    - {key: secret-key, path: katalyst-fleet-deploy/secret-key}
-              - secret:
                   name: katalyst-issuer
                   items:
                     - {key: access-key, path: katalyst-issuer/access-key}

@@ -25,6 +25,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: celld
+                name: katalyst-control-plane
                 port:
                   name: http
