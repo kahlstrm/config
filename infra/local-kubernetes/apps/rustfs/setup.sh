@@ -31,41 +31,6 @@ EOF
   echo "user $access_key has policy $2"
 }
 
-# remove_user <user> <policy>: deletes a user this script no longer creates, then its policy, while
-# they exist, so a rerun does nothing. Propagates curl failures and rejects unexpected HTTP codes.
-remove_user() {
-  access_key=$(cat "/users/$1/access-key")
-  code=$(status "$endpoint/rustfs/admin/v3/user-info?accessKey=$access_key")
-  case "$code" in
-    200)
-      call --request DELETE "$endpoint/rustfs/admin/v3/remove-user?accessKey=$access_key"
-      echo "removed user $access_key"
-      ;;
-    404) ;;
-    *)
-      echo "unexpected status $code checking user $access_key" >&2
-      exit 1
-      ;;
-  esac
-  code=$(status "$endpoint/rustfs/admin/v3/info-canned-policy?name=$2")
-  case "$code" in
-    200)
-      call --request DELETE "$endpoint/rustfs/admin/v3/remove-canned-policy?name=$2"
-      echo "removed policy $2"
-      ;;
-    404) ;;
-    *)
-      echo "unexpected status $code checking policy $2" >&2
-      exit 1
-      ;;
-  esac
-}
-
-# The HTTP status of a signed GET. Fails non-zero on transport errors.
-status() {
-  curl --silent --show-error --output /dev/null --write-out '%{http_code}' --aws-sigv4 aws:amz:us-east-1:s3 --user "$admin" "$1"
-}
-
 # rustfs may still be starting.
 tries=0
 until curl --silent --fail --output /dev/null "$endpoint/health/ready"; do
@@ -107,9 +72,6 @@ policy katalyst-fleet-node <<EOF
 }
 EOF
 user katalyst-fleet-node katalyst-fleet-node
-# celld's deploy Job, which used this user, is retired. Once this has run on the cluster, drop this
-# line, the Secret katalyst-fleet-deploy, and its projection in setup.yaml.
-remove_user katalyst-fleet-deploy katalyst-fleet-deploy
 
 # The control plane's storage issuer, which creates one user per thread and signs their
 # sessions. katalyst-issuer-policy.json mirrors control-plane/src/core/storage/rustfs-policies/
