@@ -4,12 +4,16 @@
   stdenv,
   t3code,
   fetchFromGitHub,
+  playwright-driver,
+  symlinkJoin,
+  makeBinaryWrapper,
   ps ? null,
   darwin ? null,
 }:
 let
   needsBump = !lib.versionAtLeast t3code.version "0.1.14";
   isDarwin = stdenv.hostPlatform.isDarwin;
+  isLinux = stdenv.hostPlatform.isLinux;
   unwrapped =
     if !needsBump then
       t3code.unwrapped
@@ -40,6 +44,12 @@ let
               (old.postPatch or "");
         }
       );
+  # Downloaded preview browsers lack the libraries NixOS does not expose to them.
+  previewBrowser =
+    let
+      platform = if stdenv.hostPlatform.isAarch64 then "linux-arm64" else "linux64";
+    in
+    "${playwright-driver.components.chromium-headless-shell}/chrome-headless-shell-${platform}/chrome-headless-shell";
   patched = t3code.override {
     t3code-unwrapped = unwrapped.overrideAttrs (old: {
       patches = old.patches or [ ] ++ [
@@ -52,30 +62,49 @@ let
       ];
     });
   };
+  bumped =
+    if !needsBump then
+      patched
+    else
+      patched.override {
+        t3code-resource-monitor = patched.resourceMonitor.overrideAttrs (old: {
+          cargoDeps = old.cargoDeps.overrideAttrs (oldDeps: {
+            vendorStaging = oldDeps.vendorStaging.overrideAttrs {
+              outputHash = "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk=";
+            };
+          });
+          # mac_process_identities::reports_the_same_process_group_and_start_second_as_ps
+          # invokes `ps` and BSD `date -r`, which are not in the macOS Nix sandbox PATH.
+          # Restore PATH afterwards so shell_cmds' BSD `find` does not shadow GNU find in fixupPhase.
+          preCheck =
+            (old.preCheck or "")
+            + lib.optionalString isDarwin ''
+              _t3SavedPath="$PATH"
+              export PATH="${ps}/bin:${darwin.shell_cmds}/bin:$PATH"
+            '';
+          postCheck =
+            (old.postCheck or "")
+            + lib.optionalString isDarwin ''
+              export PATH="$_t3SavedPath"
+            '';
+        });
+      };
 in
-if !needsBump then
-  patched
-else
-  patched.override {
-    t3code-resource-monitor = patched.resourceMonitor.overrideAttrs (old: {
-      cargoDeps = old.cargoDeps.overrideAttrs (oldDeps: {
-        vendorStaging = oldDeps.vendorStaging.overrideAttrs {
-          outputHash = "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk=";
-        };
-      });
-      # mac_process_identities::reports_the_same_process_group_and_start_second_as_ps
-      # invokes `ps` and BSD `date -r`, which are not in the macOS Nix sandbox PATH.
-      # Restore PATH afterwards so shell_cmds' BSD `find` does not shadow GNU find in fixupPhase.
-      preCheck =
-        (old.preCheck or "")
-        + lib.optionalString isDarwin ''
-          _t3SavedPath="$PATH"
-          export PATH="${ps}/bin:${darwin.shell_cmds}/bin:$PATH"
+bumped.overrideAttrs (old: {
+  passthru =
+    old.passthru
+    // lib.optionalAttrs isLinux {
+      # The unwrapped desktop app that Linux GUI machines install, plus the preview
+      # browser its server child inherits.
+      desktop = symlinkJoin {
+        name = "t3code-desktop-${bumped.version}";
+        paths = [ bumped.unwrapped ];
+        nativeBuildInputs = [ makeBinaryWrapper ];
+        postBuild = ''
+          for program in "$out/bin"/*; do
+            wrapProgram "$program" --set-default T3CODE_PREVIEW_BROWSER_PATH ${previewBrowser}
+          done
         '';
-      postCheck =
-        (old.postCheck or "")
-        + lib.optionalString isDarwin ''
-          export PATH="$_t3SavedPath"
-        '';
-    });
-  }
+      };
+    };
+})

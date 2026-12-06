@@ -169,7 +169,7 @@ let
     bitwarden-desktop
     wl-clipboard
     ghostty
-    t3code.unwrapped
+    t3code.desktop
     amp-desktop
   ];
 
