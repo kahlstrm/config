@@ -41,3 +41,31 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: Fake
           name: celld-vars-no-anthropic
+---
+# Stage 1: vars.json for the incoming workerd Deployment (deploy/kubernetes/control-plane).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: katalyst-control-plane-vars
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: gcp-secret-manager
+  target:
+    name: katalyst-control-plane-vars
+    template:
+      engineVersion: v2
+      templateFrom:
+        - target: Data
+          secret:
+            name: celld-vars-template
+            items:
+              - key: vars.json
+                templateAs: Values
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Fake
+          name: celld-vars-no-anthropic
