@@ -24,5 +24,5 @@ Shared terms used across `~/config` (NixOS/Darwin configurations, `infra/`, and 
 ## Networking and VPN
 
 - **Layer 1 VPN (RouterOS WireGuard):** Infrastructure-level site-to-site fallback (`stationary` ↔ `kuberack`, direct then relayed via `poenttoe`) plus a single static break-glass admin peer on `stationary`.
-- **Layer 2 VPN (NetBird):** Self-hosted WireGuard mesh on `poenttoe` for daily admin access (`group:admin`) and external media/game users (`group:media`), with declarative Terraform management planned in `infra/netbird/`.
+- **Layer 2 VPN (NetBird):** Self-hosted WireGuard mesh on `poenttoe` for daily admin access (`group:admin`) and external media/game users (`group:media`), managed declaratively by Terraform in `infra/netbird/`.
 - **Transit link:** The wired point-to-point link (`10.254.254.0/30`) between `stationary` and `kuberack` when docked (route distance 1).
