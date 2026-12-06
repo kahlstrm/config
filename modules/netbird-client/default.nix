@@ -1,16 +1,12 @@
 # NetBird routing-peer client (side-by-side with Tailscale during Phase 2).
-# Reads its per-host setup key from the private secrets input via sops-nix; stays
-# disabled until that encrypted file is present.
+# Reads its per-host setup key from the private secrets repository via secrets-sync.
 {
   config,
   lib,
-  inputs,
   ...
 }:
 let
   cfg = config.local.netbirdClient;
-  secretPath = "${inputs.secrets}/hosts/${config.networking.hostName}/netbird-setup-key";
-  hasSetupKey = builtins.pathExists secretPath;
   parsedUrl = builtins.match "^(https?)://([^/]+)/?$" cfg.managementUrl;
   urlScheme = if parsedUrl != null then builtins.elemAt parsedUrl 0 else "https";
   urlAuthority = if parsedUrl != null then builtins.elemAt parsedUrl 1 else cfg.managementUrl;
@@ -22,8 +18,10 @@ let
       "${urlAuthority}:${defaultPort}";
 in
 {
+  imports = [ ../secrets-sync ];
+
   options.local.netbirdClient = {
-    enable = lib.mkEnableOption "NetBird routing peer client enrolled via sops-nix setup key";
+    enable = lib.mkEnableOption "NetBird routing peer client enrolled via secrets-sync setup key";
 
     managementUrl = lib.mkOption {
       type = lib.types.str;
@@ -49,10 +47,11 @@ in
     };
   };
 
-  config = lib.mkIf (cfg.enable && hasSetupKey) {
-    sops.secrets."netbird-setup-key" = {
-      sopsFile = secretPath;
+  config = lib.mkIf cfg.enable {
+    local.secretsSync.secrets."netbird-setup-key" = {
+      source = "hosts/${config.networking.hostName}/netbird-setup-key";
       format = "binary";
+      reloadUnits = [ "netbird-kalski.service" ];
     };
 
     services.netbird = {
@@ -71,9 +70,15 @@ in
         };
         login = {
           enable = true;
-          setupKeyFile = config.sops.secrets."netbird-setup-key".path;
+          setupKeyFile = lib.mkDefault config.local.secretsSync.secrets."netbird-setup-key".path;
         };
       };
+    };
+
+    systemd.services.netbird-kalski = {
+      after = [ "secrets-sync.service" ];
+      wants = [ "secrets-sync.service" ];
+      unitConfig.ConditionPathExists = config.services.netbird.clients.kalski.login.setupKeyFile;
     };
   };
 }

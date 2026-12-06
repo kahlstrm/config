@@ -11,7 +11,6 @@ on:
       - modules/backup-credentials.nix
       - tests/backup.nix
       - .github/workflows/backup.yml
-      - .github/actions/secrets-repo/**
   push:
     branches: [main]
     paths:
@@ -24,7 +23,6 @@ on:
       - modules/backup-credentials.nix
       - tests/backup.nix
       - .github/workflows/backup.yml
-      - .github/actions/secrets-repo/**
 permissions:
   contents: read
 concurrency:
@@ -37,9 +35,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Back up to zima and off-site, and restore
@@ -50,9 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Evaluate the hosts that back up
         run: |
           nix eval --json .#nixosConfigurations --apply 'c: [

@@ -54,11 +54,6 @@ let
     }
   '';
 
-  # A string into the flake source (toString does not copy to the store), so
-  # modules/netbird-client's pathExists check evaluates under read-only `nix flake check
-  # --no-build`, without building or copying anything; keys are written at test runtime.
-  stubSecrets = toString ./fixtures/netbird-secrets;
-
   # Tiny HTTP responder: replies BODY, or "BODY <client-ip>" with --echo-client so tests
   # can tell which router forwarded (masqueraded) a request.
   httpServer = pkgs.writeText "http-server.py" ''
@@ -88,24 +83,6 @@ let
   };
   httpService = port: body: mkResponder httpServer "${toString port} ${body}";
 
-  # Minimal sops-nix option stub so production modules/netbird-client evaluates without sops-nix.
-  sopsStub =
-    { lib, ... }:
-    {
-      options.sops.secrets = lib.mkOption {
-        type = lib.types.attrsOf (
-          lib.types.submodule {
-            options = {
-              sopsFile = lib.mkOption { type = lib.types.path; };
-              format = lib.mkOption { type = lib.types.str; };
-              path = lib.mkOption { type = lib.types.str; };
-            };
-          }
-        );
-        default = { };
-      };
-    };
-
   # Simulated home router peer (zima / pannu): imports the production modules/netbird-client
   # and enrolls via its systemd login unit (without explicit --management-url). eth2 sits on
   # the home LAN (10.1.1.0/24), a stand-in kuberack LAN (10.10.10.0/24, really reached via the
@@ -126,13 +103,12 @@ let
     {
       imports = [
         ../modules/netbird-client
-        sopsStub
       ];
 
       networking.hostName = "fake-${name}";
-      _module.args.inputs.secrets = stubSecrets;
       local.netbirdClient.enable = true;
-      sops.secrets."netbird-setup-key".path = "/run/netbird-${name}-key";
+      local.secretsSync.enable = lib.mkForce false;
+      services.netbird.clients.kalski.login.setupKeyFile = "/run/netbird-${name}-key";
 
       # Seed Caddy's internal CA and defer service start until Terraform has generated the setup key.
       services.netbird.clients.kalski.environment.SSL_CERT_FILE = "/run/netbird-test-ca.crt";

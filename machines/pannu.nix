@@ -13,13 +13,7 @@ let
   bambuddyPort = 8180;
   bambuddySlicerPort = 3001;
   bambuddyFailureDetectionPort = 3333;
-  cloudflareEnvPath = "${inputs.secrets}/hosts/pannu/cloudflare.env";
-  hasCloudflareEnv = builtins.pathExists cloudflareEnvPath;
-  cloudflareEnvFile =
-    if hasCloudflareEnv then
-      config.sops.secrets."cloudflare-env".path
-    else
-      "/var/lib/secrets/cloudflare.env";
+  cloudflareEnvFile = config.local.secretsSync.secrets."cloudflare-env".path;
 in
 {
   imports = [
@@ -366,8 +360,8 @@ in
   #   };
   # };
 
-  sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
-    sopsFile = cloudflareEnvPath;
+  local.secretsSync.secrets."cloudflare-env" = {
+    source = "hosts/pannu/cloudflare.env";
     format = "binary";
   };
 

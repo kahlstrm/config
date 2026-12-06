@@ -782,7 +782,6 @@
         "nixpkgs-unstable-darwin": "nixpkgs-unstable-darwin",
         "nixpkgs-unstable-nixos": "nixpkgs-unstable-nixos",
         "rust-overlay": "rust-overlay",
-        "secrets": "secrets",
         "sops-nix": "sops-nix"
       }
     },
@@ -804,22 +803,6 @@
         "owner": "oxalica",
         "repo": "rust-overlay",
         "type": "github"
-      }
-    },
-    "secrets": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796570053,
-        "narHash": "sha256-56TzVroAX7JYRAPPNU0QvGxv/mxEFaVdVwC7Z/aYcXE=",
-        "ref": "refs/heads/main",
-        "rev": "d316050716c35d2070a4c15b72310e22f20f2732",
-        "revCount": 4,
-        "type": "git",
-        "url": "ssh://git@github.com/kahlstrm/secrets"
-      },
-      "original": {
-        "type": "git",
-        "url": "ssh://git@github.com/kahlstrm/secrets"
       }
     },
     "sops-nix": {
