@@ -27,6 +27,9 @@ cd local-talos && terraform init && terraform plan && terraform apply
 
 # Hetzner cloud resources
 cd hetzner-infra && terraform init && terraform plan && terraform apply
+
+# Cloudflare Account API Tokens (a maintainer's machine only; reads poenttoe IPs from hetzner-infra)
+cd cloudflare && terraform init && terraform plan && terraform apply
 ```
 
 Site-specific applies must include the matching bootstrap module, e.g.
