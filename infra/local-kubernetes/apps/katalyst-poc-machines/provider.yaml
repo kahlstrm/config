@@ -1,50 +1,6 @@
-# The provider for the poc tenant: it long-polls poc.katalyst.build over the internet and runs the Kubernetes dispatcher (control-plane/dispatch/kubernetes.ts in
-# KatalystSoftware/katalyst), which starts each machine as a Pod with `hostUsers: false` and a
-# claim per thread on katalyst-threads. A pause deletes the Pod and keeps the claim; a wake starts a
-# new Pod on it, on the node that holds it.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: katalyst-provider
-  annotations:
-    # Stage 1 handoff to katalyst-poc-machines-base without pruning during ownership transfer.
-    kustomize.toolkit.fluxcd.io/prune: disabled
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: katalyst-provider
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-rules:
-  # patch releases the dispatcher's finalizer on a machine Pod.
-  - apiGroups: [""]
-    resources: [pods]
-    verbs: [get, list, create, delete, patch]
-  - apiGroups: [""]
-    resources: [secrets]
-    verbs: [get, list, create, delete]
-  - apiGroups: [""]
-    resources: [persistentvolumeclaims]
-    verbs: [get, list, create, delete]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: katalyst-provider
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: katalyst-provider
-subjects:
-  - kind: ServiceAccount
-    name: katalyst-provider
----
-# The dispatcher's settings (control-plane/deploy/kubernetes/ in KatalystSoftware/katalyst); unset
-# ones keep its defaults. No host aliases: everything this tenant reaches is public. The machine
-# image is not here: it follows katalyst's newest green main build (rolling.yaml).
+# Cluster-local settings for the poc tenant's provider. RBAC and baseline NetworkPolicy come from
+# KatalystSoftware/katalyst's deploy/kubernetes/provider (tracking main via clusters/klusse/katalyst.yaml);
+# the auto-rolling Deployment is rendered by rolling.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

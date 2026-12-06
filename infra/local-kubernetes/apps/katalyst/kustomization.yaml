@@ -1,20 +1,18 @@
 # Applied by its own Flux Kustomization (clusters/klusse/katalyst.yaml), not the apps layer: it
 # stays unready until secrets and images exist, and that must not hold up the other apps.
-# Stage 1 of the celld -> workerd cutover: celld and ingress stay live while katalyst-control-plane
-# (deploy/kubernetes/control-plane from KatalystSoftware/katalyst) starts and becomes ready.
+# The workerd Deployment and Service come from KatalystSoftware/katalyst's
+# deploy/kubernetes/control-plane base (clusters/klusse/katalyst.yaml).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: katalyst
 resources:
   - namespace.yaml
-  - bundle.yaml
-  # Generated keys; rustfs/ holds the same fleet keys.
+  - ghcr-pull.yaml
+  # Generated keys; rustfs/ holds the same fleet node key.
   - katalyst-fleet-node.sops.yaml
-  - katalyst-fleet-deploy.sops.yaml
   - katalyst-control-plane-cluster-key.sops.yaml
   - celld-vars-template.sops.yaml
   - vars.yaml
   - config.yaml
   - celld.yaml
   - ingress.yaml
-  - deploy.yaml
