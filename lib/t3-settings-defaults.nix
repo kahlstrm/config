@@ -6,5 +6,7 @@
   sidebarAutoSettleAfterDays = null;
   autoResumeLimitedThreads = true;
   branchNamingMode = "semantic";
+  # New threads start in their own git worktree instead of the project checkout.
+  defaultThreadEnvMode = "worktree";
   linkedEnvironmentsEnabled = true;
 }
