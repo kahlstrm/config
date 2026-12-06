@@ -1,25 +1,3 @@
-resource "google_secret_manager_secret" "netbird_oidc" {
-  secret_id = "netbird-oidc"
-
-  replication {
-    auto {}
-  }
-
-  version_destroy_ttl = "86400s"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-data "google_secret_manager_secret_version" "netbird_oidc" {
-  secret = google_secret_manager_secret.netbird_oidc.id
-}
-
-locals {
-  netbird_oidc = jsondecode(data.google_secret_manager_secret_version.netbird_oidc.secret_data)
-}
-
 resource "netbird_identity_provider" "google" {
   name = "Google"
   type = "google"
