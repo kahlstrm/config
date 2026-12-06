@@ -35,6 +35,7 @@ in
       ".factorypath"
       "/.claude/settings.local.json"
       "/.claude/worktrees/"
+      ".direnv/"
     ];
     lfs = {
       enable = true;
