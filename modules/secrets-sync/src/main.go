@@ -136,7 +136,7 @@ func (s *syncer) syncRepo(cfg config) error {
 		return fmt.Errorf("chmod repoDir: %w", err)
 	}
 
-	sshCmd := fmt.Sprintf("%s -i %s -o IdentitiesOnly=yes -o BatchMode=yes",
+	sshCmd := fmt.Sprintf("%s -F /dev/null -i %s -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes",
 		shellQuote(cfg.SSHBin), shellQuote(cfg.SSHKeyFile))
 	gitEnv := []string{"GIT_SSH_COMMAND=" + sshCmd}
 
