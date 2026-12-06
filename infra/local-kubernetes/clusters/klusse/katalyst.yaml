@@ -1,8 +1,46 @@
-# The self-hosted Katalyst deployment, after the apps layer (rustfs) and outside it: each of
-# these stays unready until its secrets and images exist (the GHCR token,
-# the provider's image and token, and for the providers, which run with `hostUsers: false`, the
-# workers' user-namespace sysctl from local-talos/patches/userns-worker.yaml), and nothing waits
-# on them, so the other layers stay healthy.
+# The self-hosted Katalyst deployment and machine providers, after the apps layer (rustfs) and
+# outside it: each stays unready until its secrets and images exist, and nothing waits on them,
+# so the other layers stay healthy.
+#
+# Generic bases and opt-in components come from KatalystSoftware/katalyst's deploy/kubernetes/:
+#   - katalyst-deploy (pinned commit) for stable self-hosted control plane and machines
+#   - katalyst-deploy-main (main branch) for poc machines
+#
+# Stage 1 handoff: katalyst-control-plane deploys workerd alongside celld until verified ready;
+# katalyst-machines-base and katalyst-poc-machines-base stage the upstream baseline NetworkPolicy
+# while existing RBAC/Deployment carry prune: disabled for zero-gap Stage 2 ownership transfer.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: katalyst-deploy
+  namespace: flux-system
+spec:
+  url: ssh://git@github.com/KatalystSoftware/katalyst
+  ref:
+    commit: "5b76eb7f21aba7c30b5c98fb9bc1c29977cc6a5e"
+  interval: 10m
+  secretRef:
+    name: katalyst-deploy-key
+  ignore: |
+    /*
+    !/deploy/kubernetes/
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: katalyst-deploy-main
+  namespace: flux-system
+spec:
+  url: ssh://git@github.com/KatalystSoftware/katalyst
+  ref:
+    branch: main
+  interval: 5m
+  secretRef:
+    name: katalyst-deploy-key
+  ignore: |
+    /*
+    !/deploy/kubernetes/
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -41,6 +79,72 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: katalyst-control-plane
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: katalyst
+    - name: katalyst-pool-source
+  interval: 1h
+  retryInterval: 2m
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: katalyst-deploy
+  path: ./deploy/kubernetes/control-plane
+  targetNamespace: katalyst
+  components:
+    - ../components/control-plane-netpol
+    - ../components/private-registry
+  images:
+    - name: ghcr.io/katalystsoftware/katalyst-control-plane
+      newTag: 0.757.0
+      digest: sha256:d4c408952b04aff3cd512bff741110c2a667a095871a1b83f25527ad43941ce5
+  prune: true
+  deletionPolicy: Orphan
+  patches:
+    - target:
+        kind: Deployment
+        name: katalyst-control-plane
+      patch: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: katalyst-control-plane
+        spec:
+          replicas: 1
+          template:
+            spec:
+              affinity:
+                nodeAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    nodeSelectorTerms:
+                      - matchExpressions:
+                          - key: kubernetes.io/hostname
+                            operator: In
+                            values: [w1]
+              # Public resolvers don't know the S3 name; rustfs's Service has this fixed address.
+              hostAliases:
+                - ip: 10.96.0.20
+                  hostnames: [s3.kube.kalski.xyz]
+              containers:
+                - name: workerd
+                  env:
+                    - name: AWS_ACCESS_KEY_ID
+                      valueFrom:
+                        secretKeyRef:
+                          name: katalyst-fleet-node
+                          key: access-key
+                    - name: AWS_SECRET_ACCESS_KEY
+                      valueFrom:
+                        secretKeyRef:
+                          name: katalyst-fleet-node
+                          key: secret-key
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: katalyst-machines
   namespace: flux-system
 spec:
@@ -71,6 +175,41 @@ spec:
           name: any
           annotations:
             kustomize.toolkit.fluxcd.io/prune: disabled
+  wait: true
+---
+# Stage 1: installs katalyst's baseline NetworkPolicy alongside existing policies; RBAC and
+# Deployment transfer here in Stage 2 after prune: disabled is applied in apps/katalyst-machines.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: katalyst-machines-base
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: katalyst-machines
+    - name: katalyst-pool-source
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: katalyst-deploy
+  path: ./deploy/kubernetes/provider
+  targetNamespace: katalyst-machines
+  components:
+    - ../components/network-policy
+  prune: true
+  deletionPolicy: Orphan
+  patches:
+    - target:
+        kind: ServiceAccount|Role|RoleBinding|Deployment
+        name: katalyst-provider
+      patch: |
+        $patch: delete
+        apiVersion: v1
+        kind: Any
+        metadata:
+          name: katalyst-provider
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -106,4 +245,40 @@ spec:
           name: any
           annotations:
             kustomize.toolkit.fluxcd.io/prune: disabled
+  wait: true
+---
+# Stage 1: installs katalyst main's baseline NetworkPolicy alongside existing policies; RBAC
+# transfers here in Stage 2 after prune: disabled is applied in apps/katalyst-poc-machines
+# (rolling.yaml continues to manage Deployment/katalyst-provider-main).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: katalyst-poc-machines-base
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: katalyst-poc-machines
+    - name: katalyst-pool-source
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: katalyst-deploy-main
+  path: ./deploy/kubernetes/provider
+  targetNamespace: katalyst-poc-machines
+  components:
+    - ../components/network-policy
+  prune: true
+  deletionPolicy: Orphan
+  patches:
+    - target:
+        kind: ServiceAccount|Role|RoleBinding|Deployment
+        name: katalyst-provider
+      patch: |
+        $patch: delete
+        apiVersion: v1
+        kind: Any
+        metadata:
+          name: katalyst-provider
   wait: true

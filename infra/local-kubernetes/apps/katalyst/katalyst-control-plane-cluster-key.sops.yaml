@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: katalyst-control-plane-cluster-key
+type: Opaque
+stringData:
+    key: ENC[AES256_GCM,data:RGqRAc+MjVdIPXeQaRUZa+Knn/lKmNFZYnIkgfJUVmZM23JF4pCH2Z00dRjJstP6g+GqaGpCoj8Cnsv+UyFTRA==,iv:Avz89jBnj5u89ktLzksY1ebolP/9UjcQx6CsQyeUAgE=,tag:X3PzMyBAd2sLU5PY2C9cYQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBtWFpFSkNyTFFWVEF2bzFF
+            UWQzQlNZbm50YksreDRnOVI3WE5GUFRhOTAwCjVINWtQYlBMczFpTkg1ajhRTUxk
+            Um41Y3RhclROOG9rQU42di9ReWVoekkKLS0tIEx3RDk2YkRaR0I0b0I3bzRuS3ZS
+            VEFmTUpKMVRmd0JvRTNyNFlTOEx3ZWcKtS2MMWhGUpeNqx0c48F20SD4hk6AKikx
+            fH4h6AjXYCiOx9Uotdmfdxkuo8Q8to3t+4hg2/KK6mArSf9T+i4Lpw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1aqrvrftanv2n5xs9lhydcrmltm7fkecz78ncneywva9c5m759c2q0uc4y3
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBZaDlVditzVms5ZTU5RTFS
+            NXdoSmh6T0FPcjRLd3lYTy92NkNNUkpoRDFNCklGbVBJb04rcEZuT0JEajVwaVJT
+            b2pLRHVpNEZXOHlMc3BRRExRTUpBaTQKLS0tICs4UHB5OS9yR0hkZGdYalhEMHVG
+            TFljY01pYXJmbDV2dXhDM0xua253VWcKC2QuDtF95xERdgOsIQ7rDI1NwhPnjSvH
+            gIVkhgX1bE1cDgdAtrWpYPTAMEYC7kQBl99dCmRqES/Nfzq/pCYXGQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age180272we8y2gkjqj7gplv8z2a2q09qwx9v55884fplsjcxagvagvsdn089u
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-04T00:54:19Z"
+    mac: ENC[AES256_GCM,data:kPlx9M3j9xRGphEyi8RARgKiuo0uSZ9YZQbosWBdvGlyq7eyB9XSFQ4YLqcRMx3unzeIcN1QTuuf68y/k3itKo8MwyIkjQLAGs116hLkiDS059TBcw5Z6Sl2cq+yh9aseoQYfYMOlS5ryJFTs2KOKcZDA6GvOxX7cPQ+BwRtK3E=,iv:WW0SXrA6dmQK37O+5L6AihdDuOzJ3l32FclKjukrxgA=,tag:U7ZgRwhIl0t15A4CfZnaWg==,type:str]
+    version: 3.13.3

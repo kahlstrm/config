@@ -1,0 +1,33 @@
+# Cluster-local settings for KatalystSoftware/katalyst's deploy/kubernetes/control-plane base,
+# plus the additive NetworkPolicy admitting Traefik to workerd's HTTP port (8787); intra-cluster
+# port 7000 is covered by katalyst's components/control-plane-netpol.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: katalyst-control-plane
+data:
+  WORKERD_CLUSTER_BUCKET: s3://katalyst-fleet/control-plane
+  AWS_ENDPOINT_URL: https://s3.kube.kalski.xyz:9000
+  AWS_REGION: us-east-1
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: katalyst-control-plane-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: katalyst-control-plane
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8787
