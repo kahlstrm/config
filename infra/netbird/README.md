@@ -12,10 +12,7 @@ Declarative Terraform layer managing the self-hosted NetBird control plane on `p
 
 The PAT is read via `ephemeral "google_secret_manager_secret_version"` so it is never written to Terraform state. Configure external OIDC (e.g. Google) in the NetBird Admin UI rather than Terraform so its `client_secret` stays out of GCS state.
 
-## DNS
-
-- **`admin` peers:** No NetBird DNS override—workstation/device resolvers stay untouched so VPN DNS cannot break local resolution.
-- **`media` peers:** A NetBird DNS zone `zima.kalski.xyz`, distributed only to `media`, with a wildcard CNAME `*.zima.kalski.xyz` → `zima`'s NetBird peer name (`zima.netbird.selfhosted`). The NetBird client resolves it locally, so Jellyfin's public certificate matches without exposing LAN DNS (`10.1.1.1`) and without hard-coding a NetBird IP. The target assumes `zima` enrolls with the DNS label `zima` (`var.zima_dns_label`).
+Routing, ACL and DNS decisions live in [docs/design/vpn.md](../../docs/design/vpn.md).
 
 ## Exit node
 
