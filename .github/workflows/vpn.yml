@@ -6,6 +6,8 @@ on:
       - flake.lock
       - machines/poenttoe.nix
       - modules/netbird-server/**
+      - modules/netbird-client/**
+      - infra/netbird/**
       - tests/vpn-layer1-relay.nix
       - tests/vpn-layer2-netbird.nix
       - .github/workflows/vpn.yml
@@ -16,6 +18,8 @@ on:
       - flake.lock
       - machines/poenttoe.nix
       - modules/netbird-server/**
+      - modules/netbird-client/**
+      - infra/netbird/**
       - tests/vpn-layer1-relay.nix
       - tests/vpn-layer2-netbird.nix
       - .github/workflows/vpn.yml

@@ -18,6 +18,7 @@ in
     ../modules/state-snapshot.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix
+    ../modules/netbird-client
     (import ../modules/nixarr.nix {
       inherit acmeMail acmeHost stateDir;
       mediaDir = "/mnt/data/media";
@@ -46,6 +47,7 @@ in
     "--accept-dns=false"
   ];
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
+  local.netbirdClient.enable = true;
 
   # OpenSSH for remote administration
   services.openssh.enable = true;
