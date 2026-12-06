@@ -63,6 +63,7 @@ variable "zima_dns_label" {
 
 locals {
   peer_dns_domain = coalesce(netbird_account_settings.default.dns_domain, "netbird.selfhosted")
+  zima_peer_fqdn  = "${var.zima_dns_label}.${local.peer_dns_domain}"
 }
 
 resource "netbird_dns_zone" "zima_media" {
@@ -76,6 +77,32 @@ resource "netbird_dns_record" "zima_media_wildcard" {
   zone_id = netbird_dns_zone.zima_media.id
   name    = "*.zima.kalski.xyz"
   type    = "CNAME"
-  content = "${var.zima_dns_label}.${local.peer_dns_domain}"
+  content = local.zima_peer_fqdn
   ttl     = 300
+}
+
+# The CNAME above follows zima's DNS label, which NetBird derives from the hostname and
+# suffixes on collision (e.g. a stale peer left behind by a re-enrollment). These checks
+# warn on plan/apply until exactly one zima peer exists and it holds the expected label.
+check "zima_single_peer" {
+  data "netbird_peers" "zima" {
+    groups = [netbird_group.router["zima"].id]
+  }
+
+  assert {
+    condition     = try(length(data.netbird_peers.zima.ids), 0) == 1
+    error_message = "Expected exactly one peer in the zima group; delete stale zima peers so split DNS targets the live one."
+  }
+}
+
+check "zima_dns_label" {
+  data "netbird_peers" "zima_labelled" {
+    groups    = [netbird_group.router["zima"].id]
+    dns_label = local.zima_peer_fqdn # the API reports dns_label as the full peer FQDN
+  }
+
+  assert {
+    condition     = try(length(data.netbird_peers.zima_labelled.ids), 0) == 1
+    error_message = "No zima peer resolves as '${local.zima_peer_fqdn}'; fix the hostname or set zima_dns_label to its actual label."
+  }
 }

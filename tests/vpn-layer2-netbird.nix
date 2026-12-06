@@ -496,9 +496,13 @@ pkgs.testers.runNixOSTest {
 
     # --- Apply real infra/netbird/{main,admin,media,outputs}.tf verbatim via OpenTofu ---
     fake_client.succeed("cp -r ${netbirdTfSrc} /tmp/tf && chmod -R u+w /tmp/tf")
-    fake_client.succeed(
-        f"TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' TF_VAR_zima_dns_label=fake-zima "
-        "tofu -chdir=/tmp/tf apply -auto-approve -input=false"
+    tf_env = f"TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' TF_VAR_zima_dns_label=fake-zima"
+    apply_out = fake_client.succeed(
+        f"{tf_env} tofu -chdir=/tmp/tf apply -auto-approve -input=false -no-color 2>&1"
+    )
+    # Before zima enrolls, the zima peer checks must warn (without failing the apply).
+    assert "zima_single_peer" in apply_out and "zima_dns_label" in apply_out, (
+        f"Expected zima peer check warnings before enrollment:\n{apply_out}"
     )
     zima_key = fake_client.succeed(
         "TF_CLI_CONFIG_FILE=${tfCliConfig} tofu -chdir=/tmp/tf output -raw zima_setup_key"
@@ -558,6 +562,10 @@ pkgs.testers.runNixOSTest {
         node.wait_for_unit("netbird-kalski-login.service")
     zima_nb_ip = get_peer_ip(fake_zima)
     pannu_nb_ip = get_peer_ip(fake_pannu)
+
+    # Once fake_zima is the sole zima-group peer with the expected label, the checks pass.
+    plan_out = fake_client.succeed(f"{tf_env} tofu -chdir=/tmp/tf plan -input=false -no-color 2>&1")
+    assert "Check block assertion failed" not in plan_out, f"zima peer checks still warn:\n{plan_out}"
 
     # Reusing zima's one-off key on another peer must be rejected.
     fake_admin.fail(

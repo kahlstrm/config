@@ -41,4 +41,4 @@ The PAT is read via `ephemeral "google_secret_manager_secret_version"` so it is 
    cd ~/config/infra/netbird && terraform plan && terraform apply
    ```
 5. Store the single-use, 24h-expiring router setup keys (`terraform output -raw zima_setup_key` and `pannu_setup_key`) encrypted in the private secrets repository (one file per router). From the repository root (`~/config`), run `nix flake update secrets` and deploy `zima` and `pannu` within the 24-hour key window. To re-enroll a rebuilt router later, run `terraform apply -replace='netbird_setup_key.router["<host>"]'`.
-6. After `zima` enrolls, confirm `netbird status` on it reports the FQDN `zima.netbird.selfhosted`; otherwise set `zima_dns_label` to its actual label and re-apply.
+6. After `zima` enrolls, run `terraform plan`: the `zima_single_peer` and `zima_dns_label` checks warn until exactly one `zima` peer exists with the DNS label `zima`. When re-enrolling a rebuilt `zima`, delete its old peer first so the new one keeps the label.
