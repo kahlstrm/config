@@ -54,6 +54,12 @@ in
           command = "terminal.splitVertical";
           when = "terminalFocus && !isMac";
         }
+        # No Linux rule: Ctrl+W stays delete-word in the shell. Omitting the command entirely would let T3 re-add mod+w.
+        {
+          key = "cmd+w";
+          command = "terminal.close";
+          when = "terminalFocus && isMac";
+        }
       ];
     }
   );

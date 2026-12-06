@@ -80,14 +80,15 @@ pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } 
   # T3 keybindings: fresh home seeds split overrides without touching other commands.
   mkdir -p "$TMPDIR/kb-fresh"
   (cd "$TMPDIR/kb-fresh" && ${t3KeybindingsScript})
-  jq -e 'length == 4
+  jq -e 'length == 5
     and any(.[] ; .command == "terminal.split" and .key == "cmd+d" and .when == "terminalFocus && isMac")
     and any(.[] ; .command == "terminal.split" and .key == "ctrl+alt+d" and .when == "terminalFocus && !isMac")
     and any(.[] ; .command == "terminal.splitVertical" and .key == "cmd+shift+d" and .when == "terminalFocus && isMac")
-    and any(.[] ; .command == "terminal.splitVertical" and .key == "ctrl+alt+shift+d" and .when == "terminalFocus && !isMac")' \
+    and any(.[] ; .command == "terminal.splitVertical" and .key == "ctrl+alt+shift+d" and .when == "terminalFocus && !isMac")
+    and ([.[] | select(.command == "terminal.close")] == [{"key":"cmd+w","command":"terminal.close","when":"terminalFocus && isMac"}])' \
     "$TMPDIR/kb-fresh/.t3/userdata/keybindings.json"
 
-  # Existing keybindings: replaces only split commands, keeps new/close and custom rules, and is idempotent.
+  # Existing keybindings: replaces split and close commands, keeps new and custom rules, and is idempotent.
   mkdir -p "$TMPDIR/kb-existing/.t3/userdata"
   cat > "$TMPDIR/kb-existing/.t3/userdata/keybindings.json" <<'EOF'
   [
@@ -106,7 +107,7 @@ pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } 
     and ([.[] | select(.command == "terminal.split")] | length == 2)
     and ([.[] | select(.command == "terminal.splitVertical")] | length == 2)
     and any(.[] ; .command == "terminal.new" and .key == "mod+n")
-    and any(.[] ; .command == "terminal.close" and .key == "mod+w")
+    and ([.[] | select(.command == "terminal.close")] == [{"key":"cmd+w","command":"terminal.close","when":"terminalFocus && isMac"}])
     and any(.[] ; .command == "custom.action" and .key == "alt+x")' \
     "$TMPDIR/kb-existing/.t3/userdata/keybindings.json"
 
