@@ -14,4 +14,4 @@ In a stack, "next PR" means the next unmerged layer, not the whole stack.
 6. Reuse existing authorization within scope. Before an unapproved live mutation, prepare the exact target and payload, then ask.
 7. Report bugs; fix them only when asked or required by repository instructions.
 8. Stop services, close tabs and restore the checkout you changed.
-9. Report findings, passed checks and gaps not covered as separate sections.
+9. Report findings, then rate the checklist and gaps with the `confidence` skill.
