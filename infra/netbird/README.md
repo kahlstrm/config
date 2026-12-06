@@ -1,6 +1,6 @@
 # NetBird (`infra/netbird/`)
 
-Declarative Terraform layer managing the self-hosted NetBird control plane on `poenttoe` over an SSH tunnel to its private listener (`http://localhost:8080`).
+Declarative Terraform layer managing the self-hosted NetBird control plane on `poenttoe` over its private HTTPS admin listener (`https://netbird-admin.kalski.xyz`, LAN-only DNS over `wg-outer` with Cloudflare DNS-01 TLS and `403` outside `wg-outer`/loopback).
 
 ## Secrets (`netbird` in GCP Secret Manager)
 
@@ -24,16 +24,12 @@ Routing, ACL and DNS decisions live in [docs/design/vpn.md](../../docs/design/vp
    ```sh
    cd ~/config/infra/netbird && terraform init && terraform apply -target=google_secret_manager_secret.netbird
    ```
-2. Forward the private listener (`localhost` bypasses `HTTP_PROXY` and matches the dashboard OAuth callback):
-   ```sh
-   ssh -N -L 8080:127.0.0.1:8080 poenttoe.kalski.xyz
-   ```
-   Open `http://localhost:8080`, create the owner account, and mint a PAT under **Team -> Users -> Access Tokens**.
-3. Save the PAT to GCP Secret Manager from `infra/`:
+2. Open `https://netbird-admin.kalski.xyz` from LAN (until the DNS-01 certificate is issued—or for break-glass—use `ssh -N -L 8080:127.0.0.1:8080 poenttoe.kalski.xyz` at `http://localhost:8080`), create the owner account, and create an Admin Service User token under **Team -> Service Users**.
+3. Save the token to GCP Secret Manager from `infra/`:
    ```sh
    just edit netbird
    ```
-4. With the SSH tunnel still open, apply the NetBird configuration (this also imports and disables the seeded `Default` allow-all policy automatically; if `Default` was already deleted manually, recreate a disabled policy named `Default` in the UI before applying):
+4. Apply the NetBird configuration directly over `wg-outer` (override with `-var="management_url=http://localhost:8080"` if using the SSH break-glass tunnel; this also imports and disables the seeded `Default` allow-all policy automatically—if `Default` was already deleted manually, recreate a disabled policy named `Default` in the UI before applying):
    ```sh
    cd ~/config/infra/netbird && terraform plan && terraform apply
    ```
