@@ -601,11 +601,14 @@ pkgs.testers.runNixOSTest {
     fake_admin.succeed(exit_route)
     fake_admin.succeed("ip -4 route show table all | grep -E '^10\\.1\\.1\\.0/24 ' | grep -q 'nb-kalski'")
 
-    # Opt back out: the default route is withdrawn and the "internet" host is unreachable again.
+    # Opt back out: the LAN still answers via fake_zima (readiness; the client may renegotiate
+    # the tunnel meanwhile), the default route is withdrawn, and the "internet" host is gone.
     fake_admin.succeed("netbird-kalski networks deselect homelab-exit")
-    fake_admin.wait_until_succeeds(f"! {exit_route}")
+    fake_admin.wait_until_succeeds(
+        f"! {exit_route} && curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'"
+    )
+    fake_admin.fail(exit_route)
     fake_admin.fail("curl -sf --max-time 2 http://198.51.100.10/")
-    fake_admin.succeed("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
 
     # Positive DNS control on fake_media (NetBird DNS active resolves fake_zima's FQDN via
     # systemd-resolved), then verify DNS is disabled on fake_admin (disabled_management_groups)
