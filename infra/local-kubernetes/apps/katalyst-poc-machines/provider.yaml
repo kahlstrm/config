@@ -6,11 +6,16 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: katalyst-provider
+  annotations:
+    # Stage 1 handoff to katalyst-poc-machines-base without pruning during ownership transfer.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: katalyst-provider
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 rules:
   # patch releases the dispatcher's finalizer on a machine Pod.
   - apiGroups: [""]
@@ -27,6 +32,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: katalyst-provider
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

@@ -7,11 +7,16 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: katalyst-provider
+  annotations:
+    # Stage 1 handoff to katalyst-machines-base without pruning during ownership transfer.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: katalyst-provider
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 rules:
   # patch releases the dispatcher's finalizer on a machine Pod.
   - apiGroups: [""]
@@ -28,6 +33,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: katalyst-provider
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -55,6 +62,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: katalyst-provider
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   replicas: 1
   # One provider at a time: a second process on the same token gets a 409.
@@ -75,9 +84,7 @@ spec:
       enableServiceLinks: false
       imagePullSecrets:
         - name: ghcr-pull
-      dnsPolicy: None
-      dnsConfig:
-        nameservers: [1.1.1.1, 9.9.9.9]
+      # Cluster DNS: the dispatcher reaches the API at kubernetes.default.svc.
       hostAliases:
         - ip: 10.96.0.21
           hostnames: [katalyst.kube.kalski.xyz]
