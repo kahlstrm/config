@@ -5,6 +5,8 @@
   t3code,
   fetchFromGitHub,
   playwright-driver,
+  symlinkJoin,
+  makeBinaryWrapper,
   ps ? null,
   darwin ? null,
 }:
@@ -88,14 +90,21 @@ let
         });
       };
 in
-# The desktop app's server child inherits this; the agent VM's service sets its own.
-bumped.overrideAttrs (
-  old:
-  lib.optionalAttrs isLinux {
-    buildCommand = old.buildCommand + ''
-      for program in "$out/bin"/*; do
-        wrapProgram "$program" --set-default T3CODE_PREVIEW_BROWSER_PATH ${previewBrowser}
-      done
-    '';
-  }
-)
+bumped.overrideAttrs (old: {
+  passthru =
+    old.passthru
+    // lib.optionalAttrs isLinux {
+      # The unwrapped desktop app that Linux GUI machines install, plus the preview
+      # browser its server child inherits.
+      desktop = symlinkJoin {
+        name = "t3code-desktop-${bumped.version}";
+        paths = [ bumped.unwrapped ];
+        nativeBuildInputs = [ makeBinaryWrapper ];
+        postBuild = ''
+          for program in "$out/bin"/*; do
+            wrapProgram "$program" --set-default T3CODE_PREVIEW_BROWSER_PATH ${previewBrowser}
+          done
+        '';
+      };
+    };
+})

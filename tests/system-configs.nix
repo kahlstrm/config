@@ -38,6 +38,10 @@ let
     t3code-unwrapped = t3code.unwrapped;
     resourceMonitor = t3code.resourceMonitor;
   };
+  # The T3 desktop package a Linux GUI machine installs.
+  t3Desktop =
+    lib.findFirst (p: lib.hasPrefix "t3code" (p.name or "")) (throw "frame-work installs no T3 package")
+      inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
   policyFile = nixos.environment.etc."t3code/policy.json".source;
   t3Home = import ../modules/home-manager/t3code.nix {
     config.home.homeDirectory = ".";
@@ -60,7 +64,7 @@ assert lib.hasInfix "file:///Applications/T3%20Code%20(Beta).app/"
   darwin.system.activationScripts.postActivation.text;
 pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } ''
   # html_preview: T3 cannot run the browser it downloads on NixOS, so each wrapper supplies one that renders.
-  for program in ${t3code}/bin/*; do
+  for program in ${t3Desktop}/bin/*; do
     browser=$(${pkgs.binutils}/bin/strings "$program" | sed -n "s/^ *--set-default 'T3CODE_PREVIEW_BROWSER_PATH' '\\(.*\\)'$/\\1/p" | grep -m1 .) || { echo "$program sets no preview browser" >&2; exit 1; }
     HOME=$TMPDIR "$browser" --no-sandbox --dump-dom 'data:text/html,<p>rendered</p>' | grep -q rendered
   done
