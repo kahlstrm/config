@@ -28,12 +28,12 @@ Routing, ACL and DNS decisions live in [docs/design/vpn.md](../../docs/design/vp
    ```sh
    ssh -N -L 8080:127.0.0.1:8080 poenttoe.kalski.xyz
    ```
-   Open `http://localhost:8080`, create the owner account, delete the seeded `Default` allow-all policy, and mint a PAT under **Team -> Users -> Access Tokens**.
+   Open `http://localhost:8080`, create the owner account, and mint a PAT under **Team -> Users -> Access Tokens**.
 3. Save the PAT to GCP Secret Manager from `infra/`:
    ```sh
    just edit netbird
    ```
-4. With the SSH tunnel still open, apply the NetBird configuration:
+4. With the SSH tunnel still open, apply the NetBird configuration (this also imports and disables the seeded `Default` allow-all policy automatically; if `Default` was already deleted manually, recreate a disabled policy named `Default` in the UI before applying):
    ```sh
    cd ~/config/infra/netbird && terraform plan && terraform apply
    ```
