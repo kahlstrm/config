@@ -53,9 +53,10 @@ let
     }
   '';
 
-  # Plain source path (not a derivation) so modules/netbird-client's pathExists check
-  # evaluates without import-from-derivation; keys are written at test runtime.
-  stubSecrets = ./fixtures/netbird-secrets;
+  # A string into the flake source (toString does not copy to the store), so
+  # modules/netbird-client's pathExists check evaluates under read-only `nix flake check
+  # --no-build`, without building or copying anything; keys are written at test runtime.
+  stubSecrets = toString ./fixtures/netbird-secrets;
 
   # Tiny HTTP responder: replies BODY, or "BODY <client-ip>" with --echo-client so tests
   # can tell which router forwarded (masqueraded) a request.
