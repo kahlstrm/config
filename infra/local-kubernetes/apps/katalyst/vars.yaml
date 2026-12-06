@@ -1,48 +1,19 @@
-# vars.json for `celld deploy`: the Worker's settings and runtime secrets, with the names from
-# src/worker/env.ts in KatalystSoftware/katalyst. celld keeps vars in plain text in the fleet
-# bucket, so they are only as private as that bucket.
+# vars.json for the workerd cluster (deploy/kubernetes/control-plane in KatalystSoftware/katalyst):
+# the Worker's settings and runtime secrets, with the names from src/worker/env.ts. Each pod reads
+# them only at start (init container configure.sh), so a change to vars.json requires rolling the
+# katalyst-control-plane Deployment. Behind Traefik, KATALYST_CLIENT_ADDRESS_FROM must be
+# x-forwarded-for.
 #
-# The generated values (admin token, storage master key, the issuer's secret, which
-# rustfs/katalyst-issuer.sops.yaml holds too) and the settings are in the SOPS-encrypted
-# template celld-vars-template. The fleet runs without an Anthropic key, so External Secrets
-# fills an empty one from the generator below into the template and writes celld-vars. To add
-# the key, read it from Secret Manager instead (infra/AGENTS.md#secret-management).
+# The template Secret keeps its name from celld because SOPS covers the name; rename it when the
+# file is next re-encrypted.
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: Fake
 metadata:
-  name: celld-vars-no-anthropic
+  name: katalyst-control-plane-vars-no-anthropic
 spec:
   data:
     anthropic: ""
 ---
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: celld-vars
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: gcp-secret-manager
-  target:
-    name: celld-vars
-    template:
-      engineVersion: v2
-      templateFrom:
-        - target: Data
-          secret:
-            name: celld-vars-template
-            items:
-              - key: vars.json
-                templateAs: Values
-  dataFrom:
-    - sourceRef:
-        generatorRef:
-          apiVersion: generators.external-secrets.io/v1alpha1
-          kind: Fake
-          name: celld-vars-no-anthropic
----
-# Stage 1: vars.json for the incoming workerd Deployment (deploy/kubernetes/control-plane).
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -68,4 +39,4 @@ spec:
         generatorRef:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: Fake
-          name: celld-vars-no-anthropic
+          name: katalyst-control-plane-vars-no-anthropic

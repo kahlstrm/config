@@ -14,5 +14,4 @@ resources:
   - celld-vars-template.sops.yaml
   - vars.yaml
   - config.yaml
-  - celld.yaml
   - ingress.yaml
