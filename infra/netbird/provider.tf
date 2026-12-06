@@ -24,7 +24,7 @@ provider "netbird" {
 }
 
 variable "management_url" {
-  description = "Local SSH-forwarded NetBird Management API URL (ssh -N -L 8080:127.0.0.1:8080 poenttoe.kalski.xyz)"
+  description = "Private NetBird Management API URL over wg-outer (override with http://localhost:8080 over SSH for break-glass)"
   type        = string
-  default     = "http://localhost:8080"
+  default     = "https://netbird-admin.kalski.xyz"
 }
