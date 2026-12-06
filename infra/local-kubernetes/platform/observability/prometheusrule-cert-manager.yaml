@@ -26,7 +26,7 @@ spec:
               kubectl describe certificate {{ $labels.name }} -n {{ $labels.namespace }}
               kubectl get certificaterequest -n {{ $labels.namespace }}
               DNS-01 via Cloudflare is the usual culprit; the token lives in the
-              local-networking secret as cf_dns_api_token.
+              local-kubernetes secret as cloudflare_api_token (minted by infra/cloudflare).
         - alert: CertManagerCertificateExpired
           expr: |
             (certmanager_certificate_expiration_timestamp_seconds - time()) < 0
