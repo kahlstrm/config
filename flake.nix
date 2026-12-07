@@ -224,6 +224,7 @@
           vpn-layer2-netbird = import ./tests/vpn-layer2-netbird.nix { inherit pkgs; };
           btrfs-ready-retrigger = import ./tests/btrfs-ready-retrigger.nix { inherit pkgs; };
           agent-store = import ./tests/agent-store.nix { inherit pkgs; };
+          antigravity-settings = import ./tests/antigravity-settings.nix { inherit pkgs inputs; };
           agent-microvm = import ./tests/agent-microvm.nix { inherit pkgs inputs; };
           agent-store-seed =
             pkgs.runCommand "agent-store-seed-tests"
@@ -237,6 +238,14 @@
                 bash ${./tests/agent-store-seed.sh} ${./modules/agents/vm/store-seed.sh}
                 touch "$out"
               '';
+        };
+
+      checks.aarch64-darwin =
+        let
+          pkgs = inputs.nixpkgs-unstable-darwin.legacyPackages.aarch64-darwin;
+        in
+        {
+          antigravity-settings = import ./tests/antigravity-settings.nix { inherit pkgs inputs; };
         };
 
       darwinConfigurations.mac-personal = mkSystem "mac-personal" {
