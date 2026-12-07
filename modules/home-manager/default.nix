@@ -27,6 +27,7 @@ in
     }
     (import ./zsh.nix { inherit nixosConfigLocation; })
     (import ./nh.nix { inherit nixosConfigLocation; })
+    ./antigravity.nix
     ./git.nix
     ./gh.nix
     ./ssh.nix
