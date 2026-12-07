@@ -5,62 +5,59 @@ description: Use when the user says "sol loop", or when a rule requires a Sol re
 
 # sol-loop
 
-This is a workflow for making your code changes more correct before (or
-sometimes after) filing a pull request. tl;dr - use OpenAI's GPT Sol to review
-your code in a loop.
+Review changes with an OpenAI Codex reviewer before (or after) opening a PR.
+You own the change and diff size; the reviewer is an advisor, not an authority
+to appease. Fix real bugs, defend repo conventions, and reject contrived edge
+cases or scope creep.
 
-Make the most minimal possible changes to appease the Sol reviewers. Be careful
-of scope creep and don't be scared to push back.
+## Model and budget
 
-## Budget
-
-- Default: 3 rounds total. Round 1 is full. Later rounds check only
-  changed code and open findings.
-- Extend to 5 only for security, permissions, auth, data loss, or
-  state/concurrency, while a blocker or should stays open with evidence. Or when
-  the user asks.
-- Stop early if a round returns only nits. Declined nits and comment,
-  doc, or format-only fixes need no new round.
-- One reviewer only. Sol must not start subagents, threads, or reviewers.
-- Keep a ledger: id, severity, outcome, usage if returned. Never guess it.
+- **Model & effort** (implementor picks unless the user names one; never
+  hardcode a version):
+  - **Routine (default):** latest Sol (`gpt-*-sol`) at `medium`.
+  - **High-risk/complex:** latest Astra (`gpt-*-astra`) at `medium` (`high`
+    only if asked) — only for auth/access-control/firewall/sandbox enforcement
+    (not config keys mentioning "permissions"), crypto/secrets, irreversible
+    data mutation/deletion, concurrency/distributed state, or large multi-module
+    refactors.
+- **Rounds:** Up to 3 (extend to 5 only if asked, or on a high-risk change with
+  an open genuine-bug dispute). Round 1 is a full pragmatic review. Round 2+
+  verifies open/fixed findings and regressions from fixes only — **no new
+  non-regression findings after Round 1**.
+- Stop early once no genuine `blocker`/`should` remains open. One reviewer only;
+  it must not spawn subagents, threads, or reviewers.
+- Keep a ledger: id, severity, outcome (`fixed`/`dismissed`/`disputed`/`declined`),
+  usage if exposed (never guess).
 
 ## 1. Scope
 
-Run `git status --short`. Do not stash, discard, or include unrelated
-changes. Limit review to the change paths if they separate cleanly.
-Otherwise stop and ask.
+Run `git status --short`. Do not stash, discard, or include unrelated changes;
+scope to change paths if separable, else stop and ask.
 
-Find the base after `git fetch origin`:
+After `git fetch origin`, find base:
+- PR: `gh pr view <n> --json baseRefName,headRefOid`; check out only if clean;
+  base `git merge-base HEAD origin/<baseRefName>`.
+- Local: `git merge-base HEAD origin/<default-branch>` (no remote: user base or
+  `HEAD`).
 
-- PR: `gh pr view <n> --json baseRefName,headRefOid`. Check out the branch
-  only if clean. Confirm `HEAD` is the PR head, or ahead only by this
-  change. Base: `git merge-base HEAD origin/<baseRefName>`.
-- Local: `git merge-base HEAD origin/<default-branch>`. No remote: a base
-  the user names, or `HEAD` for uncommitted changes only.
+Use one diff command (base to working tree + untracked) all rounds. State
+intent, out-of-scope, and intentionally matched sibling conventions/tools (e.g.
+`jq like lib/t3-settings.nix`) in 1-2 sentences. Run covering checks; note
+missing or pre-failing checks.
 
-The change is base to working tree in those paths, with untracked files.
-Use one diff command all rounds. State intent and out-of-scope in 1-2
-sentences. Run covering checks. Do not send code this change breaks. Note
-missing or pre-failing checks in the brief.
+## 2. Start reviewer
 
-## 2. Start Sol
+In T3, call `orchestrator_capabilities`, pick latest Sol or Astra, and run
+`delegate_task` (`role: "review"`, `mode: "async"`, effort in
+`target.options.reasoningEffort`). Save `taskId`, use a new `clientRequestId`
+per round, and never use `t3_thread_send`/`create_threads`/`t3_thread_launch`.
+Outside T3, use a native Sol/Astra subagent or read-only local `codex` (verify
+model) and keep its ID; in Claude Code, only a custom Sol/Astra subagent. If
+unavailable, report the blocker — never substitute an unrelated model.
 
-In T3, call `orchestrator_capabilities`. Pick the latest Sol unless the user
-named a version. Do not hardcode an ID. Record provider, model, and effort
-only if exposed. Use `delegate_task` every round (`role: "review"`,
-`mode: "async"`), effort in `target.options.reasoningEffort`. Save `taskId`.
-New `clientRequestId` per round. `childThreadId` is storage, not the next
-target. Do not use `t3_thread_send`, `create_threads`, or `t3_thread_launch`
-for review.
-
-If T3 tools are not listed, try one direct capability call. Outside T3, use
-a native Sol subagent or local `codex` (read-only, verify it runs Sol) and keep
-its ID. In Claude Code, use a custom subagent only if it is set up to run Sol. If no route runs Sol, report the blocker. Do
-not substitute a model.
-
-Do not edit scoped files while review runs. Wait for the notice. Do not
-poll or start a second reviewer. Timeout, error, or no reply is not
-approval. On failure, cancel, verify stop, restart with the ledger.
+Do not edit scoped files while review runs, poll, or start a second reviewer.
+Timeout, error, or no reply is not clearance; cancel, verify stop, and restart
+with the ledger.
 
 Round 1 brief (T3 children get no history):
 
@@ -68,11 +65,19 @@ Round 1 brief (T3 children get no history):
 Review only. Do not edit, commit, push, comment on PRs, or start subagents or threads.
 Repo: <abs path> Base: <sha> Intent: <intent> Out of scope: <scope> Checks: <results>
 See: git diff <base> [-- <paths>]; git status --short (read untracked).
-Read surrounding code. Find bugs, broken callers, mismatch with intent.
-Skip style unless it hides a bug. Hold to the smallest change. Flag code,
-tests, or guards the intent does not need. Other paths, rare cases, small
-perf, extra compat: nits.
-blocker = intended case wrong. should = real bug callers will hit, in intent. nit = rest.
+Read surrounding code and sibling code first. Find real bugs, broken callers, and
+intent mismatches on realistic inputs.
+Rules:
+- Respect repo conventions and standard tool/library behavior (e.g. jq, encoding/json)
+  matching sibling code unless intent tightens them or realistic callers break.
+- No adversarial fuzzing or synthetic edge cases (e.g. NaN/01 JSON literals, duplicate
+  JSON keys, malformed inputs real tools do not emit).
+- No one-off guards, bespoke parsers, new dependencies, or shared-code special cases
+  for hypothetical misuse. Hold to the smallest change; skip style unless it hides a bug.
+Severity:
+- blocker = intended realistic case broken, or real data loss / security breach.
+- should = concrete bug realistic callers will hit within intent.
+- nit = everything else (never inflate rare/synthetic cases).
 Reply:
 VERDICT: APPROVE or CHANGES
 S1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion> (stable ids)
@@ -80,41 +85,52 @@ S1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion> (stable ids)
 
 ## 3. Answer findings
 
-Check each finding and severity yourself. Another path, rare case, or
-small cost is a nit, whatever label it came with.
+Judge every finding and severity yourself; never cave to chase `APPROVE`.
 
-- Agree: smallest fix. Prefer delete or narrow over new lock, cache,
-  helper, or option. Fix the case that happened. Add one focused test
-  that fails without the fix, if intent needs it.
-- Disagree: say why, with evidence (file:line, test, output).
-- Out of scope or nit: decline in one line. List as follow-up.
+- **Fix (`fixed`):** genuine bugs on realistic inputs within intent — smallest
+  fix (prefer delete/narrow over new helpers/guards/shared-code branches) plus
+  one focused test if intent needs it.
+- **Dismiss (`dismissed`):** any finding (whatever its label) that relies on
+  synthetic/contrived inputs, breaks sibling conventions or standard tool
+  semantics without realistic failure, demands disproportionate machinery or
+  shared-code one-offs, or raises a new non-regression issue after Round 1. Log
+  the concrete reason and evidence (`file:line` / convention).
+- **Dispute (`disputed`):** plausible realistic-bug claim you think is wrong —
+  answer with evidence (`file:line`, test, output).
+- **Decline (`declined`):** out of scope or nit in one line (note follow-up).
 
-Update the ledger. Re-run checks and `git diff --shortstat <base>`. If
-review grew the diff, cut first. Do not agree just to end the loop.
+Re-run checks and `git diff --shortstat <base>`. If review bloated the diff,
+trim defensive bloat first.
 
 ## 4. Next round
 
-Start one only if budget remains and a blocker or should is open, behavior code
-changed, or approval does not cover the current behavior diff. Use a fresh
-`delegate_task` in T3, or resume the saved native/codex ID. Send the round 1 brief,
-the ledger (`fixed:` / `disagree:` / `declined:` + evidence), the same base
-diff, and the change since last round. Tell Sol: open ids and changed code only.
-Mark each old id `resolved` or `still open: <reason>`.
+Run another round only if budget remains AND either behavior code changed or a
+genuine `disputed` bug remains open. Do NOT loop just to re-argue `dismissed`
+findings or beg for `APPROVE`.
+
+Use a fresh `delegate_task` in T3 (or resume native/codex ID). Include the
+**full Round 1 brief + Rules + Severity** (T3 children have no history), the
+ledger, the same base diff, and the delta since last round. Add:
+
+```
+Round <N> — verification only. Check ONLY the open/fixed ids and regressions
+introduced by fixes. Do NOT raise new non-regression findings or fuzz existing
+code. Mark each old id `resolved` or `still open: <reason>`.
+```
 
 ## 5. Stop and ship
 
-Agreed: APPROVE on the current behavior diff, no blocker or should open,
-no concern of your own. Stuck: an item stays disputed after two replies,
-or budget ends. Show both sides in 2-3 lines each. The user decides.
-Budget end is not approval.
+- **Cleared:** current behavior diff reviewed (and behavior fixes verified), no
+  genuine bug open/disputed, no concern of your own, and either `APPROVE` or all
+  remaining items `dismissed` with reasons.
+- **Stuck:** a genuine realistic-bug dispute persists after two replies, or
+  budget ends with an unverified fix or unresolved genuine bug. Show both sides
+  (2-3 lines each) for the user; budget end is not clearance.
 
-Do not push during the loop. Push after agreement only if the user asked
-to push, ship, or update the PR. If you push to a PR, add above the model
-blurb:
+Do not push mid-loop. Push after clearance only if asked. On PRs, add (with
+`on <effort>` only if verified):
+- `Reviewed with sol-loop: <N> rounds with <model>. Verdict: approved.`
+- `Reviewed with sol-loop: <N> rounds with <model>. Verdict: cleared (dismissed <ids>: <brief reasons>).`
 
-`Reviewed with sol-loop: <N> rounds with <model>. Sol verdict: approved`.
-
-Add `on <effort>` only if verified.
-
-Report: rounds, model, what Sol changed, diff size before/after, fixed and
+Report: rounds, model, changes made, diff size before/after, fixed/dismissed/
 declined findings with reasons, usage if exposed (else say not), pushed or not.

@@ -46,7 +46,7 @@ changes, including temporary resources and experiments.
 ## Applying Changes
 
 Frictionless first, guardrails second: when told to ship, an agent merges its own
-PR once `sol-loop` approves and CI is green, without waiting for a person's
+PR once automated review and CI pass, without waiting for a person's
 approval. Before adding a guardrail or an approval prompt, test it against
 [the agents design doc](../docs/design/agents.md).
 

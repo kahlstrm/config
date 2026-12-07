@@ -11,22 +11,12 @@ Keep them concise, factual and within the requested scope.
 This overrides the global PR text approval requirement for this repository.
 Other external messages retain their existing authorization requirements.
 
-Always run the `sol-loop` skill on a change before opening its PR here, with the
-round budget and effort that `commit-pr` sets, and record its result in the PR
-description. The skill reaches Sol through T3, a native subagent, or local `codex`. Do not fall
-back to another reviewer. Sol's approval of the PR's current diff is what lets
-an agent merge its own PR. If no backend can run Sol, open the PR anyway, say
-in its description that Sol could not run and why, and leave it unmerged for
-the user.
-
 ## Landing changes
 
-Changes reach `main` only through a pull request that the agent squash-merges
-itself; never push to `main`. The steps are in `.agents/ship.md`, which is also
-the Amp project's Ship prompt: follow it when told to ship, merge or land a
-change. After a change to that file merges, set the project's custom Ship prompt
-to the file's new content (`manage_amp`, topic `projects`, operation `update`,
-`custom_ship_prompt`), because Amp keeps its own copy.
+Changes reach `main` through a pull request that the agent squash-merges itself
+once automated review and CI pass; never push directly to `main` unless the user
+asks. If automated review cannot run or ends stuck, open the PR anyway, say why
+in its description, and leave it unmerged for the user.
 
 ## When remote CI cannot run
 
