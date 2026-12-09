@@ -12,14 +12,12 @@ cases or scope creep.
 
 ## Model and budget
 
-- **Model & effort** (implementor picks unless the user names one; never
-  hardcode a version):
-  - **Routine (default):** latest Sol (`gpt-*-sol`) at `medium`.
-  - **High-risk/complex:** latest Astra (`gpt-*-astra`) at `medium` (`high`
-    only if asked) — only for auth/access-control/firewall/sandbox enforcement
-    (not config keys mentioning "permissions"), crypto/secrets, irreversible
-    data mutation/deletion, concurrency/distributed state, or large multi-module
-    refactors.
+- **Model & effort** (pinned to `gpt-6.1-sol` unless the user names another):
+  - **Routine (default):** `medium`.
+  - **High-risk/complex:** `high` — only for auth/access-control/firewall/sandbox
+    enforcement (not config keys mentioning "permissions"), crypto/secrets,
+    irreversible data mutation/deletion, concurrency/distributed state, or large
+    multi-module refactors.
 - **Rounds:** Up to 3 (extend to 5 only if asked, or on a high-risk change with
   an open genuine-bug dispute). Round 1 is a full pragmatic review. Round 2+
   verifies open/fixed findings and regressions from fixes only — **no new
@@ -47,13 +45,14 @@ missing or pre-failing checks.
 
 ## 2. Start reviewer
 
-In T3, call `orchestrator_capabilities`, pick latest Sol or Astra, and run
-`delegate_task` (`role: "review"`, `mode: "async"`, effort in
-`target.options.reasoningEffort`). Save `taskId`, use a new `clientRequestId`
-per round, and never use `t3_thread_send`/`create_threads`/`t3_thread_launch`.
-Outside T3, use a native Sol/Astra subagent or read-only local `codex` (verify
-model) and keep its ID; in Claude Code, only a custom Sol/Astra subagent. If
-unavailable, report the blocker — never substitute an unrelated model.
+In T3, call `orchestrator_capabilities`, verify `gpt-6.1-sol` is available (or
+the user-named model), and run `delegate_task` (`role: "review"`,
+`mode: "async"`, effort in `target.options.reasoningEffort`). Save `taskId`, use
+a new `clientRequestId` per round, and never use
+`t3_thread_send`/`create_threads`/`t3_thread_launch`. Outside T3, use a native
+Sol subagent or read-only local `codex` (verify `gpt-6.1-sol`) and keep its ID;
+in Claude Code, only a custom Sol subagent. If unavailable, report the blocker —
+never substitute an unrelated model.
 
 Do not edit scoped files while review runs, poll, or start a second reviewer.
 Timeout, error, or no reply is not clearance; cancel, verify stop, and restart
