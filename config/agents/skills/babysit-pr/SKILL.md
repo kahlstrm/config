@@ -5,7 +5,7 @@ description: Watch a PR through CI and review feedback, fixing issues until gree
 
 # Babysit PR
 
-Own the PR until CI and review feedback are green. Handle routine fixes yourself; bring the user only genuine blockers or product decisions. Marking ready and merging belong to `full-stop` and `full-send`.
+Own the PR until CI and review feedback are green. Handle routine fixes yourself; bring the user only genuine blockers or product decisions. Marking ready and merging belong to `full-stop` and `ship-it`.
 
 In a stack with no explicit PR target, operate on the unmerged layers of the stack.
 
@@ -18,10 +18,10 @@ In a stack with no explicit PR target, operate on the unmerged layers of the sta
 
 - Read the PR's current state (`pull_request_read` with `include: ["checks", "threads", "comments"]`, or `gh pr view` / `gh pr checks`).
 - Address any existing CI failures or unresolved review comments (section **3. Address CI & review feedback**) and push fixes.
-- Skip watching and go straight to **5. Hand back** only if already ready: when run standalone, checks and automated reviews are green on the current `HEAD` with nothing pending; when invoked by `full-send`, the full merge gate (including required approvals) already passes. (Do not start a watch on an already-ready PR, because `watch_pull_request` treats existing state as baseline and will not wake.)
+- Skip watching and go straight to **5. Hand back** only if already ready: when run standalone, checks and automated reviews are green on the current `HEAD` with nothing pending; when invoked by `ship-it`, the full merge gate (including required approvals) already passes. (Do not start a watch on an already-ready PR, because `watch_pull_request` treats existing state as baseline and will not wake.)
 - Otherwise, start one watcher (only the thread owning the PR watches it; a delegated child hands back to its parent instead):
-  - **`watch_pull_request` is available (T3 Code):** Call `watch_pull_request` (`until: "checks"` by default, or `until: "merged"` when invoked by `full-send`) and end the turn. Do not poll or sleep.
-  - **Outside T3:** Run `gh pr checks --watch`, then run **4. On each wake** (re-running `gh pr checks --watch` after any push). Once checks pass, poll `gh pr view --json reviews,comments,reviewDecision,mergeStateStatus` every 2 minutes (up to 30 minutes), running **4. On each wake** whenever new feedback or branch drift appears, until review bots have posted on the current `HEAD` — or, when invoked by `full-send`, until the full merge gate passes. If the 30-minute window expires, stop and report what remains pending.
+  - **`watch_pull_request` is available (T3 Code):** Call `watch_pull_request` (`until: "checks"` by default, or `until: "merged"` when invoked by `ship-it`) and end the turn. Do not poll or sleep.
+  - **Outside T3:** Run `gh pr checks --watch`, then run **4. On each wake** (re-running `gh pr checks --watch` after any push). Once checks pass, poll `gh pr view --json reviews,comments,reviewDecision,mergeStateStatus` every 2 minutes (up to 30 minutes), running **4. On each wake** whenever new feedback or branch drift appears, until review bots have posted on the current `HEAD` — or, when invoked by `ship-it`, until the full merge gate passes. If the 30-minute window expires, stop and report what remains pending.
 
 ## 3. Address CI & review feedback
 
@@ -43,7 +43,7 @@ Prefer T3 PR tools (`pull_request_read`, `ci_logs`) over `gh` when available. If
 
 When checks and automated reviews are green on the latest `HEAD`, when blocked, or when only the user can answer a question or approve:
 
-- Call `unwatch_pull_request` (unless a caller such as `full-send` is continuing to merge).
+- Call `unwatch_pull_request` (unless a caller such as `ship-it` is continuing to merge).
 - Report the PR URL, current `HEAD` SHA, checks and reviews state, fixes applied, and any remaining blocker or human approval needed.
 
 ---
