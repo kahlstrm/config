@@ -58,7 +58,7 @@ Reply concisely: id, kind (missing-claim | overclaim | bug), file:line, evidence
 
 ## 4. Report & verdict
 
-- **In chat:** finish by running the `confidence` skill on the final diff/SHA (with its `html_render` visual when available, verdict, and gaps).
+- **In chat:** finish by running the `confidence` skill on the final diff/SHA (with its `html_render` visual when available, verdict, and gaps). When invoked by `full-stop` or `ship-it` and continuing to watch or merge, defer the `html_render` visual to the caller's final report (still render it here when stopping on `Not yet`).
 - **Verdict handling:** `Ship` and `Ship with caveats` may proceed to PR/merge; `Not yet` (unfixed bug, failing check, or unresolved major gap) stops before opening a PR or merging (open a draft PR only if explicitly asked).
 - **In PR descriptions:** add a 1–2 line summary:
   - `Confidence: Ship. Counter-review: <model | skipped (trivial)>.`

@@ -39,7 +39,7 @@ Use the harness's question tool (`ask_question`, `AskUserQuestion`, `request_use
 
 ## Report
 
-Call `unwatch_pull_request` first (unless a caller such as `ship-it` is continuing to merge). Then report: PR URL, final `HEAD` SHA, verdict (**ready**, **waiting on approval**, or **blocked** and why), final `confidence` assessment (claims, caveats, counter-review status), and routine decisions made.
+Call `unwatch_pull_request` first (unless a caller such as `ship-it` is continuing to merge). Run the `confidence` skill on the final `HEAD` (re-reading `confidence/SKILL.md` if many turns have passed, including its `html_render` visual when available). Then report: PR URL, final `HEAD` SHA, verdict (**ready**, **waiting on approval**, or **blocked** and why), counter-review status, and routine decisions made.
 
 ---
 
