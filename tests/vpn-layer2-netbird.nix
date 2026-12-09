@@ -638,24 +638,29 @@ pkgs.testers.runNixOSTest {
 
     # Connections are lazy (opened on first traffic), start relayed via fake_poenttoe, and upgrade
     # to direct P2P a few seconds later, briefly dropping traffic. After a pair's first successful
-    # contact, wait for its direct connection so later single-shot checks don't race the upgrade.
-    def wait_direct(node, peer_ip):
-        node.wait_until_succeeds(
-            "netbird-kalski status --json | jq -e '.peers.details[] | "
-            f"select(.netbirdIp | startswith(\"{peer_ip}/\") or . == \"{peer_ip}\") | "
-            "select(.status == \"Connected\" and .connectionType == \"P2P\")'"
-        )
+    # contact, wait for both peers to switch to direct P2P and confirm the upgraded tunnel answers
+    # one readiness probe before running single-shot checks.
+    def wait_direct(node, node_ip, peer, peer_ip, probe):
+        for src, dst_ip in [(node, peer_ip), (peer, node_ip)]:
+            src.wait_until_succeeds(
+                "netbird-kalski status --json | jq -e '.peers.details[] | "
+                f"select(.netbirdIp | startswith(\"{dst_ip}/\") or . == \"{dst_ip}\") | "
+                "select(.status == \"Connected\" and .connectionType == \"P2P\")'"
+            )
+        node.wait_until_succeeds(probe)
 
     # --- Positive checks: fake_admin reaches fake_zima:443, :8443, and fake_lanhost (10.1.1.50) ---
-    fake_admin.wait_until_succeeds(f"curl -sf --max-time 3 http://{zima_nb_ip}:443/ | grep -qx 'ZIMA_443_OK'")
-    wait_direct(fake_admin, zima_nb_ip)
+    zima_443_probe = f"curl -sf --max-time 3 http://{zima_nb_ip}:443/ | grep -qx 'ZIMA_443_OK'"
+    fake_admin.wait_until_succeeds(zima_443_probe)
+    wait_direct(fake_admin, admin_nb_ip, fake_zima, zima_nb_ip, zima_443_probe)
     fake_admin.succeed(f"curl -sf --max-time 3 http://{zima_nb_ip}:8443/ | grep -qx 'ZIMA_8443_OK'")
     # fake_lanhost echoes the source it saw: 10.1.1.2 means primary fake_zima (metric 100) masqueraded it.
     fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.1.1.50/ | grep -qx 'LAN_OK 10.1.1.2'")
     fake_admin.wait_until_succeeds("curl -sf --max-time 3 http://10.10.10.50/ | grep -qx 'LAN_OK 10.10.10.2'")
     # fake_admin's tunnel to fake_pannu comes up independently of fake_zima's; wait for it.
-    fake_admin.wait_until_succeeds(f"curl -sf --max-time 3 http://{pannu_nb_ip}:8443/ | grep -qx 'PANNU_8443_OK'")
-    wait_direct(fake_admin, pannu_nb_ip)
+    pannu_8443_probe = f"curl -sf --max-time 3 http://{pannu_nb_ip}:8443/ | grep -qx 'PANNU_8443_OK'"
+    fake_admin.wait_until_succeeds(pannu_8443_probe)
+    wait_direct(fake_admin, admin_nb_ip, fake_pannu, pannu_nb_ip, pannu_8443_probe)
 
     # Confirm homelab-exit (0.0.0.0/0) is offered to fake_admin, but NOT installed in ANY IPv4
     # routing table (skip_auto_apply = true).
@@ -692,8 +697,8 @@ pkgs.testers.runNixOSTest {
     fake_zima.fail(f"getent ahostsv4 '{zima_fqdn}'")
 
     # --- Positive & negative checks: fake_media reaches fake_zima:443 ONLY; blocked on :8443 and 10.1.1.50 ---
-    fake_media.wait_until_succeeds(f"curl -sf --max-time 3 http://{zima_nb_ip}:443/ | grep -qx 'ZIMA_443_OK'")
-    wait_direct(fake_media, zima_nb_ip)
+    fake_media.wait_until_succeeds(zima_443_probe)
+    wait_direct(fake_media, media_nb_ip, fake_zima, zima_nb_ip, zima_443_probe)
     fake_media.fail(f"curl -sf --max-time 2 http://{zima_nb_ip}:8443/")
 
     # Split DNS: the media-only zone's wildcard CNAME resolves *.zima.kalski.xyz to fake_zima's
@@ -709,7 +714,7 @@ pkgs.testers.runNixOSTest {
         f"s.sendto(b'ping', ('{pannu_nb_ip}', 7777)); print(s.recv(64).decode())\" | grep -qx ARK_OK"
     )
     fake_media.wait_until_succeeds(ark_probe)
-    wait_direct(fake_media, pannu_nb_ip)
+    wait_direct(fake_media, media_nb_ip, fake_pannu, pannu_nb_ip, ark_probe)
     fake_media.succeed(f"curl -sf --max-time 3 http://{pannu_nb_ip}:27020/ | grep -qx 'RCON_OK'")
     fake_media.fail(f"curl -sf --max-time 2 http://{pannu_nb_ip}:8443/")
 
