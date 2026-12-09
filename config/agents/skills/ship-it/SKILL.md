@@ -1,28 +1,30 @@
 ---
-name: full-send
-description: Watch a PR until green and approved, merge it, and monitor post-merge CI/deploy workflows until they finish. Use when the user says "full send", "watch and merge", or "merge and watch CI".
+name: ship-it
+description: Verify with confidence-loop, watch a PR until green and approved, merge it, and monitor post-merge CI/deploy workflows until they finish. Use when the user says "ship it", "ship it with confidence", "full send", "watch and merge", or "merge and watch CI".
 ---
 
-# Full send
+# Ship it
 
-Take the current work or PR end to end: finish, prove, watch until green and approved, merge, and monitor post-merge CI/deploy runs.
+Take the current work or PR end to end: finish, verify with `confidence-loop`, watch until green and approved, merge, and monitor post-merge CI/deploy runs.
 
 ## Grant & repo precedence
 
-- Follow [full-stop](../full-stop/SKILL.md) (its grant, proof, review, ready, and asking rules), except its no-merge rule does not apply: invoking `full-send` authorizes merging once the gate passes and monitoring post-merge CI for this PR without asking again.
-- If the repository defines its own ship procedure (for example `.agents/ship.md`), finish and prove the change per `full-stop`, then follow the repository's ship procedure from branch/PR setup through merge (marking any open draft PR ready before merging if the ship procedure does not), and continue here at **3. Watch post-merge CI**.
+- Follow [full-stop](../full-stop/SKILL.md) (its grant, verification, review, ready, and asking rules), except its no-merge rule does not apply: invoking `ship-it` authorizes merging once the gate passes and monitoring post-merge CI for this PR without asking again.
+- If the repository defines its own ship procedure (for example `.agents/ship.md`), finish and verify the change per `full-stop`, then follow the repository's ship procedure from branch/PR setup through merge (marking any open draft PR ready before merging if the ship procedure does not), and continue here at **3. Watch post-merge CI**.
 
 ## 1. PR, readiness check & watch
 
-- Complete `full-stop` steps 1–5 (finish, prove, open/update PR via `commit-pr`, `sol-loop`, rebase and mark ready if draft).
+- Complete `full-stop` steps 1–4 (finish, `confidence-loop`, open/update PR via `commit-pr`, rebase and mark ready if draft). Stop without merging if `confidence-loop` ends `Not yet`.
 - Evaluate the **2. Merge gate** immediately before starting a watch. If the PR is already ready to merge, go straight to merging (do not call `watch_pull_request` on an already-ready PR, because existing green checks and approvals are treated as baseline and will not wake).
-- Otherwise, run `babysit-pr` with `watch_pull_request(until: "merged")` so T3 wakes the thread on checks, reviews, approvals, and conflicts until the gate passes. Apply `full-stop`'s proof and `sol-loop` re-review rules to any CI fixes, review fixes, or conflict resolutions pushed during babysitting, then re-verify **2. Merge gate** on the resulting `HEAD` before merging.
+- Otherwise, run `babysit-pr` with `watch_pull_request(until: "merged")` so T3 wakes the thread on checks, reviews, approvals, and conflicts until the gate passes. Apply `full-stop`'s re-verification rules to any CI fixes, review fixes, or conflict resolutions pushed during babysitting, then re-verify **2. Merge gate** on the resulting `HEAD` before merging.
 
 ## 2. Merge gate
 
 Before watching and on each wake, check the latest `HEAD` (`pull_request_read` with `include: ["checks", "threads", "comments"]`):
 
+- `confidence-loop` verdict on the current `HEAD` is `Ship` or `Ship with caveats` (never merge on `Not yet`).
 - All required checks have passed on the current `HEAD` (none pending or failing).
+- Automated review bots expected by the repository have finished on the current `HEAD` with each finding fixed or dismissed with a reason.
 - The host's current review decision satisfies required approvals, no reviewer is requesting changes, and no review threads remain unresolved. If the repo requires approval on the exact current `HEAD`, verify review `commit_id` via `gh api`.
 - The PR is mergeable (`git fetch`; if new base commits conflict with or touch the PR's files, rebase, push with `--force-with-lease`, and keep watching).
 
@@ -44,7 +46,7 @@ When the gate passes:
 
 ## 4. Report
 
-Include `full-stop`'s report (PR URL, proof, review rounds, routine decisions), plus the merge commit SHA and the result (with links) of every post-merge workflow run.
+Include `full-stop`'s report (PR URL, final `confidence` assessment, routine decisions), plus the merge commit SHA and the result (with links) of every post-merge workflow run.
 
 ---
 
