@@ -6,7 +6,7 @@ let
   '';
   # Incompressible, so the seed copy needs its full size on the persistent volume.
   imageBPayload = pkgs.runCommand "image-b-payload" { } ''
-    head -c 384M /dev/urandom > "$out"
+    head -c 96M /dev/urandom > "$out"
   '';
   disk =
     pkgs.runCommand "agent-store-test.qcow2"
@@ -83,7 +83,7 @@ pkgs.testers.runNixOSTest {
         image_a.wait_for_unit("multi-user.target")
         image_a.succeed("nix-env --profile /nix/var/nix/profiles/guest-deployment --set ${deployment}")
         # Image B's seed fits only after the volume grows, as when a boot image update follows a resize.
-        image_a.succeed("fallocate -l $(($(df --output=avail -B1 /nix | tail -1) - 128 * 1024 * 1024)) /nix/filler")
+        image_a.succeed("fallocate -l $(($(df --output=avail -B1 /nix | tail -1) - 32 * 1024 * 1024)) /nix/filler")
         image_a.shutdown()
         subprocess.run(["${pkgs.qemu}/bin/qemu-img", "resize", str(disk), "3G"], check=True)
         image_b.start()

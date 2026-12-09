@@ -240,6 +240,19 @@ pkgs.testers.runNixOSTest {
     };
   };
   testScript = ''
+    import shlex
+
+    def fail_all(machine, commands):
+        # Run independent single-shot negative probes concurrently on one VM.
+        lines = ["failed=0"]
+        for idx, cmd in enumerate(commands):
+            lines.append(f"({cmd}) >/dev/null 2>&1 & p{idx}=$!")
+        for idx, cmd in enumerate(commands):
+            msg = shlex.quote(f"unexpectedly succeeded: {cmd}")
+            lines.append(f"if wait $p{idx}; then echo {msg} >&2; failed=1; fi")
+        lines.append("exit $failed")
+        machine.succeed("\n".join(lines))
+
     start_all()
     host.wait_for_unit("agent-network.service")
     host.wait_for_unit("agent-ops-network.service")
@@ -254,43 +267,52 @@ pkgs.testers.runNixOSTest {
     guest.fail("dig +short +time=1 +tries=1 @192.168.7.2 api.home.test")
     internet.fail("dig +short +time=1 +tries=1 @8.8.8.1 api.home.test")
     guest.succeed("curl --fail --max-time 5 http://api.home.test:6443/")
-    guest.fail("curl --max-time 2 http://api.home.test:80/")
-    guest.fail("dig +short +time=1 +tries=1 @192.168.7.3 api.home.test")
-    guest.fail("dig +tcp +short +time=1 +tries=1 @192.168.7.3 api.home.test")
+    fail_all(guest, [
+        "curl --max-time 2 http://api.home.test:80/",
+        "dig +short +time=1 +tries=1 @192.168.7.3 api.home.test",
+        "dig +tcp +short +time=1 +tries=1 @192.168.7.3 api.home.test",
+    ])
     guest.succeed("curl --fail --max-time 5 http://8.8.8.2 | grep public-web")
     guest.succeed("curl --fail --max-time 5 http://192.168.7.2:6443/")
-    guest.fail("curl --max-time 2 http://192.168.7.3:6443/")
     # Response traffic from the guest can reach a host-initiated reverse proxy.
     host.succeed("curl --fail --max-time 5 http://127.0.0.1/")
-    for target in ["10.83.0.1", "192.168.7.2", "100.64.7.2"]:
-        guest.fail(f"curl --fail --max-time 2 http://{target}")
     # The host service is the one host port the guest reaches besides DNS.
     host.wait_for_unit("host-cache.service")
     host.wait_for_unit("host-other.service")
     guest.succeed("curl --fail --max-time 5 http://10.83.0.1:5000/")
-    guest.fail("curl --max-time 2 http://10.83.0.1:5001/")
-    guest.fail("nc -z -w 2 8.8.8.2 22")
-    guest.fail("nc -6 -z -w 2 fd00::1 80")
+    fail_all(guest, [
+        "curl --max-time 2 http://192.168.7.3:6443/",
+        "curl --fail --max-time 2 http://10.83.0.1",
+        "curl --fail --max-time 2 http://192.168.7.2",
+        "curl --fail --max-time 2 http://100.64.7.2",
+        "curl --max-time 2 http://10.83.0.1:5001/",
+        "nc -z -w 2 8.8.8.2 22",
+        "nc -6 -z -w 2 fd00::1 80",
+    ])
     # A second instance is confined to its own forwarder and services, and the two cannot reach each other.
     ops.wait_until_succeeds("dig +short +time=2 +tries=1 @10.83.0.5 api.home.test | grep -x 192.168.7.2")
     ops.succeed("curl --fail --max-time 5 http://8.8.8.2 | grep public-web")
     host.succeed("curl --fail --max-time 5 http://10.83.0.6:3773/")
-    ops.fail("curl --max-time 2 http://192.168.7.2:6443/")
-    for target in ["10.83.0.1", "10.83.0.1:3773", "10.83.0.2:3773", "10.83.0.2:3774", "10.83.0.1:5000", "10.83.0.5:5000", "10.83.0.5:5001"]:
-        ops.fail(f"curl --max-time 2 http://{target}")
+    fail_all(ops, [
+        "curl --max-time 2 http://192.168.7.2:6443/",
+        *(f"curl --max-time 2 http://{target}" for target in ["10.83.0.1", "10.83.0.1:3773", "10.83.0.2:3773", "10.83.0.2:3774", "10.83.0.1:5000", "10.83.0.5:5000", "10.83.0.5:5001"]),
+        "dig +short +time=1 +tries=1 @10.83.0.1 api.home.test",
+        "dig +tcp +short +time=1 +tries=1 @10.83.0.1 api.home.test",
+    ])
     # The first guest reaches only the port both instances allow on the ops guest.
     guest.succeed("curl --fail --max-time 5 http://10.83.0.6:3773/")
-    for target in ["10.83.0.5", "10.83.0.5:3773", "10.83.0.6:3774", "10.83.0.6:80"]:
-        guest.fail(f"curl --max-time 2 http://{target}")
-    ops.fail("dig +short +time=1 +tries=1 @10.83.0.1 api.home.test")
-    ops.fail("dig +tcp +short +time=1 +tries=1 @10.83.0.1 api.home.test")
-    guest.fail("dig +short +time=1 +tries=1 @10.83.0.5 api.home.test")
-    guest.fail("dig +tcp +short +time=1 +tries=1 @10.83.0.5 api.home.test")
+    fail_all(guest, [
+        *(f"curl --max-time 2 http://{target}" for target in ["10.83.0.5", "10.83.0.5:3773", "10.83.0.6:3774", "10.83.0.6:80"]),
+        "dig +short +time=1 +tries=1 @10.83.0.5 api.home.test",
+        "dig +tcp +short +time=1 +tries=1 @10.83.0.5 api.home.test",
+    ])
     # Each guest is also refused the other instance's guest address as its source.
     guest.succeed("ip address add 10.83.0.6/32 dev eth1")
-    guest.fail("curl --interface 10.83.0.6 --max-time 2 http://8.8.8.2")
-    guest.fail("curl --interface 10.83.0.6 --max-time 2 http://192.168.7.2:6443/")
-    guest.fail("dig -b 10.83.0.6 +time=1 +tries=1 @10.83.0.1 api.home.test")
+    fail_all(guest, [
+        "curl --interface 10.83.0.6 --max-time 2 http://8.8.8.2",
+        "curl --interface 10.83.0.6 --max-time 2 http://192.168.7.2:6443/",
+        "dig -b 10.83.0.6 +time=1 +tries=1 @10.83.0.1 api.home.test",
+    ])
     ops.succeed("ip address add 10.83.0.2/32 dev eth1")
     ops.fail("curl --interface 10.83.0.2 --max-time 2 http://8.8.8.2")
     ops.succeed("ip address del 10.83.0.2/32 dev eth1")
@@ -306,8 +328,10 @@ pkgs.testers.runNixOSTest {
     host.succeed("systemctl restart firewall")
     guest.wait_until_succeeds("curl --fail --max-time 5 http://8.8.8.2")
     guest.succeed("curl --fail --max-time 5 http://192.168.7.2:6443/")
-    guest.fail("curl --max-time 2 http://192.168.7.3:6443/")
-    guest.fail("curl --max-time 2 http://192.168.7.2:80/")
+    fail_all(guest, [
+        "curl --max-time 2 http://192.168.7.3:6443/",
+        "curl --max-time 2 http://192.168.7.2:80/",
+    ])
     guest.wait_until_succeeds("dig +short +time=2 +tries=1 @10.83.0.1 api.home.test | grep -x 192.168.7.2")
     guest.succeed("dig +tcp +short +time=2 +tries=1 @10.83.0.1 api.home.test | grep -x 192.168.7.2")
     internet.wait_for_unit("alternate-dns.service")

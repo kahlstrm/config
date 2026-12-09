@@ -29,7 +29,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - name: Build image
         run: nix build .#packages.x86_64-linux.amp-runner-image --out-link "$RUNNER_TEMP/amp-runner.tar.gz" -L
       - name: Start amp under the pod's restrictions
@@ -48,6 +50,8 @@ jobs:
         with:
           name: amp-runner-image
           path: ${{ runner.temp }}/amp-runner.tar.gz
+          # Already gzip-compressed; skip zip re-compression.
+          compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
@@ -66,13 +70,14 @@ jobs:
         with:
           name: amp-runner-image
           path: ${{ runner.temp }}
-      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
-      - name: Install crane
-        run: nix profile install --inputs-from . nixpkgs#crane
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - name: Push image tagged with the amp-cli version and commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          nix shell --inputs-from . nixpkgs-unstable-nixos#crane --command bash -euo pipefail <<'EOF'
           # The Deployment references the image by digest; the tag only says what it holds.
           version=$(nix eval --raw .#packages.x86_64-linux.amp-runner-image.imageTag)
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER}/amp-runner:${version}-${GITHUB_SHA::12}"
@@ -81,3 +86,4 @@ jobs:
           crane push "$RUNNER_TEMP/amp-runner.tar" "$image"
           digest=$(crane digest "$image")
           echo "Pushed \`${image%:*}@${digest}\` (${image##*:})" >> "$GITHUB_STEP_SUMMARY"
+          EOF

@@ -23,6 +23,9 @@ on:
       - .github/actions/secrets-repo/**
 permissions:
   contents: read
+concurrency:
+  group: nixarr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   nixarr:
     runs-on: ubuntu-latest
@@ -30,6 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - uses: ./.github/actions/secrets-repo
         with:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}

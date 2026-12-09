@@ -155,6 +155,7 @@ pkgs.testers.runNixOSTest {
           touch /run/deployed
         ''
       );
+      systemd.services.amp-runner.serviceConfig.RestartSec = lib.mkForce 1;
     };
   nodes.guest = vmRunner "-fw_cfg name=opt/io.systemd.credentials/amp-runner.token,string=sgamp_vm_token";
   # A runner that works like an orb, in a VM that is its boundary: root through sudo, no
@@ -190,6 +191,7 @@ pkgs.testers.runNixOSTest {
     import json
     import re
 
+    start_all()
     host.wait_for_unit("multi-user.target")
     probe = "/var/lib/amp-runner/probe"
 

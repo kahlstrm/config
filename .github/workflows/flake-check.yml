@@ -37,14 +37,82 @@ concurrency:
   group: flake-check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  check-flake:
+  machines:
+    name: Evaluate machines and packages
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
+      - uses: ./.github/actions/secrets-repo
+        with:
+          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
+      - name: Evaluate formatter, packages and NixOS configurations
+        run: |
+          set -euo pipefail
+          # Verify flake output schema and system keys, and warm nixpkgs before fanning out across cores.
+          nix eval --impure --expr '
+            let
+              flake = builtins.getFlake ("git+file://" + builtins.getEnv "PWD");
+              expected = [ "checks" "darwinConfigurations" "formatter" "nixosConfigurations" "packages" ];
+              actual = builtins.attrNames flake.outputs;
+              validSystem = s: builtins.match "[a-z0-9_]+-[a-z0-9_]+" s != null;
+              checkSystems = name: set:
+                builtins.all (s: if validSystem s then true else throw (name + " has invalid system key " + s)) (builtins.attrNames set);
+              f = flake.outputs.formatter.x86_64-linux;
+            in
+              assert actual == expected || throw ("flake outputs changed (" + builtins.toJSON actual + "); update flake-check.yml");
+              assert checkSystems "formatter" flake.outputs.formatter;
+              assert checkSystems "packages" flake.outputs.packages;
+              assert checkSystems "checks" flake.outputs.checks;
+              assert (f.type or null) == "derivation" && f.drvPath != "";
+              true
+          ' >/dev/null
+          configs=$(nix eval --json .#nixosConfigurations --apply builtins.attrNames)
+          count=$(jq length <<<"$configs")
+          pids=()
+          nix eval --no-eval-cache --json .#packages.x86_64-linux \
+            --apply 'builtins.mapAttrs (n: p: assert (p.type or null) == "derivation"; p.drvPath)' >/dev/null &
+          pids+=($!)
+          workers=3
+          for shard in $(seq 0 $((workers - 1))); do
+            names=$(jq -r --argjson s "$shard" --argjson w "$workers" --argjson n "$count" \
+              '[range($s; $n; $w) as $i | .[$i] | @json] | join(" ")' <<<"$configs")
+            [ -n "$names" ] || continue
+            nix eval --no-eval-cache --json .#nixosConfigurations \
+              --apply "c: map (k: let d = c.\${k}.config.system.build.toplevel; in assert (d.type or null) == \"derivation\"; d.drvPath) [ $names ]" >/dev/null &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+  checks:
+    name: Evaluate checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - uses: ./.github/actions/secrets-repo
         with:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       # Feature workflows build the checks on separate runners.
-      - run: nix flake check --no-build -L
+      - name: Evaluate all x86_64-linux checks in parallel
+        run: |
+          set -euo pipefail
+          # Warm the flake and nixpkgs-unstable-nixos tarball before fanning out across cores.
+          checks=$(nix eval --json .#checks.x86_64-linux --apply builtins.attrNames)
+          count=$(jq length <<<"$checks")
+          workers=4
+          pids=()
+          for shard in $(seq 0 $((workers - 1))); do
+            names=$(jq -r --argjson s "$shard" --argjson w "$workers" --argjson n "$count" \
+              '[range($s; $n; $w) as $i | .[$i] | @json] | join(" ")' <<<"$checks")
+            [ -n "$names" ] || continue
+            nix eval --no-eval-cache --json .#checks.x86_64-linux \
+              --apply "c: map (k: let d = c.\${k}; in assert (d.type or null) == \"derivation\"; d.drvPath) [ $names ]" >/dev/null &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done

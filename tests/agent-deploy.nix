@@ -67,33 +67,35 @@ let
           ''
         )
       );
-      specialisation.updated.configuration = {
-        environment.etc."deployment-marker".text = lib.mkForce "updated";
-        systemd.services.agent-deploy.serviceConfig.ExecStart = lib.mkForce (
-          pkgs.writeShellScript "updated-deployment-worker" ''
-            exec ${lib.getExe config.local.agentEnvironment.deploy.package} deploy
-          ''
-        );
-        system.activationScripts.restoreFailure.text = ''
-          if [ -e /nix/var/nix/profiles/agent-deploy/reject-restore ]; then exit 1; fi
-        '';
-      };
-      specialisation.broken.configuration = {
-        environment.etc."deployment-marker".text = lib.mkForce "broken";
-        system.activationScripts.deploymentFailure.text = "exit 1";
-      };
-      specialisation.bootChange.configuration.boot.kernelParams = [ "agent-test-changed" ];
-      specialisation.portChange.configuration.local.agentEnvironment.deploy.hostCompatibility =
-        lib.mkForce
-          (config.local.agentEnvironment.deploy.hostCompatibility // { t3Port = 3774; });
-      specialisation.networkChange.configuration.local.agentEnvironment.deploy.hostCompatibility =
-        lib.mkForce
-          (
-            config.local.agentEnvironment.deploy.hostCompatibility
-            // {
-              network.mac = "02:00:00:83:00:03";
-            }
+      specialisation = {
+        updated.configuration = {
+          environment.etc."deployment-marker".text = lib.mkForce "updated";
+          systemd.services.agent-deploy.serviceConfig.ExecStart = lib.mkForce (
+            pkgs.writeShellScript "updated-deployment-worker" ''
+              exec ${lib.getExe config.local.agentEnvironment.deploy.package} deploy
+            ''
           );
+          system.activationScripts.restoreFailure.text = ''
+            if [ -e /nix/var/nix/profiles/agent-deploy/reject-restore ]; then exit 1; fi
+          '';
+        };
+        broken.configuration = {
+          environment.etc."deployment-marker".text = lib.mkForce "broken";
+          system.activationScripts.deploymentFailure.text = "exit 1";
+        };
+      }
+      // lib.optionalAttrs (bootMode == "host") {
+        bootChange.configuration.boot.kernelParams = [ "agent-test-changed" ];
+        portChange.configuration.local.agentEnvironment.deploy.hostCompatibility = lib.mkForce (
+          config.local.agentEnvironment.deploy.hostCompatibility // { t3Port = 3774; }
+        );
+        networkChange.configuration.local.agentEnvironment.deploy.hostCompatibility = lib.mkForce (
+          config.local.agentEnvironment.deploy.hostCompatibility
+          // {
+            network.mac = "02:00:00:83:00:03";
+          }
+        );
+      };
       virtualisation.memorySize = 2048;
       # Each of the test's boots otherwise waits for a DHCP lease the test never uses.
       networking.useDHCP = false;
@@ -108,6 +110,7 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     import json
     machine.start(allow_reboot=True)
+    native.start()
     machine.wait_for_unit("multi-user.target")
     machine.fail("su - agent -c 'agent-deploy unmerged-commit'")
     machine.fail("su - agent -c 'systemctl --no-ask-password stop agent-deploy.service'")
@@ -166,7 +169,6 @@ pkgs.testers.runNixOSTest {
     status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
     assert status["state"] == "restore-failed"
     machine.succeed("rm /nix/var/nix/profiles/agent-deploy/reject-restore")
-    native.start()
     native.wait_for_unit("multi-user.target")
     native.succeed("su - agent -c agent-deploy")
     native.wait_until_succeeds("test $(cat /etc/deployment-marker) = updated")
