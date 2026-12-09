@@ -40,13 +40,13 @@ When the gate passes:
 - On the initial check and every subsequent wake, re-list all runs on that commit (deploy and downstream workflows included):
   `GH_PAGER=cat gh run list --commit <mergeSha> --limit 100 --json databaseId,name,status,conclusion,url`
 - Treat any run whose `status` is not `completed` (including `queued`, `in_progress`, and `waiting`) as still active.
-- **In T3 (`schedule_task` available):** Always schedule a recurring `schedule_task` (`type: "interval"`, `everyMs: 120000`, `bindToCurrentThread: true`) after merge — even if the first listing is empty or shows only completed runs — so delayed or chained deploy workflows are discovered. Keep it running while any run has `status != "completed"`; once every discovered run is `completed`, keep one final 2-minute follow-up check and call `delete_scheduled_task` only when that check confirms no new or active runs.
+- **In T3 (`schedule_task` available):** Always schedule a recurring `schedule_task` (`type: "interval"`, `everyMs: 120000`, `bindToCurrentThread: true`) after merge — even if the first listing is empty or shows only completed runs — so delayed or chained deploy workflows are discovered. Keep it running while any run has `status != "completed"`; once every discovered run is `completed`, keep one final 2-minute follow-up check and call `delete_scheduled_task` only when that check confirms no new or active runs. Include in the scheduled task prompt that the final report must run the `confidence` skill (re-reading `confidence/SKILL.md` and calling `html_preview` + `html_render` via `tool_search` when available).
 - **Outside T3:** Watch every active run with `gh run watch <id> --exit-status`, then wait a bounded discovery window (60–120 seconds) and re-list. If any new or active runs appear, watch them through completion and repeat the discovery check until a re-list shows no new or active runs.
 - If any post-merge or deploy workflow fails, inspect its failed logs (`gh run view <id> --log-failed`), report the failure and likely cause, and **stop and ask before reverting**.
 
 ## 4. Report
 
-Include `full-stop`'s report (PR URL, final `confidence` assessment, routine decisions), plus the merge commit SHA and the result (with links) of every post-merge workflow run.
+Run the `confidence` skill on the final shipped state (re-read `confidence/SKILL.md` if many turns have passed, and render its `html_render` visual when available instead of falling back to a markdown table alone). Include `full-stop`'s report (PR URL or target branch, counter-review status, routine decisions), plus the merge/pushed commit SHA and the result (with links) of every post-merge workflow run.
 
 ---
 
