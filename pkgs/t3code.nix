@@ -1,9 +1,10 @@
-# T3 Code 0.1.14 until nixpkgs ships it
+# T3 Code 0.1.15 until nixpkgs ships it
 {
   lib,
   stdenv,
   t3code,
   fetchFromGitHub,
+  applyPatches,
   playwright-driver,
   symlinkJoin,
   makeBinaryWrapper,
@@ -11,7 +12,7 @@
   darwin ? null,
 }:
 let
-  needsBump = !lib.versionAtLeast t3code.version "0.1.14";
+  needsBump = !lib.versionAtLeast t3code.version "0.1.15";
   isDarwin = stdenv.hostPlatform.isDarwin;
   isLinux = stdenv.hostPlatform.isLinux;
   unwrapped =
@@ -20,17 +21,24 @@ let
     else
       t3code.unwrapped.overrideAttrs (
         finalAttrs: old: {
-          version = "0.1.14";
-          src = fetchFromGitHub {
-            owner = "pingdotgg";
-            repo = "t3code";
-            tag = "v${finalAttrs.version}";
-            hash = "sha256-sR8dtnMN4GgSDIxpHf184n5LmclPPLGXsw+twSI/IlE=";
+          version = "0.1.15";
+          # Patched in src so the pnpm dependency fetch sees the same lockfile as the build.
+          src = applyPatches {
+            name = "t3code-${finalAttrs.version}-source";
+            src = fetchFromGitHub {
+              owner = "pingdotgg";
+              repo = "t3code";
+              tag = "v${finalAttrs.version}";
+              hash = "sha256-Xuey54cYbOaXg3RCbqgC+3+DKx/f56zhJ5CGxtPRR+I=";
+            };
+            # pnpm 12.26 records the undici override's version as the server's specifier;
+            # nixpkgs' older pnpm expects the catalog reference and rejects the frozen lockfile.
+            patches = [ ./t3code-lockfile-undici-catalog.patch ];
           };
           pnpmDeps = old.pnpmDeps.overrideAttrs {
-            outputHash = "sha256-OOWOuXgI5fEcdAF+SjJnJW5waKB9vMxHHYk1JtesL1o=";
+            outputHash = "sha256-lBATfzPI5f/e/SMxxrvduwujDsrkAiJpZXd9LsOHuQQ=";
           };
-          # v0.1.14 already binds apps/web/vite.config.ts to 127.0.0.1 upstream.
+          # v0.1.14+ already binds apps/web/vite.config.ts to 127.0.0.1 upstream.
           postPatch =
             builtins.replaceStrings
               [
