@@ -87,27 +87,31 @@ jobs:
         with:
           # Pull requests restore main's cache; saving theirs evicted other workflows' caches.
           save: ${{ github.event_name == 'push' }}
-          primary-key: nix-t3code-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix') }}
+          primary-key: nix-t3code-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix') }}
           restore-prefixes-first-match: |
+            nix-t3code-v2-${{ runner.os }}-${{ runner.arch }}-
             nix-t3code-${{ runner.os }}-${{ runner.arch }}-
             nix-agents-${{ runner.os }}-${{ runner.arch }}-
           gc-max-store-size-linux: 0
           purge: true
-          purge-prefixes: nix-t3code-${{ runner.os }}-${{ runner.arch }}-
+          purge-prefixes: |
+            nix-t3code-v2-${{ runner.os }}-${{ runner.arch }}-
+            nix-t3code-${{ runner.os }}-${{ runner.arch }}-
+            nix-agents-${{ runner.os }}-${{ runner.arch }}-
           purge-created: 0
           purge-primary-key: never
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Check guest services, platforms, T3 link cap and ops providers
         run: nix build .#checks.x86_64-linux.agent-guest .#checks.x86_64-linux.agent-platforms .#checks.x86_64-linux.t3-link-cap .#checks.x86_64-linux.agent-ops-providers --no-link -L
-      # Keep only T3 Code's build (both the JS bundle and the Rust resource monitor) in the saved cache;
-      # cache.nixos.org serves everything else faster than restoring a multi-gigabyte Actions cache.
+      # Keep only T3 Code's build (the JS bundle, source and Rust resource monitor)
+      # in the saved cache; cache.nixos.org serves everything else faster than restoring a multi-gigabyte Actions cache.
       - name: Keep T3 Code's build in the saved cache
         if: github.event_name == 'push'
         run: |
           i=0
           nix-store --query --requisites "$(nix eval --raw .#checks.x86_64-linux.agent-guest.drvPath)" |
-            grep -E -- '-t3code-(unwrapped|resource-monitor)-[0-9][^/]*\.drv$' |
+            grep -E -- '-t3code-((unwrapped|resource-monitor)-[0-9][^/]*|[0-9][^/]*-source)\.drv$' |
             grep -vE -- '-vendor(-staging)?\.drv$' |
             while read -r drv; do
               i=$((i + 1))
@@ -167,6 +171,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - uses: ./.github/actions/secrets-repo
         with:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
@@ -191,16 +197,38 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7
+        with:
+          extra_nix_config: max-jobs = auto
       - name: Compute Nix cache key
-        run: echo "NIX_CACHE_KEY=nix-agents-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix') }}" >> "$GITHUB_ENV"
+        run: echo "NIX_CACHE_KEY=nix-t3code-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix', 'modules/agent-github/**') }}" >> "$GITHUB_ENV"
       - name: Restore Nix store
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7
         with:
           primary-key: ${{ env.NIX_CACHE_KEY }}
-          restore-prefixes-first-match: nix-agents-${{ runner.os }}-${{ runner.arch }}-
+          restore-prefixes-first-match: |
+            nix-t3code-${{ runner.os }}-${{ runner.arch }}-
+            nix-agents-${{ runner.os }}-${{ runner.arch }}-
+      # Build and cache only T3 Code's server package (which closes over the resource monitor and
+      # agent-credentials) before building the full Darwin systems; cache.nixos.org serves the rest
+      # faster than restoring a 600+ MiB Actions cache, and activation later restricts nix.conf.
+      - name: Build T3 Code server for the saved cache
+        if: github.event_name == 'push'
+        run: nix build .#darwinConfigurations.agent-macos-example.config.local.agentEnvironment.t3Package --out-link "$RUNNER_TEMP/t3code-server" -L
+      - name: Save Nix store
+        if: github.event_name == 'push'
+        uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7
+        with:
+          primary-key: ${{ env.NIX_CACHE_KEY }}
+          gc-max-store-size-macos: 0
+          purge: true
+          purge-prefixes: |
+            nix-t3code-${{ runner.os }}-${{ runner.arch }}-
+            nix-agents-${{ runner.os }}-${{ runner.arch }}-
+          purge-created: 0
+          purge-primary-key: never
       - name: Build the example for the runner's login session
         run: |
-          nix build --impure --out-link "$RUNNER_TEMP/systems" --expr "
+          nix build --impure -L --out-link "$RUNNER_TEMP/systems" --expr "
             let
               flake = builtins.getFlake \"git+file://$PWD\";
               pkgs = flake.inputs.nixpkgs-unstable-darwin.legacyPackages.aarch64-darwin;
@@ -214,18 +242,6 @@ jobs:
             ]"
           echo "FIRST=$(readlink -f "$RUNNER_TEMP/systems/first")" >> "$GITHUB_ENV"
           echo "SECOND=$(readlink -f "$RUNNER_TEMP/systems/second")" >> "$GITHUB_ENV"
-      # Saved before activation, which replaces the installer's Nix configuration; the out-links keep both systems through its GC.
-      - name: Save Nix store
-        if: github.event_name == 'push'
-        uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7
-        with:
-          primary-key: ${{ env.NIX_CACHE_KEY }}
-          # Keep only the two rooted systems; build-time leftovers otherwise fill the store to the limit.
-          gc-max-store-size-macos: 0
-          purge: true
-          purge-prefixes: nix-agents-${{ runner.os }}-${{ runner.arch }}-
-          purge-created: 0
-          purge-primary-key: never
       - name: Activate the first generation
         timeout-minutes: 5
         run: |

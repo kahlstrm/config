@@ -115,6 +115,14 @@ pkgs.testers.runNixOSTest {
         serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${fakeApi}";
       };
       systemd.services.amp-orb-cleanup.environment.AMP_URL = lib.mkForce "http://127.0.0.1:8081";
+      systemd.services.amp-orb-provider = {
+        serviceConfig.RestartSec = lib.mkForce 1;
+        unitConfig.StartLimitIntervalSec = 0;
+      };
+      systemd.services.amp-orb-provider-workspace = {
+        serviceConfig.RestartSec = lib.mkForce 1;
+        unitConfig.StartLimitIntervalSec = 0;
+      };
       # Stands in for the Git host orbs push to: cleanup confirms their commits there.
       # Over Git's dumb HTTP, the only kind of remote cleanup fetches besides HTTPS.
       systemd.services.git-host = {
@@ -181,6 +189,8 @@ pkgs.testers.runNixOSTest {
     subprocess.run(["${pkgs.qemu}/bin/qemu-img", "create", "-q", "-f", "qcow2", str(orbs_disk), "4G"], check=True)
     os.environ["KLUSSE_ORBS_DISK"] = str(orbs_disk)
 
+    internet.start()
+    lan.start()
     internet.wait_for_unit("listener.service")
     internet.wait_for_unit("small-listener.service")
     lan.wait_for_unit("listener.service")

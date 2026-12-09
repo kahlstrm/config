@@ -4,8 +4,8 @@
   system,
 }:
 let
-  isDarwin = (import inputs.nixpkgs-unstable-darwin { inherit system; }).stdenv.hostPlatform.isDarwin;
-  isLinux = (import inputs.nixpkgs-unstable-nixos { inherit system; }).stdenv.hostPlatform.isLinux;
+  isDarwin = builtins.match ".*-darwin" system != null;
+  isLinux = builtins.match ".*-linux" system != null;
   darwin = if stable then inputs.darwin-stable else inputs.darwin-unstable;
   nixarr = if stable then inputs.nixarr-stable else inputs.nixarr-unstable;
   os-short = if isDarwin then "darwin" else "nixos";
@@ -33,5 +33,5 @@ in
     ;
   systemFunc = if isDarwin then darwin.lib.darwinSystem else nixpkgs.lib.nixosSystem;
   home-manager = if isDarwin then home-manager.darwinModules else home-manager.nixosModules;
-  inherit (import nixpkgs { inherit system; }) lib;
+  inherit (nixpkgs) lib;
 }
