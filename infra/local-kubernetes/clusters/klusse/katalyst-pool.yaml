@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/KatalystSoftware/katalyst
   ref:
-    commit: "81fb384a7947171d8666b7084dc57c7b57a59378"
+    commit: "1a48b42d8a70452729b3bcad2e3de945dd0bace2"
   interval: 10m
   secretRef:
     name: katalyst-deploy-key
@@ -58,10 +58,10 @@ spec:
       patch: |
         - op: replace
           path: /spec/hard/requests.memory
-          value: 32Gi
+          value: 48Gi
         - op: replace
           path: /spec/hard/limits.memory
-          value: 32Gi
+          value: 48Gi
     - target:
         kind: HelmRelease
         name: klusse-katalyst
@@ -107,6 +107,39 @@ spec:
               operator: Equal
               value: dedicated
               effect: NoSchedule
+    # Kata runners on w2, the node with the kata-pool handlers and the ci-disk volume group.
+    - target:
+        kind: HelmRelease
+        name: klusse-katalyst-kata
+        namespace: ci-runners
+      patch: |
+        - op: replace
+          path: /spec/values/githubConfigUrl
+          value: https://github.com/KatalystSoftware/katalyst
+        - op: replace
+          path: /spec/values/githubConfigSecret
+          value: pool-github-app
+        - op: replace
+          path: /spec/values/maxRunners
+          value: 2
+        - op: replace
+          path: /spec/values/template/spec/containers/0/image
+          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
+        - op: add
+          path: /spec/values/template/spec/nodeSelector
+          value:
+            orbs.kalski.xyz/pool: dedicated
+            katalyst.build/kata: "true"
+        - op: add
+          path: /spec/values/template/spec/tolerations
+          value:
+            - key: orbs.kalski.xyz/pool
+              operator: Equal
+              value: dedicated
+              effect: NoSchedule
+        - op: replace
+          path: /spec/suspend
+          value: false
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
