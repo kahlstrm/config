@@ -14,6 +14,17 @@ spec:
     - kustomize-controller
     - helm-controller
     - notification-controller
+  # Pinned commits clone a source's whole history; a large one passed source-controller's
+  # default 1Gi (docs/design/kubernetes.md).
+  kustomize:
+    patches:
+      - target:
+          kind: Deployment
+          name: source-controller
+        patch: |
+          - op: replace
+            path: /spec/template/spec/containers/0/resources/limits/memory
+            value: 2Gi
   cluster:
     type: kubernetes
     networkPolicy: true
