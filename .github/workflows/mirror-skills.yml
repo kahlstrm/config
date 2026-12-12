@@ -38,7 +38,7 @@ jobs:
 
           git clone --depth 1 --branch main git@github.com:kahlstrm/skills.git "$workdir/skills"
           mkdir -p "$workdir/skills/skills"
-          rsync -a --delete --delete-excluded --exclude='pickup-amp/' config/agents/skills/ "$workdir/skills/skills/"
+          rsync -a --delete config/agents/skills/ "$workdir/skills/skills/"
 
           if [ -z "$(git -C "$workdir/skills" status --porcelain)" ]; then
             echo "No skill changes to mirror."
