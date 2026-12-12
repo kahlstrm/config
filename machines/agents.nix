@@ -5,7 +5,6 @@
     ../modules/agent-kubernetes
     ../modules/agent-talos
     ../modules/agents/vm/guest.nix
-    ../modules/agents/vm/ops-link.nix
     ../modules/amp-runner.nix
     inputs.microvm.nixosModules.microvm
     inputs.agenix.nixosModules.default
@@ -24,6 +23,8 @@
       bootMode = "host";
     };
   };
+  microvm.vcpu = config.local.agentVM.settings.cores;
+  microvm.mem = config.local.agentVM.settings.memoryMiB;
   local.agentVM = {
     name = "agents";
     settings = import ../modules/agents/vm/settings.nix;

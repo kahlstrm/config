@@ -138,15 +138,11 @@ If no fork exists, ask the user to create one.
 Actions on GitLab, such as filing an issue in a project on gitlab.com, are the
 user's: give them the exact title and description to file.
 
-When an `ops` environment is linked, deploy pannu, zima and poenttoe through it
-instead of handing `make deploy-<machine>` to the operator: delegate the literal
-command `ssh <machine> deploy`, which queues a deploy of merged upstream `main`
-once the operator approves it. `ssh <machine> status` and `ssh <machine> log`
-report on it without approval. A pannu deploy restarts ops when ops' image changes and
-only stages the agents VM's image; `ssh pannu restart-vm <agents|ops>` boots a
-staged image, also after approval. Deploy only
-merged `main`. One-time setup, console or physical work, snapshots and other
-root work stay with the operator.
+A maintainer deploys merged `main` to pannu, zima and poenttoe from their
+machine using `make deploy-<machine>`. A pannu switch stages the agents VM's
+image. Coordinate a restart with the operator before booting the staged
+image, since it ends active sessions. One-time setup, console or physical
+work, snapshots and other root work stay with the operator.
 
 For a VM, public HTTP/HTTPS and DNS to `isolation.dnsServers` in the manifest
 are allowed. Local names may resolve even when their services are blocked.

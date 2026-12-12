@@ -27,7 +27,6 @@ in
     ./hardware/pannu.nix
     ../modules/remote-builder.nix
     ../modules/agents
-    ../modules/ops-deploy.nix
     ../modules/amp-runner.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix
@@ -87,10 +86,11 @@ in
     authorizedKeys = sshKeys.builders.pannu;
   };
 
+  # Keep the generic VM template from starting the retired guest on its retained disks.
+  systemd.units."microvm@ops.service".enable = false;
   local.agentVMs =
     let
       agents = import ../modules/agents/vm/settings.nix;
-      ops = import ../modules/agents/vm/ops-settings.nix;
       network = settings: {
         inherit (settings.network)
           interface
@@ -102,36 +102,16 @@ in
     in
     {
       agents = {
-        cores = 8;
-        memoryMiB = 16384;
+        inherit (agents) cores memoryMiB;
         # The first VM's units predate multiple VMs; renaming them would restart it on switch.
         unitPrefix = "agent";
         proxyHost = "t3.p.kalski.xyz";
         acmeHost = "p.kalski.xyz";
         network = network agents;
-        allowedServices = agents.allowedServices // {
-          # The T3 link to ops. Host-only for now, so the agents boot image stays unchanged.
-          ops-t3 = {
-            address = ops.network.guestAddress;
-            tcpPorts = [ ops.t3Port ];
-          };
-        };
-      };
-      ops = {
-        cores = 2;
-        memoryMiB = 4096;
-        # The wildcard *.p.kalski.xyz certificate and DNS record cover this name.
-        proxyHost = "t3-ops.p.kalski.xyz";
-        acmeHost = "p.kalski.xyz";
-        network = network ops;
-        inherit (ops) allowedServices;
-        allowedClients.agents.tcpPorts = [ ops.t3Port ];
-        # A pannu deploy boots ops' new image at once, ending ops' running sessions. Its image
-        # embeds the commit, so every deploy of a new main restarts it.
-        restartOnSwitch = true;
+        inherit (agents) allowedServices;
       };
     };
-  # pannu builds both VMs' systems from main and serves them; ops is too small to build T3 Code.
+  # Build the agents system from main and serve it to the guest.
   local.agentVMCache = {
     enable = true;
     tls.useACMEHost = "p.kalski.xyz";
@@ -145,33 +125,19 @@ in
     min-free = 20 * 1024 * 1024 * 1024;
     max-free = 60 * 1024 * 1024 * 1024;
   };
-  # Ops deploys merged main here and boots the VM images that stages; from its tap address
-  # no other account may log in.
-  local.opsDeploy = {
-    enable = true;
-    restartableVMs = lib.attrNames config.local.agentVMs;
-    exclusiveFrom = [ (import ../modules/agents/vm/ops-settings.nix).network.guestAddress ];
-  };
-  # Both VMs keep their disks on the agents partition, ops in its own directory.
-  # The 341 GiB partition had 99 GiB free with agents' 240 GiB and ops' 18 GiB reserved
-  # (2026-11-03), so fully allocating ops' 30 GiB still leaves well over 50 GiB free. On
-  # 2026-11-23 it had 131 GiB free, of which the VMs' volumes, not yet reserved in full, may
-  # still take about 78 GiB; the runner below uses the rest.
-  local.agentVMDiskBudgetMiB = 272 * 1024;
+  # Only the active guest counts toward the budget. Retain the offline ops disks.
+  local.agentVMDiskBudgetMiB = 240 * 1024;
   systemd.services."microvm@agents".unitConfig.RequiresMountsFor = [ "/mnt/agents" ];
   systemd.services."microvm@agents".requires = [ "agent-storage.service" ];
-  systemd.services."microvm@ops".unitConfig.RequiresMountsFor = [ "/mnt/agents" ];
-  systemd.services."microvm@ops".requires = [ "agent-storage.service" ];
   systemd.services.agent-storage = {
     requires = [ "mnt-agents.mount" ];
     after = [ "mnt-agents.mount" ];
     before = [
       "microvm@agents.service"
-      "microvm@ops.service"
     ];
     serviceConfig.Type = "oneshot";
     script = ''
-      ${pkgs.coreutils}/bin/install -d -m 0750 -o microvm -g kvm /mnt/agents /mnt/agents/ops
+      ${pkgs.coreutils}/bin/install -d -m 0750 -o microvm -g kvm /mnt/agents
     '';
   };
   # firmware updater
@@ -331,36 +297,6 @@ in
         forceSSL = true;
         useACMEHost = "p.kalski.xyz";
       };
-
-      # Bambuddy alone, for the ops VM only, on a port its network exception names.
-      "bambuddy-ops" =
-        let
-          endpoint = import ../modules/agents/vm/bambuddy-endpoint.nix;
-          ops = import ../modules/agents/vm/ops-settings.nix;
-        in
-        {
-          serverName = endpoint.name;
-          onlySSL = true;
-          useACMEHost = "p.kalski.xyz";
-          listen = [
-            {
-              # The tap's address exists only while ops runs, so nginx could not bind it at
-              # boot; the firewall opens the port on ops' tap alone, like the binary cache's.
-              addr = "0.0.0.0";
-              inherit (endpoint) port;
-              ssl = true;
-            }
-          ];
-          extraConfig = ''
-            allow ${ops.network.guestAddress};
-            deny all;
-          '';
-          locations."/" = {
-            proxyPass = "http://127.0.0.1:${toString bambuddyPort}";
-            # Print files (3MF with plates and thumbnails) often exceed nginx's 10 MiB default.
-            extraConfig = "client_max_body_size 512m;";
-          };
-        };
 
       "p.kalski.xyz" = {
         locations."/" = {

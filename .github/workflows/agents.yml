@@ -176,13 +176,17 @@ jobs:
         env:
           XDG_CACHE_HOME: ${{ runner.temp }}/nix-evaluation-cache
         run: |
-          nix eval --json .#nixosConfigurations --apply 'c: [
-            c.pannu.config.system.build.toplevel.drvPath
-            c.agents.config.system.build.toplevel.drvPath
-            c.pannu.config.microvm.vms.agents.evaluatedConfig.config.system.build.toplevel.drvPath
-            c.ops.config.system.build.toplevel.drvPath
-            c.pannu.config.microvm.vms.ops.evaluatedConfig.config.system.build.toplevel.drvPath
-          ]'
+          nix eval --json .#nixosConfigurations --apply 'c:
+            let guests = c.pannu.config.microvm.vms;
+            in assert guests ? agents && !(guests ? ops);
+            {
+              host = c.pannu.config.system.build.toplevel.drvPath;
+              agents = c.agents.config.system.build.toplevel.drvPath;
+              ops = c.ops.config.system.build.toplevel.drvPath;
+              hosted = builtins.mapAttrs
+                (_: vm: vm.evaluatedConfig.config.system.build.toplevel.drvPath)
+                guests;
+            }'
           nix eval --raw .#darwinConfigurations.agent-macos-example.config.system.build.toplevel.drvPath
   macos:
     runs-on: macos-15
