@@ -7,4 +7,3 @@ resources:
   - role.yaml
   - network-policy.yaml
   - node-policy.yaml
-  - ghcr-pull.yaml
