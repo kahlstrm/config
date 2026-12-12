@@ -710,7 +710,8 @@ pkgs.testers.runNixOSTest {
     )
     fake_media.wait_until_succeeds(ark_probe)
     wait_direct(fake_media, pannu_nb_ip)
-    fake_media.succeed(f"curl -sf --max-time 3 http://{pannu_nb_ip}:27020/ | grep -qx 'RCON_OK'")
+    # Wait for the new P2P WireGuard endpoint to carry traffic before single-shot assertions.
+    fake_media.wait_until_succeeds(f"curl -sf --max-time 3 http://{pannu_nb_ip}:27020/ | grep -qx 'RCON_OK'")
     fake_media.fail(f"curl -sf --max-time 2 http://{pannu_nb_ip}:8443/")
 
     # Bypass fake_media's local route + WireGuard AllowedIPs to force packets for 10.1.1.50 onto

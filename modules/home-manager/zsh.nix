@@ -10,14 +10,50 @@
   ...
 }:
 let
-
+  omz = "${pkgs.oh-my-zsh}/share/oh-my-zsh";
   zsh-custom = import (flakeRoot + /pkgs/zsh-custom) { inherit pkgs; };
+  omzLibs = [
+    "spectrum.zsh"
+    "functions.zsh"
+    "clipboard.zsh"
+    "completion.zsh"
+    "directories.zsh"
+    "key-bindings.zsh"
+    "async_prompt.zsh"
+    "git.zsh"
+    "termsupport.zsh"
+  ];
 in
 {
   programs.zsh = {
     enable = true;
     dotDir = "${config.xdg.configHome}/zsh";
     enableCompletion = true;
+    # Use a versioned dump file keyed on fpath so /bin/zsh and Nix zsh never collide
+    # and equal-count fpath swaps still refresh completions; recompile .zwc atomically.
+    completionInit = ''
+      autoload -Uz compinit
+      _zcompdump="''${ZDOTDIR:-$HOME}/.zcompdump-''${HOST%%.*}-$ZSH_VERSION"
+      _zcompdump_fpath="$_zcompdump.fpath"
+      if [[ ! -r "$_zcompdump_fpath" || "$(<"$_zcompdump_fpath")" != "$fpath" ]]; then
+        command rm -f "$_zcompdump" "$_zcompdump.zwc"
+        compinit -i -d "$_zcompdump"
+        print -r -- "$fpath" >| "$_zcompdump_fpath"
+      else
+        compinit -i -d "$_zcompdump"
+      fi
+      if [[ -f "$_zcompdump" && ( ! -f "$_zcompdump.zwc" || "$_zcompdump" -nt "$_zcompdump.zwc" ) ]]; then
+        () {
+          setopt localoptions nobgnice
+          {
+            zcompile "$1.$$.zwc" "$1" 2>/dev/null \
+              && command mv -f "$1.$$.zwc" "$1.zwc" 2>/dev/null \
+              || command rm -f "$1.$$.zwc"
+          } &!
+        } "$_zcompdump"
+      fi
+      unset _zcompdump _zcompdump_fpath
+    '';
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
 
@@ -35,6 +71,7 @@ in
       ghco = "gh pr checkout";
       ghprv = "gh pr view --web";
       copilot = "gh copilot";
+      k = "kubectl";
       ls = "ls --color=auto";
       rg = "rg --hidden --glob '!.git'";
       cat = "bat --style plain --paging=never";
@@ -57,30 +94,43 @@ in
       pbcopy = "wl-copy";
       pbpaste = "wl-paste";
     };
-    oh-my-zsh = {
-      enable = true;
-      plugins = [
-        "git"
-        "terraform"
-        "docker"
-        "kubectl"
-      ]
-      ++ zsh-custom.plugins;
-      theme = zsh-custom.theme;
-      # https://github.com/ohmyzsh/ohmyzsh/wiki/Customization
-      custom = "${zsh-custom.out}";
-    };
-    # TODO: move more stuff from .zshrc/.zprofile here
   };
 
   programs.zsh.initContent = lib.mkMerge [
     (lib.mkBefore ''
-      if [[ -f /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]]; then
+      # Only bootstrap nix-daemon.sh when system /etc/zshenv has not already configured NIX_PROFILES;
+      # sourcing it unconditionally overwrites nix-darwin's NIX_PROFILES and drops system/user completions.
+      if [[ -z "''${NIX_PROFILES:-}" && -f /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]]; then
         . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
       fi
+      # Never leak FPATH into child shells (which invalidates their compinit cache).
+      typeset +x FPATH
     '')
+    (lib.mkOrder 550 ''
+      fpath=("${omz}/plugins/terraform" $fpath "${zsh-custom.out}/completions")
+      # Nix zsh already includes its own /nix/store/.../share/zsh/$ZSH_VERSION/functions in fpath;
+      # drop duplicate profile copies so compaudit does not scan the same built-ins 3x.
+      if (( ''${fpath[(I)/nix/store/*-zsh-*/share/zsh/$ZSH_VERSION/functions]} )); then
+        fpath=(''${fpath:#*/share/zsh/$ZSH_VERSION/functions} ''${(M)fpath:#/nix/store/*-zsh-*/share/zsh/$ZSH_VERSION/functions})
+      fi
+    '')
+    # Load cherry-picked Oh My Zsh libs/plugins/theme after compinit (570) and autosuggestions (700),
+    # and before fzf (910), shellAliases (1100), and syntax-highlighting (1200).
+    (lib.mkOrder 800 ''
+      ZSH_CACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+      [[ -d "$ZSH_CACHE_DIR" ]] || mkdir -p "$ZSH_CACHE_DIR"
+      setopt interactivecomments prompt_subst
+      autoload -Uz colors && colors
+      ${lib.concatMapStringsSep "\n" (f: ''source "${omz}/lib/${f}"'') omzLibs}
+      source "${omz}/plugins/git/git.plugin.zsh"
+      source "${omz}/plugins/terraform/terraform.plugin.zsh"
+      source "${zsh-custom.out}/plugins/docker-aliases/docker-aliases.plugin.zsh"
+      source "${zsh-custom.out}/plugins/git-extended/git-extended.plugin.zsh"
+      source "${zsh-custom.out}/themes/${zsh-custom.theme}.zsh-theme"
+    '')
+    # Static equivalent of `mise activate --shims zsh` (checked in tests/zsh-startup.nix).
     (lib.optionalString isDarwin ''
-      eval "$(mise activate --shims zsh)"
+      export PATH="''${MISE_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
     '')
     (
       if isDarwin then
@@ -137,12 +187,11 @@ in
       }
     ''
     ''
-      PATH=$PATH:$HOME/.local/bin:$HOME/.npm/bin
-      if command -v go >/dev/null 2>&1; then
-        PATH=$PATH:$(go env GOPATH)/bin
-      fi
-      # Fallback AWS completion (works because aws_completer is bash style and we have _bash_complete available already)
+      # Assumes GOPATH is exported or default ~/go (avoids spawning go on startup).
+      PATH="$PATH:$HOME/.local/bin:$HOME/.npm/bin:''${GOPATH:-$HOME/go}/bin"
+      # Fallback AWS completion (aws_completer uses bash-style completion).
       if command -v aws_completer >/dev/null 2>&1; then
+        autoload -Uz bashcompinit && bashcompinit
         complete -C aws_completer aws
       fi
       ghrl(){
