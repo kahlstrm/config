@@ -1,7 +1,7 @@
-# Scratch volumes for the private-app pool's CI runners: generic ephemeral claims on w3's orb-storage,
+# Scratch volumes for CI runners: generic ephemeral claims on w3's orb-storage,
 # each capped at its size by an XFS project quota. "0%" grace sets both limits to the claim's size;
 # without grace values the provisioner sets them to 0, which XFS reads as no limit. A volume lives
-# only as long as its runner pod, so like ephemeral-workspaces this class keeps Delete and
+# only as long as its runner pod, so this class keeps Delete and
 # retain-volumes skips it.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass

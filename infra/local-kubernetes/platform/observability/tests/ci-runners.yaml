@@ -7,11 +7,11 @@ tests:
   - name: a restarted runner or dind container alerts, a clean pod or another namespace doesn't
     interval: 1m
     input_series:
-      - series: kube_pod_container_status_restarts_total{namespace="ci-runners", pod="klusse-private-app-runner-a", container="runner"}
+      - series: kube_pod_container_status_restarts_total{namespace="ci-runners", pod="klusse-ci-runner-a", container="runner"}
         values: 0x10
-      - series: kube_pod_init_container_status_restarts_total{namespace="ci-runners", pod="klusse-private-app-runner-a", container="dind"}
+      - series: kube_pod_init_container_status_restarts_total{namespace="ci-runners", pod="klusse-ci-runner-a", container="dind"}
         values: 0x4 1x5
-      - series: kube_pod_container_status_restarts_total{namespace="ci-runners", pod="klusse-private-app-runner-b", container="runner"}
+      - series: kube_pod_container_status_restarts_total{namespace="ci-runners", pod="klusse-ci-runner-b", container="runner"}
         values: 0x10
       - series: kube_pod_container_status_restarts_total{namespace="other", pod="x", container="app"}
         values: 3x10
@@ -25,10 +25,10 @@ tests:
           - exp_labels:
               severity: warning
               namespace: ci-runners
-              pod: klusse-private-app-runner-a
+              pod: klusse-ci-runner-a
               container: dind
             exp_annotations:
-              summary: "CI runner container restarted: klusse-private-app-runner-a/dind"
+              summary: "CI runner container restarted: klusse-ci-runner-a/dind"
               description: |
-                ci-runners/klusse-private-app-runner-a container dind has restarted 1 time(s).
+                ci-runners/klusse-ci-runner-a container dind has restarted 1 time(s).
                 Its job most likely ended as lost communication; check the container's last termination reason.

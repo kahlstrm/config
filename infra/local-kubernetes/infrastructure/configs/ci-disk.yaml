@@ -1,4 +1,4 @@
-# Block disks for the private-app pool's Kata CI runners: OpenEBS LVM-LocalPV thin volumes in the
+# Block disks for Kata CI runners: OpenEBS LVM-LocalPV thin volumes in the
 # pool node's volume group `pool` (controllers/lvm-localpv.yaml). A runner claims one as a raw block
 # device (volumeMode: Block), which Kata hot-plugs into its guest as virtio-blk, and a later
 # whole-disk copy is a VolumeSnapshot of one, cloned per job. ext4, not XFS: an XFS clone keeps its

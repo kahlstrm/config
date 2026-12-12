@@ -1,4 +1,4 @@
-# Kata Containers measurements on the nodes labelled infra.kalski.xyz/kata. The kit's loop-file
+# Kata Containers measurements on Kata workers. The kit's loop-file
 # layout and sampler need privileged pods with the host's PID namespace.
 apiVersion: v1
 kind: Namespace
