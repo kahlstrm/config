@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/KatalystSoftware/katalyst
   ref:
-    commit: "1a48b42d8a70452729b3bcad2e3de945dd0bace2"
+    commit: "9c67023ac7787931a1ad70e5f25ebe34459d8b95"
   interval: 10m
   secretRef:
     name: katalyst-deploy-key
@@ -31,6 +31,7 @@ spec:
     name: flux-system
   path: ./infra/local-kubernetes/apps/katalyst-pool/source
   prune: true
+  deletionPolicy: Orphan
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -47,99 +48,9 @@ spec:
   sourceRef:
     kind: GitRepository
     name: katalyst
-  path: ./deploy/pool
+  path: ./deploy/pool/overlays/klusse
   prune: true
   deletionPolicy: Orphan
-  patches:
-    - target:
-        kind: ResourceQuota
-        name: ci-runners
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/hard/requests.memory
-          value: 48Gi
-        - op: replace
-          path: /spec/hard/limits.memory
-          value: 48Gi
-    - target:
-        kind: HelmRelease
-        name: klusse-katalyst
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigUrl
-          value: https://github.com/KatalystSoftware/katalyst
-        - op: replace
-          path: /spec/values/maxRunners
-          value: 2
-        - op: test
-          path: /spec/values/template/spec/volumes/4/name
-          value: docker-data
-        - op: replace
-          path: /spec/values/template/spec/volumes/4/ephemeral/volumeClaimTemplate/spec/resources/requests/storage
-          value: 30Gi
-        - op: replace
-          path: /spec/suspend
-          value: false
-    - target:
-        kind: HelmRelease
-        name: klusse-katalyst
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigSecret
-          value: pool-github-app
-        - op: replace
-          path: /spec/values/template/spec/initContainers/0/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: replace
-          path: /spec/values/template/spec/containers/0/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: add
-          path: /spec/values/template/spec/nodeSelector
-          value:
-            orbs.kalski.xyz/pool: dedicated
-        - op: add
-          path: /spec/values/template/spec/tolerations
-          value:
-            - key: orbs.kalski.xyz/pool
-              operator: Equal
-              value: dedicated
-              effect: NoSchedule
-    # Kata runners on w2, the node with the kata-pool handlers and the ci-disk volume group.
-    - target:
-        kind: HelmRelease
-        name: klusse-katalyst-kata
-        namespace: ci-runners
-      patch: |
-        - op: replace
-          path: /spec/values/githubConfigUrl
-          value: https://github.com/KatalystSoftware/katalyst
-        - op: replace
-          path: /spec/values/githubConfigSecret
-          value: pool-github-app
-        - op: replace
-          path: /spec/values/maxRunners
-          value: 2
-        - op: replace
-          path: /spec/values/template/spec/containers/0/image
-          value: ghcr.io/katalystsoftware/pool-runner@sha256:99d5048b300f0d14f301356cc4a92ddb9cb402b34f02e18d84df1b3563724cff
-        - op: add
-          path: /spec/values/template/spec/nodeSelector
-          value:
-            orbs.kalski.xyz/pool: dedicated
-            katalyst.build/kata: "true"
-        - op: add
-          path: /spec/values/template/spec/tolerations
-          value:
-            - key: orbs.kalski.xyz/pool
-              operator: Equal
-              value: dedicated
-              effect: NoSchedule
-        - op: replace
-          path: /spec/suspend
-          value: false
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -158,4 +69,5 @@ spec:
     name: flux-system
   path: ./infra/local-kubernetes/apps/katalyst-pool/secrets
   prune: true
+  deletionPolicy: Orphan
   wait: true

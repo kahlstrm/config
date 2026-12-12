@@ -1,5 +1,3 @@
-# An S3 object store for the Katalyst proof of concept
-# (docs/design/kubernetes.md).
 apiVersion: v1
 kind: Namespace
 metadata:
