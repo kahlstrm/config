@@ -6,22 +6,9 @@ and operational decisions behind this setup, see
 
 ## Running agents
 
-- **pannu and zima** each run a host runner (`modules/amp-runner.nix`) as the
-  unprivileged `amp` user. A thread there deploys merged `main` to its own host
-  with `host-deploy deploy`, then follows it with `host-deploy status` and
-  `host-deploy log`, and manages the host's services for debugging.
-- **pannu** holds the break-glass read-only kubeconfig for klusse. It plans and
-  applies no infrastructure: a maintainer applies every `infra/` layer from their
-  machine.
-- **klusse** runs a runner pod (`infra/local-kubernetes/apps/amp-runner`) with
-  read-only cluster access.
-- **pannu-agents** (in the agents VM) and **klusse-w1** (KubeVirt VM on `w1`,
-  also hosting the `klusse-w1` and `klusse-w1-workspace` Docker orb providers)
-  run as compute runners.
-- **poenttoe** has no runner yet, so a maintainer deploys it from their machine.
-
-Admin work that no runner can do yet, such as `local-talos` applies and admin
-`talosctl`, runs on a maintainer's machine; see `infra/AGENTS.md`.
+The agents VM runs T3. The host and cluster Amp runners are retired.
+Keep their existing state on disk. A maintainer runs administrative tasks
+from their machine following [the infrastructure guide](../infra/AGENTS.md).
 
 ## The agents VM
 
@@ -50,10 +37,7 @@ to listed ports, which that VM must also list among its allowed services.
 
 On pannu, persistent guest disks live on the partition mounted at `/mnt/agents`.
 MicroVM runner links and runtime sockets remain under `/var/lib/microvms`.
-The VM requires the storage mount before starting. pannu's host runner (`amp`)
-lives on that partition too: `/mnt/agents/amp` is bind-mounted at its home,
-`/var/lib/amp-runner`, while `/mnt/agents` itself stays closed to `amp`
-([agents design](design/agents.md)).
+The VM requires the storage mount before starting.
 
 Agent VMs run on QEMU's `q35` machine type instead of microvm.nix's default
 `microvm` ([agents design](design/agents.md)).
@@ -63,15 +47,14 @@ Agent VMs run on QEMU's `q35` machine type instead of microvm.nix's default
 The agents VM uses its own GitHub App, installed on the owner account. Its agents
 push `agent/` branches to the owner's repositories and open PRs there. One
 installation keeps private and public repositories on the same workflow without
-forks, a second account, or synchronization. Orbs act as the Amp GitHub App
-instead. Neither App administers repositories, so neither can change a ruleset.
+forks, a second account, or synchronization. The App cannot administer repositories.
 
-Private repositories on a free plan cannot use rulesets, so there either App can
+Private repositories on a free plan cannot use rulesets, so the App can
 technically write any branch and agent instructions are the boundary. A
 maintainer provisions the App, its installation, secrets and provider sign-ins;
 personal credentials stay outside the VM.
 
-What the Apps cannot do, such as opening a PR in an upstream project from a fork
+What the App cannot do, such as opening a PR in an upstream project from a fork
 under the owner, or an issue or merge request on gitlab.com, is left to a
 maintainer. A scoped token may cover upstream work later.
 

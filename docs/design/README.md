@@ -19,7 +19,7 @@ Start a new scope doc only when a decision fits none of the existing ones. Updat
 
 | Doc | Covers |
 | --- | --- |
-| [agents.md](agents.md) | Amp runners, self-hosted orbs, agent VMs, declarative agent state, shipping guardrails, and ops VM retirement |
+| [agents.md](agents.md) | Agent VMs, declarative agent state, shipping guardrails and runner retirement |
 | [kubernetes.md](kubernetes.md) | `klusse` cluster: Pi 5 boot and networking, Cilium CNI, NetworkPolicies, pod log collection, and RustFS |
 | [networking.md](networking.md) | MikroTik RouterOS certificates, firewall/bootstrap conventions, and PoE recovery |
 | [secrets.md](secrets.md) | Private SOPS repository, Flux and Terraform secret handling, and Secret Manager retirement |

@@ -152,42 +152,6 @@ in
     restartableVMs = lib.attrNames config.local.agentVMs;
     exclusiveFrom = [ (import ../modules/agents/vm/ops-settings.nix).network.guestAddress ];
   };
-  # Amp threads deploy pannu from merged main and debug it through this runner, beside ops'
-  # path (docs/design/agents.md). Its access key is
-  # installed by hand into /etc/credstore.encrypted/amp-runner.token. It is the account's one
-  # token, and the agents VM's runner gets it from there too (modules/agents/vm/host.nix).
-  local.ampRunner.enable = true;
-  # The runner may not stop or restart ops, nor what ops requires or is part of through its
-  # template; ops restarts only when a deploy changes its image. The agents VM's firewall
-  # stays up too.
-  local.ampRunner.protectedUnits = [
-    "microvm@ops.service"
-    "microvm-tap-interfaces@ops.service"
-    "microvm-macvtap-interfaces@ops.service"
-    "microvm-pci-devices@ops.service"
-    "microvm-virtiofsd@ops.service"
-    "microvm-set-booted@ops.service"
-    "agent-ops-network.service"
-    "agent-network.service"
-    "agent-storage.service"
-  ];
-  # Break-glass read-only cluster access while the klusse runner is down
-  # (docs/design/agents.md). The token is
-  # encrypted to pannu's host key alone, so nothing else decrypts it; to rotate, write it anew.
-  # Enroll from the repository root once Flux has applied the break-glass-reader Secret:
-  #   token=$(kubectl --context=admin@klusse --namespace=agent-debug get secret break-glass-reader-token --output=go-template='{{.data.token | base64decode}}') &&
-  #     nix run nixpkgs#age -- --encrypt --recipient "$(nix eval --raw --file lib/ssh-keys.nix 'hosts."p.kalski.xyz"')" --output secrets/amp-runner-kubernetes-token.age <<< "$token"
-  # Commit the file and deploy pannu. Delete the file and deploy to revoke it from pannu, and
-  # recreate the Secret to invalidate the token itself.
-  age.secrets = lib.optionalAttrs (builtins.pathExists ../secrets/amp-runner-kubernetes-token.age) {
-    amp-runner-kubernetes-token = {
-      file = ../secrets/amp-runner-kubernetes-token.age;
-      owner = "amp";
-      group = "amp";
-      mode = "0400";
-    };
-  };
-  local.ampRunner.kubernetesTokenFile = config.age.secrets.amp-runner-kubernetes-token.path or null;
   # Both VMs keep their disks on the agents partition, ops in its own directory.
   # The 341 GiB partition had 99 GiB free with agents' 240 GiB and ops' 18 GiB reserved
   # (2026-11-03), so fully allocating ops' 30 GiB still leaves well over 50 GiB free. On
@@ -210,64 +174,6 @@ in
       ${pkgs.coreutils}/bin/install -d -m 0750 -o microvm -g kvm /mnt/agents /mnt/agents/ops
     '';
   };
-  # The runner lives on the agents partition: /mnt/agents/amp, bind-mounted at its state
-  # directory /var/lib/amp-runner, which is also its home and working directory, holds its
-  # state and labs, such as a Kata VM disk. It has no size limit of its own and shares the
-  # partition's unreserved space with the VMs' volumes. amp reaches it only through the bind
-  # mount, and /mnt/agents, where the VMs' disks are, stays closed to amp
-  # (tests/agent-storage.nix). The first start copies the runner's state from the root disk,
-  # which the mount then hides. The directory is mounted only once complete, and a failure
-  # leaves the runner on the root disk with a warning instead of failing the switch, so a
-  # deploy from this runner cannot roll back over it.
-  systemd.services.amp-runner-storage = {
-    wants = [ "mnt-agents.mount" ];
-    after = [
-      "mnt-agents.mount"
-      "agent-storage.service"
-    ];
-    wantedBy = [ "multi-user.target" ];
-    # Never remounted under a running runner.
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    path = [
-      pkgs.coreutils
-      pkgs.util-linux
-    ];
-    script = ''
-      home=/var/lib/amp-runner
-      directory=/mnt/agents/amp
-      if mountpoint -q "$home"; then
-        exit 0
-      fi
-      if ! mountpoint -q /mnt/agents; then
-        echo "warning: /mnt/agents is not mounted; the runner stays on the root disk" >&2
-        exit 0
-      fi
-      if [ ! -d "$directory" ]; then
-        if ! {
-          rm -rf "$directory.new" &&
-            install -d -m 0700 -o amp -g amp "$directory.new" &&
-            { [ ! -d "$home" ] || cp -a "$home/." "$directory.new/"; } &&
-            mv -T "$directory.new" "$directory"
-        }; then
-          rm -rf "$directory.new" || true
-          echo "warning: could not copy $home to $directory; the runner stays on the root disk" >&2
-          exit 0
-        fi
-      fi
-      install -d -m 0700 -o amp -g amp "$home" &&
-        mount --bind -o nodev,nosuid "$directory" "$home" ||
-        echo "warning: could not mount $directory; the runner stays on the root disk" >&2
-    '';
-  };
-  systemd.services.amp-runner = {
-    wants = [ "amp-runner-storage.service" ];
-    after = [ "amp-runner-storage.service" ];
-  };
-
   # firmware updater
   services.fwupd.enable = true;
 

@@ -88,7 +88,7 @@ from `~/config`. GitHub Actions workflows for both areas live at the root in
 - `nh search` - Search nixpkgs
 
 ### Remote Deployment
-Agents deploy merged `main` to pannu and zima without approval, from a thread on that host's Amp runner (`pannu` or `zima`): `host-deploy deploy`, then `host-deploy status` and `host-deploy log` ([agents design](docs/design/agents.md)). Poenttoe has no runner yet, so a maintainer deploys it from their machine until it gets one. The `make` targets below run on a maintainer's machine and deploy any working tree.
+A maintainer deploys merged `main` from their machine using the targets below. These targets deploy the working tree.
 - `make deploy-pannu` - Deploy to pannu machine
 - `make deploy-zima` - Deploy to zima machine
 - `make deploy-poenttoe` - Deploy to poenttoe cloud VM

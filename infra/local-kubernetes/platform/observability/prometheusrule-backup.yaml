@@ -1,6 +1,5 @@
 # Alerts on the backup checks that zima runs against both repositories (modules/backup.nix,
-# docs/backups.md). Critical alerts open an investigation thread through the Amp alert
-# intake and page on Telegram.
+# docs/backups.md). Critical alerts page on Telegram.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
