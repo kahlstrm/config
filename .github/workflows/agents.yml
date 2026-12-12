@@ -30,7 +30,6 @@ on:
       - infra/local-kubernetes/apps/agent-debug/**
       - infra/local-kubernetes/apps/amp-runner/**
       - .github/workflows/agents.yml
-      - .github/actions/secrets-repo/**
   push:
     branches: [main]
     paths:
@@ -59,7 +58,6 @@ on:
       - infra/local-kubernetes/apps/agent-debug/**
       - infra/local-kubernetes/apps/amp-runner/**
       - .github/workflows/agents.yml
-      - .github/actions/secrets-repo/**
 permissions:
   contents: read
 concurrency:
@@ -79,9 +77,6 @@ jobs:
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
         with:
           nix_conf: max-jobs = auto
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Restore and cache T3 Code build
         uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
         with:
@@ -122,9 +117,6 @@ jobs:
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
         with:
           nix_conf: max-jobs = auto
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Check credentials, RBAC, ops policy, sops recipients and alert intake
         run: nix build .#checks.x86_64-linux.agent-credentials .#checks.x86_64-linux.agent-kubernetes-rbac .#checks.x86_64-linux.agent-deploy-worker .#checks.x86_64-linux.agent-cache-warm .#checks.x86_64-linux.agent-ops .#checks.x86_64-linux.agent-ops-credentials .#checks.x86_64-linux.agent-sops-recipients .#checks.x86_64-linux.alert-intake --no-link -L
   vm-tests:
@@ -154,9 +146,6 @@ jobs:
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
         with:
           nix_conf: max-jobs = auto
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Run ${{ matrix.name }} VM checks
@@ -167,9 +156,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Evaluate host, guests and macOS example
         env:
           XDG_CACHE_HOME: ${{ runner.temp }}/nix-evaluation-cache

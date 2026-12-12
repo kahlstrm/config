@@ -10,13 +10,7 @@ let
   acmeMail = "kalle.ahlstrom@iki.fi";
   acmeHost = "zima.kalski.xyz";
   stateDir = "/mnt/data/media/.state/nixarr";
-  cloudflareEnvPath = "${inputs.secrets}/hosts/zima/cloudflare.env";
-  hasCloudflareEnv = builtins.pathExists cloudflareEnvPath;
-  cloudflareEnvFile =
-    if hasCloudflareEnv then
-      config.sops.secrets."cloudflare-env".path
-    else
-      "/data/.secret/cloudflare.env";
+  cloudflareEnvFile = config.local.secretsSync.secrets."cloudflare-env".path;
 in
 {
   imports = [
@@ -156,8 +150,8 @@ in
 
   environment.systemPackages = with pkgs; [ btrfs-progs ];
 
-  sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
-    sopsFile = cloudflareEnvPath;
+  local.secretsSync.secrets."cloudflare-env" = {
+    source = "hosts/zima/cloudflare.env";
     format = "binary";
   };
 

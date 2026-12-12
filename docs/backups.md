@@ -114,8 +114,8 @@ Done once, by a maintainer:
    and install `backup` from `lib/ssh-keys.nix` on the subaccount
    ([hetzner-infra README](../infra/hetzner-infra/README.md#storage-box)).
 2. An agent writes its location, `sftp://<user>@<user>.your-storagebox.de:23/restic`, to
-   `backup/offsite` in the private secrets repository, with public keys only, and updates
-   `secrets` in `flake.lock` here.
+   `backup/offsite` in the private secrets repository, with public keys only (`secrets-sync`
+   picks it up on each host automatically).
 3. Deploy zima, pannu and poenttoe. On zima, `backup-server` then authorizes the key and
    creates zima's repository; each host's next backup goes to zima, and to the Storage Box
    once its location is there.
