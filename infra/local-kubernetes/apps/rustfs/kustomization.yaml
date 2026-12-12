@@ -4,8 +4,5 @@ namespace: rustfs
 resources:
   - namespace.yaml
   - rustfs-admin.sops.yaml
-  - katalyst-poc-key.sops.yaml
-  - katalyst-fleet-node.sops.yaml
-  - katalyst-issuer.sops.yaml
   - certificate.yaml
   - rustfs.yaml
