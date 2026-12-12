@@ -262,6 +262,22 @@ pkgs.runCommand "zsh-startup-tests"
         fi
         [[ -n "$expanded_ps1" ]] || { echo "Expanded PS1 is empty" >&2; exit 1; }
 
+        # Terminal support precmd hooks (including omz_termsupport_cwd -> omz_urlencode) run cleanly.
+        (( $+functions[omz_termsupport_cwd] )) || { echo "omz_termsupport_cwd missing" >&2; exit 1; }
+        osc7_out=$(omz_termsupport_cwd 2>"$TMPDIR/termsupport.stderr")
+        if [[ -s "$TMPDIR/termsupport.stderr" ]]; then
+          echo "omz_termsupport_cwd emitted stderr:" >&2
+          cat "$TMPDIR/termsupport.stderr" >&2
+          exit 1
+        fi
+        [[ "$osc7_out" == *"file://"* ]] || { echo "omz_termsupport_cwd did not emit OSC 7 file:// URI" >&2; exit 1; }
+        omz_termsupport_precmd >/dev/null 2>"$TMPDIR/termsupport_precmd.stderr"
+        if [[ -s "$TMPDIR/termsupport_precmd.stderr" ]]; then
+          echo "omz_termsupport_precmd emitted stderr:" >&2
+          cat "$TMPDIR/termsupport_precmd.stderr" >&2
+          exit 1
+        fi
+
         # PATH checks: local bin, GOPATH/bin, plus Darwin mise shims and Homebrew.
         [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || { echo "Missing ~/.local/bin in PATH" >&2; exit 1; }
         [[ ":$PATH:" == *":$HOME/go/bin:"* ]] || { echo "Missing ~/go/bin in PATH" >&2; exit 1; }

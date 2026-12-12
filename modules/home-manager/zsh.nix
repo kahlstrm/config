@@ -14,6 +14,7 @@ let
   zsh-custom = import (flakeRoot + /pkgs/zsh-custom) { inherit pkgs; };
   omzLibs = [
     "spectrum.zsh"
+    "functions.zsh"
     "completion.zsh"
     "directories.zsh"
     "key-bindings.zsh"
