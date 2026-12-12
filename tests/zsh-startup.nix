@@ -328,6 +328,12 @@ pkgs.runCommand "zsh-startup-tests"
         zsh -f -i -c "${lib.optionalString isDarwin "source ${darwinBrewInit}; "}source \"\$ZDOTDIR/.zshrc\""
         after_inode=$(stat -c "%i" "$dump" 2>/dev/null || stat -f "%i" "$dump")
         [[ "$before_inode" == "$after_inode" ]] || { echo "Nested shell rewrote zcompdump (inode $before_inode -> $after_inode)" >&2; exit 1; }
+        ${lib.optionalString isDarwin ''
+          # A shell that skips /etc/zshrc (e.g. NOSYSZSHRC=1) must keep identical fpath and reuse zcompdump.
+          zsh -f -i -c "source \"\$ZDOTDIR/.zshrc\""
+          nosys_inode=$(stat -c "%i" "$dump" 2>/dev/null || stat -f "%i" "$dump")
+          [[ "$before_inode" == "$nosys_inode" ]] || { echo "NOSYSZSHRC shell rewrote zcompdump (inode $before_inode -> $nosys_inode)" >&2; exit 1; }
+        ''}
       '
 
     # 5. Equal-count fpath swap invalidates zcompdump and registers the replacement completion.

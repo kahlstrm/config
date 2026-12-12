@@ -12,6 +12,14 @@
 let
   omz = "${pkgs.oh-my-zsh}/share/oh-my-zsh";
   zsh-custom = import (flakeRoot + /pkgs/zsh-custom) { inherit pkgs; };
+  brewSiteFunctions =
+    if pkgs.stdenv.hostPlatform.isAarch64 then
+      "/opt/homebrew/share/zsh/site-functions"
+    else
+      "/usr/local/share/zsh/site-functions";
+  fpathPrefix = lib.concatStringsSep " " (
+    [ ''"${omz}/plugins/terraform"'' ] ++ lib.optional isDarwin ''"${brewSiteFunctions}"''
+  );
   omzLibs = [
     "spectrum.zsh"
     "functions.zsh"
@@ -107,7 +115,9 @@ in
       typeset +x FPATH
     '')
     (lib.mkOrder 550 ''
-      fpath=("${omz}/plugins/terraform" $fpath "${zsh-custom.out}/completions")
+      # Also prepend Homebrew site-functions here so shells skipping /etc/zshrc (e.g. NOSYSZSHRC=1)
+      # keep the exact same fpath and do not invalidate .zcompdump.
+      fpath=(${fpathPrefix} $fpath "${zsh-custom.out}/completions")
       # Nix zsh already includes its own /nix/store/.../share/zsh/$ZSH_VERSION/functions in fpath;
       # drop duplicate profile copies so compaudit does not scan the same built-ins 3x.
       if (( ''${fpath[(I)/nix/store/*-zsh-*/share/zsh/$ZSH_VERSION/functions]} )); then
