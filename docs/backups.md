@@ -62,7 +62,7 @@ Nothing that opens everything sits behind the restic password:
   offline recovery key's age public key (`apps/backup/recovery-recipient`) before restic
   sees it. The restic password opens only the ciphertext.
 - **Secret Manager is not exported.** Its provider tokens (Cloudflare, Hetzner, ZeroTier,
-  Telegram, Amp runner keys) are minted again in each provider's console, and the Flux key
+  Telegram) are minted again in each provider's console, and the Flux key
   (`sops_age_key`) gets its recovery-key copy in the private secrets repository.
 - **The drop key** (`backup-drop`, in `apps/backup`) only adds files to the drops.
 
@@ -81,15 +81,14 @@ These can't be recreated. Losing one means rebuilding what depends on it:
   in Bitwarden.
 
 These are issued again in the provider's console or by the service itself, so they are not
-backed up: the Cloudflare, Hetzner and ZeroTier tokens, the Telegram bot token, the Amp
-webhook and runner tokens, router and app passwords, and the drop key.
+backed up: the Cloudflare, Hetzner and ZeroTier tokens, the Telegram bot token,
+router and app passwords, and the drop key.
 
 ## Checks and alerts
 
 zima checks both repositories and writes the results as node-exporter metrics, which the
 cluster's Prometheus scrapes (`platform/observability/scrapeconfig-zima.yaml`) and alerts on
-(`prometheusrule-backup.yaml`). Critical alerts open an investigation thread through the Amp
-alert intake and page on Telegram.
+(`prometheusrule-backup.yaml`). Critical alerts page on Telegram.
 
 - `backup-check`, every 2 hours, lists each repository: the newest snapshot of each host, and
   the time of the newest backed-up copy of each file the cluster drops on zima and pannu.

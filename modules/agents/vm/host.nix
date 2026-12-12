@@ -8,8 +8,7 @@
 let
   vms = config.local.agentVMs;
   credentialFiles = name: config.microvm.vms.${name}.evaluatedConfig.config.microvm.credentialFiles;
-  # Each credential a guest takes is the host's systemd credential of the same name, such as
-  # the Amp access token in /etc/credstore.encrypted, which this VM's unit imports. Before
+  # The VM unit imports each guest credential by name from the host. Before
   # QEMU starts, root copies it to the file QEMU passes to the guest, or empties that file
   # when the host holds none, so the token is stored in one place.
   copyCredentials =

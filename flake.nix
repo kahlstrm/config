@@ -162,7 +162,7 @@
       ) formatterNixpkgs;
 
       # The klusse runner's image, from the same nixpkgs as the NixOS hosts so it runs their
-      # amp-cli. CI builds and publishes it (.github/workflows/amp-runner-image.yml).
+      # amp-cli.
       packages.x86_64-linux.amp-runner-image =
         let
           pkgs = import inputs.nixpkgs-unstable-nixos {
@@ -173,8 +173,7 @@
         in
         pkgs.callPackage ./pkgs/amp-runner-image.nix { };
 
-      # The containerDisk of the compute runner VM on klusse's w1. CI builds, boots and
-      # publishes it (.github/workflows/klusse-runner-vm.yml).
+      # The standalone compute runner disk image.
       packages.x86_64-linux.klusse-w1-vm =
         inputs.self.nixosConfigurations.klusse-w1.config.system.build.containerDisk;
 

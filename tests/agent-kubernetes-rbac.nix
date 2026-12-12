@@ -8,6 +8,6 @@ pkgs.runCommand "agent-kubernetes-rbac"
     ];
   }
   ''
-    bash ${./agent-kubernetes-rbac.sh} ${../infra/local-kubernetes/apps/agent-debug} ${../infra/local-kubernetes/apps/amp-runner}
+    bash ${./agent-kubernetes-rbac.sh} ${../infra/local-kubernetes/apps}
     touch "$out"
   ''
