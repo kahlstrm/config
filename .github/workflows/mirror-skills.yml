@@ -1,0 +1,54 @@
+name: Mirror skills
+on:
+  push:
+    branches: [main]
+    paths:
+      - config/agents/skills/**
+      - .github/workflows/mirror-skills.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mirror-skills
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+      - name: Mirror config/agents/skills to kahlstrm/skills
+        env:
+          SKILLS_DEPLOY_KEY: ${{ secrets.SKILLS_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SKILLS_DEPLOY_KEY" ]; then
+            echo "::error::SKILLS_DEPLOY_KEY is not available to this run" >&2
+            exit 1
+          fi
+
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+
+          (umask 077 && printf '%s\n' "$SKILLS_DEPLOY_KEY" > "$workdir/deploy_key")
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$workdir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -F /dev/null -i $workdir/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$workdir/known_hosts -o StrictHostKeyChecking=yes"
+
+          git clone --depth 1 --branch main git@github.com:kahlstrm/skills.git "$workdir/skills"
+          mkdir -p "$workdir/skills/skills"
+          rsync -a --delete --delete-excluded --exclude='pickup-amp/' config/agents/skills/ "$workdir/skills/skills/"
+
+          if [ -z "$(git -C "$workdir/skills" status --porcelain)" ]; then
+            echo "No skill changes to mirror."
+            exit 0
+          fi
+
+          source_sha="$(git rev-parse HEAD)"
+          subject="$(git log -1 --format=%s)"
+          git -C "$workdir/skills" config user.name "Kalle Ahlström"
+          git -C "$workdir/skills" config user.email "71292737+kahlstrm@users.noreply.github.com"
+          git -C "$workdir/skills" add -A skills/
+          git -C "$workdir/skills" commit -m "$subject" -m "Mirrored from kahlstrm/config@${source_sha}"
+          git -C "$workdir/skills" push origin HEAD:main
