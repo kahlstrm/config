@@ -106,17 +106,16 @@ run "w3_orb_storage" {
         yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.install.image,
         [for doc in split("\n---\n", nonsensitive(config)) : yamldecode(doc).name if try(yamldecode(doc).kind, "") == "CRICustomizationConfig"],
         sort([for f in try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.files, []) : f.path if startswith(f.path, "/var/etc/kata-pool") || f.path == "/etc/cri/conf.d/20-customization.part"]),
-        try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.nodeLabels["private-app.build/kata"], null),
-        try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.nodeLabels["infra.kalski.xyz/kata"], null),
+        { for key, value in try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.nodeLabels, {}) : key => value if endswith(key, "/kata") },
         ]) == jsonencode(hostname != "w1.k8s.kalski.xyz" ? [
         "factory.talos.dev/metal-installer/kata-schematic:v1.14.6",
         ["kata-pool", "kata-pool-reclaim", "kata-pool-m512"],
         ["/etc/cri/conf.d/20-customization.part", "/var/etc/kata-pool-m512/configuration.toml", "/var/etc/kata-pool-reclaim/configuration.toml", "/var/etc/kata-pool/configuration.toml"],
-        "true", "true",
-      ] : ["factory.talos.dev/metal-installer/schematic:v1.14.6", [], ["/etc/cri/conf.d/20-customization.part"], null, null])
+        { "infra.kalski.xyz/kata" = "true" },
+      ] : ["factory.talos.dev/metal-installer/schematic:v1.14.6", [], ["/etc/cri/conf.d/20-customization.part"], {}])
       if startswith(hostname, "w")
     ])
-    error_message = "w1 must install the plain worker image without a CRICustomizationConfig; w2 and w3 must install the Kata image with the kata-pool, kata-pool-reclaim and kata-pool-m512 handlers, their configuration files and both Kata scheduling labels, and every worker must keep the containerd customization file."
+    error_message = "w1 must install the plain worker image without a CRICustomizationConfig; w2 and w3 must install the Kata image with the kata-pool, kata-pool-reclaim and kata-pool-m512 handlers, their configuration files and only the shared Kata scheduling label, and every worker must keep the containerd customization file."
   }
 
   # Only the pool nodes' user volumes have project quotas and allow exec, and they keep their disk selector.
