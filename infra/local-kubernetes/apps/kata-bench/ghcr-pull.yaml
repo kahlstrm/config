@@ -4,6 +4,8 @@ kind: ExternalSecret
 metadata:
   name: ghcr-pull
   namespace: kata-bench
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   refreshInterval: 1h
   secretStoreRef:
