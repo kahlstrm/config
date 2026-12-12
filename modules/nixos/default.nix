@@ -59,7 +59,12 @@
     };
   };
 
-  programs.zsh.enable = true;
+  programs.zsh = {
+    enable = true;
+    # Home Manager owns completion and prompt setup; skip duplicate /etc/zshrc work.
+    enableGlobalCompInit = false;
+    promptInit = "";
+  };
   programs.nix-ld.enable = true;
   # Virtualization settings
   virtualisation.docker = {

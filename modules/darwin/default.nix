@@ -183,6 +183,14 @@
     shell = pkgs.zsh;
   };
 
+  programs.zsh = {
+    enable = true;
+    # Home Manager owns completion and prompt setup; skip duplicate /etc/zshrc work.
+    enableGlobalCompInit = false;
+    enableBashCompletion = false;
+    promptInit = "";
+  };
+
   environment.shells = with pkgs; [
     bashInteractive
     zsh
