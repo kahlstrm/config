@@ -165,10 +165,9 @@
   local.dock.enable = true;
   local.dock.entries = [
     # installed from brew/App Store
-    { path = "/Applications/Ghostty.app/"; }
+    { path = "/Applications/T3 Code (Beta).app/"; }
     { path = "/Applications/Brave Browser.app/"; }
     { path = "/Applications/Slack.app/"; }
-    { path = "/Applications/T3 Code (Beta).app/"; }
     { path = "/Applications/Bitwarden.app"; }
     {
       path = "/Users/${currentSystemUser}/Downloads/";
