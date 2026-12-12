@@ -61,17 +61,6 @@ in
   # OpenSSH for remote administration
   services.openssh.enable = true;
   local.opsDeploy.enable = true;
-  # Amp threads deploy and debug zima through this runner
-  # (docs/design/agents.md). Its access key is zima's own;
-  # a maintainer installs it once, as root on zima, and pastes the key followed by Ctrl-D:
-  #   install -d -m 0700 /etc/credstore.encrypted && systemd-creds encrypt --name=amp-runner.token - /etc/credstore.encrypted/amp-runner.token
-  # and then deploys main with `make deploy-zima`. The runner starts during that deploy, or
-  # later with `systemctl start amp-runner`. Before deploying 26.11 (Jellyfin 12 / Seerr 3.5),
-  # convert their state directories to subvolumes and run state-snapshot.service.
-  local.ampRunner = {
-    enable = true;
-    readOnlyUnits = [ "jellyfin-plugins.service" ];
-  };
   # Jellyfin's and Seerr's state before a one-way migration, such as Jellyfin's database
   # upgrades. Both directories are their own subvolumes, converted as modules/state-snapshot.nix
   # describes, so snapshots never pin deleted media.
@@ -129,7 +118,7 @@ in
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -s 10.10.10.0/24 -p tcp --dport 9100 -j nixos-fw-accept
   '';
-  # Lists Jellyfin's installed plugins into the journal, as amp cannot read Jellyfin's state.
+  # List installed Jellyfin plugins in the journal.
   systemd.services.jellyfin-plugins = {
     description = "List Jellyfin's plugins";
     serviceConfig = {

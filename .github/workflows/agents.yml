@@ -28,7 +28,8 @@ on:
       - tests/t3-link-cap*
       - tools/alert-intake/**
       - infra/local-kubernetes/apps/agent-debug/**
-      - infra/local-kubernetes/apps/amp-runner/**
+      - infra/local-kubernetes/apps/compute-runners/**
+      - infra/local-kubernetes/apps/kustomization.yaml
       - .github/workflows/agents.yml
       - .github/actions/secrets-repo/**
   push:
@@ -57,7 +58,8 @@ on:
       - tests/t3-link-cap*
       - tools/alert-intake/**
       - infra/local-kubernetes/apps/agent-debug/**
-      - infra/local-kubernetes/apps/amp-runner/**
+      - infra/local-kubernetes/apps/compute-runners/**
+      - infra/local-kubernetes/apps/kustomization.yaml
       - .github/workflows/agents.yml
       - .github/actions/secrets-repo/**
 permissions:

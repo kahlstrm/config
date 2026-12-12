@@ -51,8 +51,7 @@ approval. Before adding a guardrail or an approval prompt, test it against
 [the agents design doc](../docs/design/agents.md).
 
 Agents open PRs and verify results through Git and read-only access: `kubectl`
-on the klusse runner, or on pannu's runner while that one is down, and on the
-agents VM, which also has read-only `talosctl` (Talos `os:reader`). The agents
+on the agents VM, which also has read-only `talosctl` (Talos `os:reader`). The agents
 VM may also delete or evict pods so their controllers recreate them, and run test
 pods in the `agent-sandbox` namespace, which reach only the pod network once
 their policy applies, about two seconds after they start
@@ -149,7 +148,7 @@ Kubernetes secrets manually.**
 
 - **Internet-usable credentials** (API tokens usable from anywhere, such as
   Cloudflare or Telegram) and **bearer URLs** (webhook URLs carrying their own
-  token, such as the Amp alert intake webhook) go in the `local-kubernetes`
+  token) go in the `local-kubernetes`
   secret in Google Secret Manager and reach the cluster through an
   `ExternalSecret`; see
   [local-kubernetes/README.md](local-kubernetes/README.md#secrets-from-secret-manager).

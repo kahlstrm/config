@@ -2,7 +2,7 @@
 # for KubeVirt's kernel boot, and the system's store as an erofs disk labelled nix-store. The
 # store's top level also holds `.system`, a link to the system that the manifest's
 # `init=/nix/.ro-store/.system/init` boots, and `.registration`, which registers the store's
-# paths at boot. CI pushes the layer as an image (.github/workflows/klusse-runner-vm.yml).
+# paths at boot.
 {
   runCommand,
   closureInfo,

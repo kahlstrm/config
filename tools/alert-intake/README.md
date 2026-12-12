@@ -1,9 +1,6 @@
 # Alert intake
 
-An Amp plugin that turns Alertmanager webhooks into investigation threads on the
-klusse runner (`infra/local-kubernetes/apps/amp-runner`), in the Homelab alerts &
-incidents Space. Alertmanager sends it every critical alert through the
-`amp-investigation` route (`platform/observability/alertmanagerconfig-amp-investigation.yaml`).
+This plugin is inactive. It targets the retired klusse runner and has no cluster alert route.
 
 - **Auth:** Alertmanager sends `Authorization: Bearer <token>`. The plugin
   compares it with the `ALERT_WEBHOOK_TOKEN` project secret and drops anything
@@ -31,11 +28,7 @@ Then load `~/.config/amp/plugins/alert-intake.ts` with `amp.load_plugin`, and
 reload it the same way after changing it. Keep the intake thread unarchived:
 archiving it turns the webhook URL into a 404 until the thread is restored.
 
-The webhook URL is written to `alert-intake/webhook-url` under the plugin cache
-directory, readable only by the orb user. It and the token go into the
-`local-kubernetes` Secret Manager secret as `amp_alert_webhook_url` and
-`amp_alert_webhook_token`, where `platform/observability/alertmanager-amp.yaml`
-reads them. Never paste either into a thread.
+Keep the webhook URL and token private.
 
 ## Tests
 
