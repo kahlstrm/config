@@ -20,3 +20,45 @@ spec:
   prune: true
   deletionPolicy: Orphan
   wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: runner-pool
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: runner-source
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: private-ci
+  path: ./deploy/pool/overlays/klusse
+  prune: true
+  deletionPolicy: Orphan
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: runner-credentials
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: runner-pool
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./infra/local-kubernetes/runner-pool/credentials
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: runner-registration
+  prune: true
+  deletionPolicy: Orphan
+  wait: true

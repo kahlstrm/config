@@ -4,7 +4,7 @@
 nix develop .#talos --command just talos run snapshot-clone
 ```
 
-Can each CI job, orb or thread machine start from a private copy-on-write
+Can each job start from a private copy-on-write
 clone of a prepared environment? Production doesn't do this yet. The worker's
 lab disk gets the setup
 [patches/lvm-thin.yaml](../../patches/lvm-thin.yaml) gives it: Talos loads
@@ -15,7 +15,7 @@ and controller, with the thin class and snapshot class in
 
 The test first runs the whole-disk rows. A privileged pod mounts an 8 GiB
 thin claim as the upper layer of an overlay over the container's root, as a
-whole-disk copy for CI, orbs and thread machines would be. Into it, the pod
+CI job would. The pod
 installs `hello` into the root's Nix store and database, writes 60 MiB and
 2,000 files under `~/.cache/uv` and `~/.local/share/pnpm`, changes `/etc` and
 deletes a file of the image. After a snapshot, two clones must show all of it

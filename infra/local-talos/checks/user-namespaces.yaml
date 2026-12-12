@@ -1,7 +1,7 @@
-# A first check for user namespaces and thread disks, run by a maintainer after
+# A first check for user namespaces and disposable volumes, run by a maintainer after
 # patches/userns-worker.yaml is applied: on each worker, a `hostUsers: false` pod as uid 1000
-# reads a Secret volume and writes 1 GiB, with an fsync, to a ephemeral-workspaces claim. Deleting
-# the claim must then free that space (the plan's retention check D4). Not applied by Flux.
+# reads a Secret volume and writes 1 GiB, with an fsync, to an ephemeral-workspaces claim. Deleting
+# the claim must then free that space. Not applied by Flux.
 # `talosctl usage` reports the bytes used under a path, so the space the test volume takes and
 # gives back shows as a change in it; other volumes on the same disk keep writing, so run the
 # steps without a pause between them.
