@@ -1,6 +1,6 @@
 # A first check for user namespaces and thread disks, run by a maintainer after
 # patches/userns-worker.yaml is applied: on each worker, a `hostUsers: false` pod as uid 1000
-# reads a Secret volume and writes 1 GiB, with an fsync, to a katalyst-threads claim. Deleting
+# reads a Secret volume and writes 1 GiB, with an fsync, to a ephemeral-workspaces claim. Deleting
 # the claim must then free that space (the plan's retention check D4). Not applied by Flux.
 # `talosctl usage` reports the bytes used under a path, so the space the test volume takes and
 # gives back shows as a change in it; other volumes on the same disk keep writing, so run the
@@ -17,7 +17,7 @@
 #        pod/userns-w1 pod/userns-w2 --timeout=5m
 #      for w in w1 w2; do echo "$w $(used $w)"; done
 # 3. Deleting a claim must delete its volume and the volume's directory on the node, since
-#    katalyst-threads is Delete and retain-volumes skips it, and each worker's usage must be back
+#    ephemeral-workspaces is Delete and retain-volumes skips it, and each worker's usage must be back
 #    within about 50 MiB of step 1:
 #      for w in w1 w2; do
 #        pv=$(kubectl -n agent-sandbox get pvc userns-$w -o jsonpath='{.spec.volumeName}')
@@ -43,7 +43,7 @@ metadata:
   name: userns-w1
   namespace: agent-sandbox
 spec:
-  storageClassName: katalyst-threads
+  storageClassName: ephemeral-workspaces
   accessModes: [ReadWriteOnce]
   resources:
     requests:
@@ -55,7 +55,7 @@ metadata:
   name: userns-w2
   namespace: agent-sandbox
 spec:
-  storageClassName: katalyst-threads
+  storageClassName: ephemeral-workspaces
   accessModes: [ReadWriteOnce]
   resources:
     requests:

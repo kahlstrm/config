@@ -19,7 +19,7 @@ spec:
             summary: "Pod OOMKilled: {{ $labels.namespace }}/{{ $labels.pod }}"
             description: |
               Pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted due to OOMKilled within the last 10 minutes.
-        # A CI runner pod's OOM ends the job's step, not a container (katalyst's runner OOM guard and the nodes'
+        # A CI runner pod's OOM ends the job's step, not a container (the runner OOM guard and the nodes'
         # singleProcessOOMKill), and runner pods are used once: any restart there is a fault. dind is a sidecar,
         # an init container to kube-state-metrics.
         - alert: CIRunnerContainerRestarted

@@ -194,7 +194,7 @@ done <<<"$pods")
        data: [{secretKey: x, remoteRef: {key: local-kubernetes}}]
      EOF
      ```
-   - **Ingress & apps:** MetalLB / Traefik endpoints answer; RustFS, Katalyst / pool runners, and Prometheus targets are healthy.
+   - **Ingress & apps:** MetalLB / Traefik endpoints answer; RustFS, CI runners, and Prometheus targets are healthy.
    - **Pi 5 NICs:** Check `talosctl -n "$CPS" dmesg | grep -i 'TX stall'` for any spike.
 3. **Lock in the default and clean up saved plans:** Rebase and merge `#228` (`cni` default → `"cilium"`), pull `main`, confirm `terraform -chdir=local-talos plan` shows no changes, and remove the private plan directory:
    ```sh

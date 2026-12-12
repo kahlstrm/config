@@ -365,7 +365,7 @@ home_sum() { cd $R/root && find .cache/uv .local/share/pnpm -type f -print0 | so
 `
 
 // rootBake installs a package into the root's Nix store and database, writes
-// under the home directory as katalyst's setup does (uv's and pnpm's
+// under the home directory (uv's and pnpm's
 // caches), changes /etc and deletes a lower file.
 const rootBake = overlayRoot + `start=$(date +%s%N)
 nix-store --store $R -r $HELLO >/dev/null

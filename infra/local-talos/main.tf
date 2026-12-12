@@ -67,7 +67,10 @@ locals {
     file("${path.module}/patches/kata-pool-worker.yaml"),
     file("${path.module}/patches/pod-overhead-once-worker.yaml"),
     yamlencode({ machine = {
-      nodeLabels = { "katalyst.build/kata" = "true" }
+      nodeLabels = {
+        "katalyst.build/kata"   = "true"
+        "infra.kalski.xyz/kata" = "true"
+      }
       files = [
         for name in ["kata-pool", "kata-pool-reclaim", "kata-pool-m512"] : {
           op          = "create"

@@ -4,5 +4,4 @@ resources:
   - infrastructure.yaml
   - platform.yaml
   - apps.yaml
-  - katalyst.yaml
   - katalyst-pool.yaml
