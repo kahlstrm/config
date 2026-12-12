@@ -71,16 +71,14 @@ whole system. Successful updates persist across reboots, and failed activation
 attempts rollback. A new VM boot image from pannu's configuration takes precedence. A host
 switch only stages the agents VM's new boot image so running sessions continue;
 the switch reports when one is pending, and `systemctl restart microvm@agents`
-boots it. Ops instead restarts during the switch whenever its image changes
-(`restartOnSwitch`), which ends its running sessions.
+boots it.
 
 The VM owns a persistent Nix store so host image updates retain guest deployment
 closures and build dependencies. Boot images supply missing store contents before
 registration; replacing an image does not discard the guest's Nix state.
 
-The host builds each VM's system as well. Every five minutes,
-`agent-cache-warm.service` on pannu checks upstream `main` and builds the
-`agents` and `ops` systems that `agent-deploy` would build, into GC roots under
+Every five minutes, `agent-cache-warm.service` on pannu checks upstream `main`
+and builds the agents system that `agent-deploy` would build, with GC roots under
 `/nix/var/nix/gcroots/agent-cache`. Harmonia serves pannu's store on a unix
 socket behind nginx at `https://nix-cache.p.kalski.xyz:5443`, with the
 `*.p.kalski.xyz` certificate (`modules/agents/vm/cache.nix`). nginx admits only
@@ -88,11 +86,8 @@ the guests' addresses, and each guest resolves the name to its own gateway and
 reaches it as the allowed service `nix-cache`. Guests prefer it to
 cache.nixos.org, so a deployment downloads what pannu built. Only pannu can
 answer on a guest's gateway, and it already controls the guest, so the guests
-trust these paths without a signing key. Ops is too
-small to build T3 Code. Its deployment waits up to 30 minutes for pannu to hold
-its system and fails instead of building. If it times out because `main` moved
-on, run `agent-deploy` again. `journalctl -u agent-cache-warm` on pannu shows
-what was built or why a build failed.
+trust these paths without a signing key. Run `journalctl -u agent-cache-warm`
+on pannu to see what was built or why a build failed.
 
 Nix manages the shared environment and skills. Provider CLIs use their native
 updaters so they can follow provider releases independently. Persistent state and
@@ -102,8 +97,8 @@ backups contain credentials and must be protected accordingly.
 
 When a guest's processes hang in D state with "blocked for more than" in its
 console and the host shows no I/O pressure, capture QEMU's view before restarting
-the VM: a restart loses it. Run this as root on pannu, setting `vm` to `agents` or
-`ops`. QMP takes one client at a time, so run it before `systemctl stop`, which
+the VM. Run this as root on pannu with `vm=agents`. QMP takes one client at a
+time, so run it before `systemctl stop`, which
 uses the same socket.
 
 ```sh
@@ -131,10 +126,10 @@ journalctl -u microvm@$vm --since -2h > "$out/console.log"
 
 The guest's own count of in-flight requests helps too. Logging in may hang on
 the stuck disk, since sshd reads `~/.ssh` first, so bound it with a timeout from
-a machine with your guest key (agents is `10.83.0.2`, ops `10.83.0.6`):
+a machine with your guest key. Replace `GUEST_IP` with the guest address.
 
 ```sh
-timeout 30 ssh -o ConnectTimeout=5 agent@10.83.0.2 'grep -H . /sys/block/vd*/inflight'
+timeout 30 ssh -o ConnectTimeout=5 agent@GUEST_IP 'grep -H . /sys/block/vd*/inflight'
 ```
 
 Compare a queue's indexes across the two samples to see where the requests stopped:
@@ -154,13 +149,8 @@ Compare a queue's indexes across the two samples to see where the requests stopp
 Then restart with `systemctl restart microvm@$vm`. Stopping a hung guest can take
 the full stop timeout before systemd kills QEMU.
 
-### The ops VM
+### Guest resources and retained storage
 
-The `ops` VM (`machines/ops.nix`) still boots on pannu until it is fully
-removed ([agents design](design/agents.md)). It holds the old root
-infrastructure credentials (an admin talosconfig and the `ops-terraform` GCP
-account), and nothing is delegated to it: agents no longer link to its T3, its
-link is not renewed, and its runner was removed before it ever ran. Its
-forced-command deploy key (`modules/ops-deploy.nix`) is still installed on
-pannu, zima and poenttoe until removal, but agents deploy through their hosts'
-runners instead.
+Pannu runs the agents VM with 12 vCPUs and 24 GiB of RAM. The host allows
+another 2 GiB for QEMU overhead. The 240 GiB disk budget covers the active
+guest only. Preserve the retired guest's disks offline.

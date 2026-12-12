@@ -172,47 +172,34 @@ let
         !lib.any (directory: under directory path) deniedDirectories
       ) "credential ${path} is not covered by Read and Edit deny rules"
     ) credentialPaths
-    # Ops' deploy key reaches each target's ops-deploy account, which deploys only merged
-    # main, and pannu admits no other account from ops' tap.
-    ++ lib.concatLists (
-      lib.mapAttrsToList (
-        name: target:
-        let
-          machine = inputs.self.nixosConfigurations.${name}.config;
-        in
-        lib.optional (!machine.local.opsDeploy.enable) "${name} has no ops-deploy account"
-        ++ lib.optional (
-          machine.local.agentEnvironment.deploy.configuration != name
-        ) "${name}'s ops-deploy deploys another configuration"
-        # The host opens SSH to the target for ops, and only that port.
-        ++ lib.optional (
-          pannu.local.agentVMs.ops.allowedServices."${name}-ssh" or null != {
-            inherit (target) address;
-            tcpPorts = [ 22 ];
-          }
-        ) "pannu does not let ops reach ${name}'s SSH, or opens more"
-      ) opsSettings.deployTargets
-    )
+    # Retiring ops on pannu must also remove the guest's ingress and deployment paths.
+    ++ lib.optional (pannu.microvm.vms ? ops) "pannu still boots ops"
+    ++ lib.optional (pannu.systemd.units."microvm@ops.service".enable or true
+    ) "ops can still start via the VM template"
     ++ lib.optional (
-      pannu.local.opsDeploy.exclusiveFrom != [ opsSettings.network.guestAddress ]
-    ) "pannu lets ops' tap log in as accounts other than ops-deploy"
-    # Ops may boot pannu's staged agent VM images, and restart nothing else anywhere.
+      agents.microvm.vcpu != 12 || agents.microvm.mem != 24576
+    ) "standalone agents resources differ"
+    ++ lib.optional (pannu.users.users ? ops-deploy) "pannu still accepts the ops deploy key"
+    ++ lib.optional (agents.systemd.sockets ? ops-t3-forward) "agents still forwards to ops"
+    ++ lib.optional (pannu.local.agentVMs.agents.allowedServices ? ops-t3) "agents still reaches ops"
+    ++ lib.optional (pannu.local.agentEnvironment.deploy.enable) "pannu still exposes guest deployment"
     ++ lib.optional (
-      pannu.local.opsDeploy.restartableVMs != lib.attrNames pannu.local.agentVMs
-    ) "ops cannot restart exactly pannu's agent VMs"
+      pannu.microvm.vms.agents.evaluatedConfig.config.microvm.vcpu != 12
+      || pannu.microvm.vms.agents.evaluatedConfig.config.microvm.mem != 24576
+      || pannu.systemd.services."microvm@agents".serviceConfig.MemoryMax != "26624M"
+    ) "agents needs 12 vCPUs, 24 GiB of RAM and 2 GiB of host overhead"
     ++ lib.concatMap (
       name:
-      lib.optional (
-        inputs.self.nixosConfigurations.${name}.config.local.opsDeploy.restartableVMs != [ ]
-      ) "ops may restart units on ${name}"
+      let
+        machine = inputs.self.nixosConfigurations.${name}.config;
+      in
+      lib.optional (!machine.local.opsDeploy.enable) "${name} has no ops-deploy account"
+      ++ lib.optional (
+        machine.local.agentEnvironment.deploy.configuration != name
+      ) "${name}'s ops-deploy deploys another configuration"
+      ++ lib.optional (machine.local.opsDeploy.restartableVMs != [ ]) "ops may restart units on ${name}"
     ) (lib.remove "pannu" (lib.attrNames opsSettings.deployTargets))
     ++ lib.optional (lib.any (lib.hasInfix "restart") allow) "an allow rule restarts a VM without approval"
-    # A pannu deploy boots ops' new image and gives its services time to stop; the agents VM
-    # keeps running its image until someone restarts it.
-    ++ lib.optional (!pannu.microvm.vms.ops.restartIfChanged) "a pannu deploy does not restart ops"
-    ++ lib.optional (
-      !(pannu.systemd.services."microvm@ops".serviceConfig ? TimeoutStopSec)
-    ) "ops has no stop timeout of its own"
     ++ lib.optional pannu.microvm.vms.agents.restartIfChanged "a pannu deploy restarts the agents VM"
     # Private keys never leave ops, not even encrypted in the repository. The Bambuddy key,
     # made outside ops, is the secret ops decrypts, with sops and its own host key.
@@ -283,24 +270,16 @@ let
       environment.harnesses != [ "claude" ]
     ) "agent-tools installs harnesses besides Claude Code"
     ++ lib.optional ops.local.agentGithub.enable "the GitHub App is enabled"
-    # Ops reaches Bambuddy on a port of pannu's that serves nothing else, and only ops may.
-    ++ lib.optional (
-      ops.local.agentVM.settings.allowedServices.bambuddy.address
-      != ops.local.agentVM.settings.network.hostAddress
-    ) "ops reaches Bambuddy somewhere other than its gateway"
-    ++ lib.optional (
-      bambuddyListeners != [ "allow ${ops.local.agentVM.settings.network.guestAddress};\ndeny all;" ]
-    ) "pannu's port for ops serves something besides Bambuddy, or lets others than ops in"
+    ++ lib.optional (bambuddyListeners != [ ]) "pannu still serves the retired ops proxy"
     ++ lib.optional (
       agents.local.agentVM.settings.allowedServices ? bambuddy
     ) "the agents VM reaches Bambuddy"
     ++ lib.optional (
       agents.systemd.services ? ops-credentials
     ) "the agents VM assembles ops credentials"
-    # Agents' volumes alone take 240 GiB, so that budget only fails if ops is counted too.
-    ++ lib.optional (
-      !overBudget (240 * 1024)
-    ) "ops' volumes are not counted against pannu's agent disk budget"
+    # Agents alone needs 240 GiB. Keep checking both sides of the budget.
+    ++ lib.optional (!overBudget (239 * 1024)) "the disk budget ignores agents' volumes"
+    ++ lib.optional (overBudget (240 * 1024)) "the disk budget still includes ops"
     ++ lib.optional (overBudget pannu.local.agentVMDiskBudgetMiB) "the agent VMs' volumes exceed pannu's agent disk budget"
     # Ops' agent checks a task before running it; agents elsewhere don't get ops' rules.
     ++ lib.optional (

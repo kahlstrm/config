@@ -10,6 +10,8 @@ let
 in
 {
   inherit network;
+  cores = 12;
+  memoryMiB = 24576;
   inherit (cache) substituter substituterHosts;
   t3Port = 3773;
   allowedServices.nix-cache = cache.service;
