@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: runner-registration
+    namespace: flux-system
+    labels:
+        reconcile.fluxcd.io/watch: Enabled
+stringData:
+    runner_repository: ENC[AES256_GCM,data:wlej/c1ov4NP2qhEhv95HtAyc8nXRbsQIg==,iv:W/UTgtRgxbLjE/EI4TMb4RU6o9Q/mbTsp3I1KqruhBQ=,tag:zC+pgLUnciCtH1ROFl+baQ==,type:str]
+    runner_key_property: ENC[AES256_GCM,data:KpzqZay9LmAZOhSVi//nFuygvQ==,iv:wHKIu3kaPm2phRnXdgkNUMzoZaaqvIfAbH6VJ4hFfTI=,tag:uL5YxYews2cMkdyi0sz9IQ==,type:str]
+    runner_registry_user: ENC[AES256_GCM,data:uCzdJAgaOQLFZZzBZBJjBp8qMWzDfA==,iv:FumsovoMEa4XdtbL3d6SX16KAmGjA5Akg4BSrwMixwA=,tag:EaObC/H05oV5ny1NefNq4w==,type:str]
+    runner_registry_token: ENC[AES256_GCM,data:YwinFmsQ3cfDaKzWX8wcSp1iJA==,iv:B2WIN+IvdJlQRSs2o//sVcxM3kcGqDIcS8npTnxM+wQ=,tag:Eyk2d5uRy+bu7grFLYLybg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBGQ2s4Q25qejRMbTF0TFhT
+            ZXR5NC9SNXBVK0dLbENUcERyeUcreXRNZ0dZClcwZjdBVkxNVUtPSGxOS3R2bVRU
+            dXZBY091Y014cmpPMnpwWW1GRHZCdW8KLS0tIDRJcFFibHFGcFpabnFSYWpjd1JR
+            YVdKNFRDdDRROWpsVEdOcFNqVGloNnMK7hy+29/8xIMsAnuT6Vay2I/I/BtyTMXt
+            VZiT23IhEHRWsPunIaaIDZ6v0nX1iJcejyT+OKiCzk2GvJHJBmxz+A==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1aqrvrftanv2n5xs9lhydcrmltm7fkecz78ncneywva9c5m759c2q0uc4y3
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBLK3dWeUoxRDBwR2RmanBr
+            U3JpRm5PUjBiQlN4TmdwemlXVGpVaHYyUWt3CnRXUDFHa0JoRlNURklMS3BJeklv
+            a2ZtL2laaFE5NWliM2owa3doYXB3MHcKLS0tIDlNdTNZeXpMQzl1UFFuOFpxQ2lK
+            TVYzdmdLQ1Fham1zcWVOc24rL0tMcDQKyc3xzoM3Z2wOOfKFb3uXrMBKOxAmSkFe
+            5BPMfjQ6VIGHsZpcl7ZRFM69rs5qL39adqUkrWoJL/jnyg0QVnNFrw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age180272we8y2gkjqj7gplv8z2a2q09qwx9v55884fplsjcxagvagvsdn089u
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-12T21:46:00Z"
+    mac: ENC[AES256_GCM,data:DHBQTtoBfFdw/W0Jw/GBHmYgb0KkRX5kRSPCw0mRQnbw30xga5eWPc4FnNdtTYod1jfeTKvvQEcP57sEgeSCFd0O26kVc4PI6s7koL1dlDfOYFTvFC/4nAnVzcw1gHcMW8vyfvcBj96QsWJSjElihBz7fMNG+SigHk6HGlSUD5w=,iv:LJkC9o4FWCZYQW1g+n7Ph95fT33ouQb7SYh01IzEDE4=,tag:n9M4qIhTmogsdAxbmKn75g==,type:str]
+    version: 3.13.3

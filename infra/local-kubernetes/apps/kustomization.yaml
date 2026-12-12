@@ -11,3 +11,4 @@ resources:
   - router-throughput
   - rustfs
   - zima-tailnet-probe
+  - runner-registration.sops.yaml

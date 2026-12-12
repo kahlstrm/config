@@ -31,7 +31,7 @@ spec:
     name: flux-system
   path: ./infra/local-kubernetes/apps/katalyst-pool/source
   prune: true
-  deletionPolicy: Orphan
+  deletionPolicy: Delete
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

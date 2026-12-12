@@ -1,0 +1,16 @@
+# Runner pool from a private repository; pinned by commit.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: private-ci
+  namespace: flux-system
+spec:
+  url: ssh://git@github.com/${runner_repository}
+  ref:
+    commit: "9c67023ac7787931a1ad70e5f25ebe34459d8b95"
+  interval: 10m
+  secretRef:
+    name: private-ci-deploy-key
+  ignore: |
+    /*
+    !/deploy/pool/
