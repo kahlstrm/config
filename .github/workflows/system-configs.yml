@@ -10,11 +10,14 @@ on:
       - lib/t3-settings.nix
       - modules/darwin/**
       - modules/home-manager/t3code.nix
+      - modules/home-manager/zsh.nix
       - modules/nixos/**
       - modules/packages.nix
       - modules/shared.nix
       - pkgs/t3code*
+      - pkgs/zsh-custom/**
       - tests/system-configs.nix
+      - tests/zsh-startup.nix
       - .github/workflows/system-configs.yml
   push:
     branches: [main]
@@ -27,11 +30,14 @@ on:
       - lib/t3-settings.nix
       - modules/darwin/**
       - modules/home-manager/t3code.nix
+      - modules/home-manager/zsh.nix
       - modules/nixos/**
       - modules/packages.nix
       - modules/shared.nix
       - pkgs/t3code*
+      - pkgs/zsh-custom/**
       - tests/system-configs.nix
+      - tests/zsh-startup.nix
       - .github/workflows/system-configs.yml
 permissions:
   contents: read
@@ -59,7 +65,7 @@ jobs:
           purge-created: 0
           purge-primary-key: never
       - name: Check non-agent system configs
-        run: nix build .#checks.x86_64-linux.system-configs --no-link -L
+        run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup --no-link -L
       - name: Keep T3 Code's build in the saved cache
         if: github.event_name == 'push'
         run: |

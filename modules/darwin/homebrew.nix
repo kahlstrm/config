@@ -1,8 +1,17 @@
 {
+  config,
   inputs,
   currentSystemUser,
   ...
 }:
+let
+  brewPrefix = config.homebrew.prefix;
+  brewRepository =
+    if brewPrefix == "/opt/homebrew" then
+      "${brewPrefix}/Library/.homebrew-is-managed-by-nix"
+    else
+      "${brewPrefix}/Homebrew/.homebrew-is-managed-by-nix";
+in
 {
   imports = [
     inputs.nix-homebrew.darwinModules.nix-homebrew
@@ -10,6 +19,8 @@
 
   nix-homebrew = {
     enable = true;
+    # Avoid forking `brew shellenv` on every zsh open (and exporting FPATH).
+    enableZshIntegration = false;
     user = currentSystemUser;
     # Detect and automatically migrate existing Homebrew installations
     autoMigrate = true;
@@ -58,4 +69,15 @@
       "wireguard" = 1451685025;
     };
   };
+
+  # Static equivalent of `brew shellenv zsh` without spawning `brew` or exporting FPATH.
+  programs.zsh.interactiveShellInit = ''
+    export HOMEBREW_PREFIX="${brewPrefix}"
+    export HOMEBREW_CELLAR="${brewPrefix}/Cellar"
+    export HOMEBREW_REPOSITORY="${brewRepository}"
+    fpath=("${brewPrefix}/share/zsh/site-functions" $fpath)
+    export PATH="${brewPrefix}/bin:${brewPrefix}/sbin''${PATH+:$PATH}"
+    [ -z "''${MANPATH-}" ] || { export MANPATH="''${MANPATH%"''${MANPATH##*[!:]}"}"; export MANPATH=":''${MANPATH#"''${MANPATH%%[!:]*}"}"; }
+    export INFOPATH="${brewPrefix}/share/info:''${INFOPATH:-}"
+  '';
 }
