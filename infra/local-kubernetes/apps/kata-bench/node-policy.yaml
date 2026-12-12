@@ -16,9 +16,9 @@ spec:
         resources: ["pods"]
   validations:
     - expression: >-
-        has(object.spec.nodeSelector) && object.spec.nodeSelector.exists(k, k == 'katalyst.build/kata') &&
-        object.spec.nodeSelector['katalyst.build/kata'] == 'true' && !has(object.spec.nodeName)
-      message: kata-bench pods must select katalyst.build/kata=true and must not set nodeName.
+        has(object.spec.nodeSelector) && object.spec.nodeSelector.exists(k, k == 'infra.kalski.xyz/kata') &&
+        object.spec.nodeSelector['infra.kalski.xyz/kata'] == 'true' && !has(object.spec.nodeName)
+      message: kata-bench pods must select infra.kalski.xyz/kata=true and must not set nodeName.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

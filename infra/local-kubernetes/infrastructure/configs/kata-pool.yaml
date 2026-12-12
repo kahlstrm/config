@@ -1,4 +1,4 @@
-# Runtime classes for the kata-pool handlers on the nodes labelled katalyst.build/kata (local-talos).
+# Runtime classes for the kata-pool handlers on the nodes labelled infra.kalski.xyz/kata (local-talos).
 # The overheads are working values, not decided.
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
@@ -11,7 +11,7 @@ overhead:
     cpu: 250m
 scheduling:
   nodeSelector:
-    katalyst.build/kata: "true"
+    infra.kalski.xyz/kata: "true"
   tolerations:
     - key: orbs.kalski.xyz/pool
       operator: Equal
@@ -29,7 +29,7 @@ overhead:
     cpu: 250m
 scheduling:
   nodeSelector:
-    katalyst.build/kata: "true"
+    infra.kalski.xyz/kata: "true"
   tolerations:
     - key: orbs.kalski.xyz/pool
       operator: Equal
@@ -47,7 +47,7 @@ overhead:
     cpu: 250m
 scheduling:
   nodeSelector:
-    katalyst.build/kata: "true"
+    infra.kalski.xyz/kata: "true"
   tolerations:
     - key: orbs.kalski.xyz/pool
       operator: Equal
