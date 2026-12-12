@@ -2,7 +2,7 @@
 # - Native NixOS netbird-combined (Management, Signal, Relay, STUN, SQLite) + static netbird-dashboard
 # - Caddy public :443 listener allows /oauth2/*, gRPC (h2c), /relay* and returns 403 on /api/*, /ws-proxy/*, /
 # - Caddy private wg-outer :8080 listener serves Dashboard and /api/* over WireGuard only (unreachable on WAN)
-# - Real `terraform apply` of infra/netbird/{main,admin,media,outputs}.tf against the live poenttoe VM
+# - Real `terraform apply` of infra/netbird/{main,admin,media,oidc,outputs}.tf against the live poenttoe VM
 # - Real NetBird peer enrollment (zima + pannu routers, admin, media) + kernel WireGuard/ACL packet verification
 # - media split DNS, pannu game ports, homelab-exit opt-in, and zima -> pannu HA failover/failback
 #   for both admin LAN routes; media forwarding blocked on both routers
@@ -21,6 +21,7 @@ let
     cp ${../infra/netbird/main.tf} "$out/main.tf"
     cp ${../infra/netbird/admin.tf} "$out/admin.tf"
     cp ${../infra/netbird/media.tf} "$out/media.tf"
+    cp ${../infra/netbird/oidc.tf} "$out/oidc.tf"
     cp ${../infra/netbird/outputs.tf} "$out/outputs.tf"
     cat > "$out/provider.tf" <<'EOF'
     terraform {
@@ -40,6 +41,13 @@ let
     provider "netbird" {
       management_url = "https://netbird-admin.kalski.xyz"
       token          = var.pat
+    }
+
+    locals {
+      netbird_oidc = {
+        google_oidc_client_id     = "test-client-id.apps.googleusercontent.com"
+        google_oidc_client_secret = "test-client-secret"
+      }
     }
     EOF
   '';
@@ -532,7 +540,7 @@ pkgs.testers.runNixOSTest {
     ).strip()
     assert code == "412", f"Expected /api/setup to return 412 after setup, got {code}"
 
-    # --- Apply real infra/netbird/{main,admin,media,outputs}.tf verbatim via OpenTofu ---
+    # --- Apply real infra/netbird/{main,admin,media,oidc,outputs}.tf verbatim via OpenTofu ---
     fake_client.succeed("cp -r ${netbirdTfSrc} /tmp/tf && chmod -R u+w /tmp/tf")
     tf_env = f"SSL_CERT_FILE=/run/netbird-test-ca.crt TF_CLI_CONFIG_FILE=${tfCliConfig} TF_VAR_pat='{pat}' TF_VAR_zima_dns_label=fake-zima"
     apply_out = fake_client.succeed(
