@@ -188,6 +188,7 @@ pkgs.runCommand "zsh-startup-tests"
       HOME="$TMPDIR/home" \
       USER="tester" \
       LOGNAME="tester" \
+      LANG="C.UTF-8" \
       TERM="xterm-256color" \
       ZDOTDIR="$TMPDIR/zdot" \
       XDG_DATA_HOME="$TMPDIR/data" \
@@ -262,16 +263,27 @@ pkgs.runCommand "zsh-startup-tests"
         fi
         [[ -n "$expanded_ps1" ]] || { echo "Expanded PS1 is empty" >&2; exit 1; }
 
+        # Clipboard helper required by git plugin (e.g. gbcopy).
+        (( $+functions[clipcopy] )) || { echo "clipcopy missing (needed by git plugin)" >&2; exit 1; }
+
         # Terminal support precmd hooks (including omz_termsupport_cwd -> omz_urlencode) run cleanly.
         (( $+functions[omz_termsupport_cwd] )) || { echo "omz_termsupport_cwd missing" >&2; exit 1; }
-        osc7_out=$(omz_termsupport_cwd 2>"$TMPDIR/termsupport.stderr")
+        if ! osc7_out=$(omz_termsupport_cwd 2>"$TMPDIR/termsupport.stderr"); then
+          echo "omz_termsupport_cwd failed:" >&2
+          cat "$TMPDIR/termsupport.stderr" >&2
+          exit 1
+        fi
         if [[ -s "$TMPDIR/termsupport.stderr" ]]; then
           echo "omz_termsupport_cwd emitted stderr:" >&2
           cat "$TMPDIR/termsupport.stderr" >&2
           exit 1
         fi
         [[ "$osc7_out" == *"file://"* ]] || { echo "omz_termsupport_cwd did not emit OSC 7 file:// URI" >&2; exit 1; }
-        omz_termsupport_precmd >/dev/null 2>"$TMPDIR/termsupport_precmd.stderr"
+        if ! omz_termsupport_precmd >/dev/null 2>"$TMPDIR/termsupport_precmd.stderr"; then
+          echo "omz_termsupport_precmd failed:" >&2
+          cat "$TMPDIR/termsupport_precmd.stderr" >&2
+          exit 1
+        fi
         if [[ -s "$TMPDIR/termsupport_precmd.stderr" ]]; then
           echo "omz_termsupport_precmd emitted stderr:" >&2
           cat "$TMPDIR/termsupport_precmd.stderr" >&2
@@ -295,6 +307,7 @@ pkgs.runCommand "zsh-startup-tests"
       HOME="$TMPDIR/home" \
       USER="tester" \
       LOGNAME="tester" \
+      LANG="C.UTF-8" \
       TERM="xterm-256color" \
       ZDOTDIR="$TMPDIR/zdot" \
       XDG_DATA_HOME="$TMPDIR/data" \

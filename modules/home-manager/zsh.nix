@@ -15,6 +15,7 @@ let
   omzLibs = [
     "spectrum.zsh"
     "functions.zsh"
+    "clipboard.zsh"
     "completion.zsh"
     "directories.zsh"
     "key-bindings.zsh"
