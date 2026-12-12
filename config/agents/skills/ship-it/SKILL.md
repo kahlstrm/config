@@ -1,11 +1,11 @@
 ---
 name: ship-it
-description: Verify with confidence-loop, watch a PR until green and approved, merge it, and monitor post-merge CI/deploy workflows until they finish. Use when the user says "ship it", "ship it with confidence", "full send", "watch and merge", or "merge and watch CI".
+description: Verify with prove-it, watch a PR until green and approved, merge it, and monitor post-merge CI/deploy workflows until they finish. Use when the user says "ship it", "ship it with confidence", "full send", "watch and merge", or "merge and watch CI".
 ---
 
 # Ship it
 
-Take the current work or PR end to end: finish, verify with `confidence-loop`, watch until green and approved, merge, and monitor post-merge CI/deploy runs.
+Take the current work or PR end to end: finish, verify with `prove-it`, watch until green and approved, merge, and monitor post-merge CI/deploy runs.
 
 ## Grant & repo precedence
 
@@ -14,7 +14,7 @@ Take the current work or PR end to end: finish, verify with `confidence-loop`, w
 
 ## 1. PR, readiness check & watch
 
-- Complete `full-stop` steps 1–4 (finish, `confidence-loop`, open/update PR via `commit-pr`, rebase and mark ready if draft). Stop without merging if `confidence-loop` ends `Not yet`.
+- Complete `full-stop` steps 1–4 (finish, `prove-it`, open/update PR via `commit-pr`, rebase and mark ready if draft). Stop without merging if `prove-it` ends `Not yet`.
 - Evaluate the **2. Merge gate** immediately before starting a watch. If the PR is already ready to merge, go straight to merging (do not call `watch_pull_request` on an already-ready PR, because existing green checks and approvals are treated as baseline and will not wake).
 - Otherwise, run `babysit-pr` with `watch_pull_request(until: "merged")` so T3 wakes the thread on checks, reviews, approvals, and conflicts until the gate passes. Apply `full-stop`'s re-verification rules to any CI fixes, review fixes, or conflict resolutions pushed during babysitting, then re-verify **2. Merge gate** on the resulting `HEAD` before merging.
 
@@ -22,7 +22,7 @@ Take the current work or PR end to end: finish, verify with `confidence-loop`, w
 
 Before watching and on each wake, check the latest `HEAD` (`pull_request_read` with `include: ["checks", "threads", "comments"]`):
 
-- `confidence-loop` verdict on the current `HEAD` is `Ship` or `Ship with caveats` (never merge on `Not yet`).
+- `prove-it` verdict on the current `HEAD` is `Ship` or `Ship with caveats` (never merge on `Not yet`).
 - All required checks have passed on the current `HEAD` (none pending or failing).
 - Automated review bots expected by the repository have finished on the current `HEAD` with each finding fixed or dismissed with a reason.
 - The host's current review decision satisfies required approvals, no reviewer is requesting changes, and no review threads remain unresolved. If the repo requires approval on the exact current `HEAD`, verify review `commit_id` via `gh api`.
