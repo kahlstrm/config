@@ -119,10 +119,7 @@ spec:
               - key: tls.key
                 path: rustfs_key.pem
 ---
-# A fixed address, because the compute runners and the self-hosted deployment's thread machines
-# resolve names only through public DNS: the endpoint is https://s3.kube.kalski.xyz:9000 with the
-# name pinned to 10.96.0.20, from the service range's static band, which automatic allocation
-# leaves alone. modules/klusse-runner's guest firewall allows the same address.
+# Keep the stable address used by the compute runners.
 apiVersion: v1
 kind: Service
 metadata:
@@ -137,9 +134,7 @@ spec:
       port: 9000
       targetPort: s3
 ---
-# Only the S3 port, only for the compute runners, this namespace (the setup Job), the
-# self-hosted deployment's workerd cluster (katalyst) and its thread machines
-# (katalyst-machines).
+# Only the compute runners and local pods use this endpoint.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -154,12 +149,6 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: compute-runners
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: katalyst
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: katalyst-machines
         - podSelector: {}
       ports:
         - protocol: TCP

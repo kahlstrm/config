@@ -1,25 +1,5 @@
-# The self-hosted Katalyst deployment and machine providers, after the apps layer (rustfs) and
-# outside it: each stays unready until its secrets and images exist, and nothing waits on them,
-# so the other layers stay healthy.
-#
-# Generic bases and opt-in components come from KatalystSoftware/katalyst's deploy/kubernetes/:
-#   - katalyst-deploy (pinned commit) for stable self-hosted control plane and machines
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
-metadata:
-  name: katalyst-deploy
-  namespace: flux-system
-spec:
-  url: ssh://git@github.com/KatalystSoftware/katalyst
-  ref:
-    commit: "5b76eb7f21aba7c30b5c98fb9bc1c29977cc6a5e"
-  interval: 10m
-  secretRef:
-    name: katalyst-deploy-key
-  ignore: |
-    /*
-    !/deploy/kubernetes/
----
+# Reconcile the existing inventories to isolated namespaces.
+# Removing the Flux objects directly would orphan the old Deployments.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -61,64 +41,16 @@ metadata:
   name: katalyst-control-plane
   namespace: flux-system
 spec:
-  dependsOn:
-    - name: katalyst
-    - name: katalyst-pool-source
   interval: 1h
   retryInterval: 2m
   timeout: 10m
   sourceRef:
     kind: GitRepository
-    name: katalyst-deploy
-  path: ./deploy/kubernetes/control-plane
+    name: flux-system
+  path: ./infra/local-kubernetes/infrastructure/retired
   targetNamespace: katalyst
-  components:
-    - ../components/control-plane-netpol
-    - ../components/private-registry
-  images:
-    - name: ghcr.io/katalystsoftware/katalyst-control-plane
-      newTag: 0.757.0
-      digest: sha256:d4c408952b04aff3cd512bff741110c2a667a095871a1b83f25527ad43941ce5
   prune: true
   deletionPolicy: Orphan
-  patches:
-    - target:
-        kind: Deployment
-        name: katalyst-control-plane
-      patch: |
-        apiVersion: apps/v1
-        kind: Deployment
-        metadata:
-          name: katalyst-control-plane
-        spec:
-          replicas: 1
-          template:
-            spec:
-              affinity:
-                nodeAffinity:
-                  requiredDuringSchedulingIgnoredDuringExecution:
-                    nodeSelectorTerms:
-                      - matchExpressions:
-                          - key: kubernetes.io/hostname
-                            operator: In
-                            values: [w1]
-              # Public resolvers don't know the S3 name; rustfs's Service has this fixed address.
-              hostAliases:
-                - ip: 10.96.0.20
-                  hostnames: [s3.kube.kalski.xyz]
-              containers:
-                - name: workerd
-                  env:
-                    - name: AWS_ACCESS_KEY_ID
-                      valueFrom:
-                        secretKeyRef:
-                          name: katalyst-fleet-node
-                          key: access-key
-                    - name: AWS_SECRET_ACCESS_KEY
-                      valueFrom:
-                        secretKeyRef:
-                          name: katalyst-fleet-node
-                          key: secret-key
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -162,41 +94,14 @@ metadata:
   name: katalyst-machines-base
   namespace: flux-system
 spec:
-  dependsOn:
-    - name: katalyst-machines
-    - name: katalyst-pool-source
   interval: 1h
   retryInterval: 2m
-  timeout: 5m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
-    name: katalyst-deploy
-  path: ./deploy/kubernetes/provider
+    name: flux-system
+  path: ./infra/local-kubernetes/infrastructure/retired
   targetNamespace: katalyst-machines
-  components:
-    - ../components/network-policy
-    - ../components/userns
-    - ../components/private-registry
-  images:
-    - name: ghcr.io/katalystsoftware/katalyst-dispatcher
-      newTag: 0.714.0
-      digest: sha256:ddd2c2d47754d51e83f0e4198411bd47e782174d48f335462e29cc08fae604c1
   prune: true
   deletionPolicy: Orphan
-  patches:
-    - target:
-        kind: Deployment
-        name: katalyst-provider
-      patch: |
-        apiVersion: apps/v1
-        kind: Deployment
-        metadata:
-          name: katalyst-provider
-        spec:
-          template:
-            spec:
-              # Cluster DNS: the dispatcher reaches the API at kubernetes.default.svc.
-              hostAliases:
-                - ip: 10.96.0.21
-                  hostnames: [katalyst.kube.kalski.xyz]
   wait: true
