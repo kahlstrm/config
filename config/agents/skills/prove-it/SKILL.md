@@ -1,9 +1,9 @@
 ---
-name: confidence-loop
-description: Iteratively raise confidence in a change by closing verification gaps and running a risk-gated counter-review, then report with the confidence skill. Use before opening a PR, or when the user says "confidence loop", "verify and review", or asks to raise confidence in changes.
+name: prove-it
+description: Prove a change through direct evidence by closing verification gaps and running a risk-gated counter-review, then report with the confidence skill. Use before opening a PR, or when the user says "prove it", "build confidence", "raise confidence", or "verify and review".
 ---
 
-# confidence-loop
+# Prove it
 
 Raise confidence in the current change through direct evidence and a bounded cross-model skeptic check. You own the change, its proof, and its diff size — the goal is honest, evidence-backed confidence, not chasing a reviewer's `APPROVE`.
 
@@ -15,14 +15,14 @@ Find base after `git fetch origin`: for a PR, `git merge-base HEAD origin/<baseR
 
 Draft an initial `confidence` claim list (intended behaviors, diff risks, environment assumptions) rated honestly by current-session evidence (`Verified live` > `Tested` > `Reasoned` > `Unverified`; evidence from an earlier SHA or run counts as `Reasoned`).
 
-## 2. Self-verification loop (up to 3 passes)
+## 2. Self-verification (up to 3 passes)
 
 Focus on the weakest practical gap first:
 
 - **Close closeable gaps:** run covering builds/linters/tests, reproduce failures and verify fixes, add a focused test when behavior lacks coverage, or exercise UI/runtime paths live. Green mocked tests alone do not prove user-facing behavior.
 - **Fix real issues cleanly:** apply the smallest fix (prefer deleting/narrowing over defensive bloat or bespoke guards), downgrade evidence on modified code back to `Reasoned`, and re-verify.
-- **Don't spin on irreducible gaps:** if a claim genuinely cannot be verified locally (prod/deploy-only, CI-only platform, missing credentials), record it as an explicit caveat instead of looping.
-- Stop early once no practical local gap remains, or at 3 passes.
+- **Don't spin on irreducible gaps:** if a claim genuinely cannot be verified locally (prod/deploy-only, CI-only platform, missing credentials), record it as an explicit caveat instead of spinning.
+- Stop early once no practical local gap remains, a pass produces no net confidence gain, or at 3 passes.
 
 ## 3. Risk-gated counter-review (single pass)
 
