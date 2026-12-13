@@ -149,8 +149,8 @@ Compare a queue's indexes across the two samples to see where the requests stopp
 Then restart with `systemctl restart microvm@$vm`. Stopping a hung guest can take
 the full stop timeout before systemd kills QEMU.
 
-### Guest resources and retained storage
+### Guest resources
 
 Pannu runs the agents VM with 12 vCPUs and 24 GiB of RAM. The host allows
 another 2 GiB for QEMU overhead. The 240 GiB disk budget covers the active
-guest only. Preserve the retired guest's disks offline.
+guest only.

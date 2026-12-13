@@ -1,12 +1,7 @@
-# GCP resources that other layers depend on but cannot manage themselves: the
-# Terraform state bucket and the ops VM's service account with its grants. Only
-# the operator applies this layer; ops-terraform must never be able to widen its
-# own access. The account's key is uploaded from ops' own certificate (see
-# modules/agent-ops/default.nix) and stays outside Terraform.
+# A maintainer manages the state bucket and project-wide grants from this layer.
 locals {
   project      = "infra-464520"
   state_bucket = "terraform-state-1751317459"
-  ops_member   = "serviceAccount:${google_service_account.ops_terraform.email}"
 }
 
 resource "google_storage_bucket" "state" {

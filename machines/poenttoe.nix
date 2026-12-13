@@ -16,7 +16,6 @@ in
     ./hardware/poenttoe.nix
     ../modules/headscale
     ../modules/netbird-server
-    ../modules/ops-deploy.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix
   ];
@@ -107,7 +106,6 @@ in
       allowedIPs = [ "10.255.254.1/32" ];
     };
   };
-  local.opsDeploy.enable = true;
 
   # Match infected config defaults
   boot.tmp.cleanOnBoot = true;

@@ -6,17 +6,13 @@ Project-level GCP resources the other layers depend on but cannot manage themsel
   Secret Manager and IAM;
 - the Terraform state bucket `terraform-state-1751317459`, with uniform
   bucket-level access and the project members' legacy bucket and object roles;
-- the ops VM's `ops-terraform` service account, its custom roles
-  `terraformStateLister` and `secretMetadataAdmin`, and its grants on the state
-  bucket, the project and the `local-kubernetes` secret;
+- the shared `terraformStateLister` role;
 - the state bucket's 30-day soft delete, on top of its versioning;
 - the cluster backup job's read access to the state bucket, and nothing else, through
   its own provider in the cluster's workload identity pool (`backup.tf`,
   [docs/backups.md](../../docs/backups.md));
 - the cluster External Secrets Operator's read access to `local-kubernetes`,
-  through the workload identity pool that `local-talos` manages. It lives here so
-  that `ops-terraform` needs no `setIamPolicy` on the secret, which would let it
-  grant itself read access;
+  through the workload identity pool that `local-talos` manages;
 - one service account per layer that pannu's `infra-apply` units plan and apply
   (`modules/infra-apply`), named `infra-<layer>`, with only that layer's grants.
   `infra-local-networking` reads and writes `local-networking` state and reads
@@ -28,14 +24,12 @@ Every GCP API enablement and IAM change made for these belongs here, not only in
 ## Operator only
 
 Only the operator applies this layer, from their own machine and with their own
-credentials, never from the ops VM. The layer grants `ops-terraform`'s own
-permissions, so applying it from ops would let ops widen its own access. The ops
-VM's account can neither read this layer's state nor change its own grants.
+credentials.
 
 ## Not managed here
 
 The service accounts' keys are uploaded from certificates generated where they
-are used (see `modules/agent-ops/default.nix` and `modules/infra-apply`).
+are used (see `modules/infra-apply`).
 They change whenever those keys are regenerated, so they stay outside Terraform.
 
 ## Notes

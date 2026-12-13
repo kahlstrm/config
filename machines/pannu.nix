@@ -86,7 +86,7 @@ in
     authorizedKeys = sshKeys.builders.pannu;
   };
 
-  # Keep the generic VM template from starting the retired guest on its retained disks.
+  # Keep the generic VM template from starting the retired guest.
   systemd.units."microvm@ops.service".enable = false;
   local.agentVMs =
     let
@@ -125,7 +125,7 @@ in
     min-free = 20 * 1024 * 1024 * 1024;
     max-free = 60 * 1024 * 1024 * 1024;
   };
-  # Only the active guest counts toward the budget. Retain the offline ops disks.
+  # Only the active guest counts toward the budget.
   local.agentVMDiskBudgetMiB = 240 * 1024;
   systemd.services."microvm@agents".unitConfig.RequiresMountsFor = [ "/mnt/agents" ];
   systemd.services."microvm@agents".requires = [ "agent-storage.service" ];

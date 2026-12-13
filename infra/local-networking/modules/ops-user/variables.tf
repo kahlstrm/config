@@ -1,10 +1,5 @@
-variable "address" {
-  description = "Source address the ops user may log in from: the host that masquerades the ops VM."
-  type        = string
-}
-
 variable "poe_cycle_ports" {
-  description = "PoE-out ports ops may power-cycle; each gets a script named after the port."
+  description = "PoE-out ports with one power-cycle script per port."
   type        = list(string)
 }
 
