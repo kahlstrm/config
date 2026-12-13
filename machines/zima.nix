@@ -22,7 +22,6 @@ in
   imports = [
     # Include the results of the hardware scan.
     ./hardware/zima.nix
-    ../modules/ops-deploy.nix
     ../modules/amp-runner.nix
     ../modules/state-snapshot.nix
     ../modules/backup.nix
@@ -60,7 +59,6 @@ in
 
   # OpenSSH for remote administration
   services.openssh.enable = true;
-  local.opsDeploy.enable = true;
   # Jellyfin's and Seerr's state before a one-way migration, such as Jellyfin's database
   # upgrades. Both directories are their own subvolumes, converted as modules/state-snapshot.nix
   # describes, so snapshots never pin deleted media.

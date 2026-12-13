@@ -1,5 +1,5 @@
 # APIs the other layers use with this project as their quota project. Calls made
-# with a project's own service account, such as ops-terraform's, bill to this
+# with a project's own service account bill to this
 # project, so their APIs must be enabled here. disable_on_destroy is off so that
 # removing a resource from Terraform never switches an API off under a running layer.
 locals {

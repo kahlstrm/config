@@ -2,8 +2,7 @@
 # reads the state bucket, which holds the Talos machine secrets, and encrypts it to the
 # offline recovery key before it leaves the pod. It reads nothing else: Secret Manager's
 # provider tokens are minted again instead. The grants live in this layer, which only the
-# operator applies, rather than in local-talos with the pool, where ops-terraform could
-# widen them.
+# operator applies.
 #
 # The provider trusts the cluster's service-account tokens the way local-talos' provider for
 # External Secrets does, but for the backup job's service account alone.

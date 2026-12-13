@@ -1,5 +1,5 @@
 # Every output is sensitive, so plans and applies print none of them. Their
-# consumers read them on purpose: local-talos through remote state, ops from the state object.
+# The local-talos layer reads these values through remote state.
 output "k8s_controlplanes" {
   description = "Kubernetes control plane nodes"
   value = { for hostname, config in local.k8s_control_plane_nodes : hostname => {
@@ -74,18 +74,4 @@ output "wireguard_breakglass_conf" {
   description = "Complete WireGuard client configuration for the break-glass admin peer"
   value       = module.wireguard.breakglass_client_conf
   sensitive   = true
-}
-
-# The ops VM's kuberack REST password. ops-routeros on ops reads it with ops' GCP key, which
-# reads this layer's state for local-talos' remote state anyway.
-output "ops_routeros_password" {
-  value     = module.ops_kuberack.password
-  sensitive = true
-}
-
-# Home Assistant's long-lived token from this layer's secret, for ops-home-assistant on ops.
-# The secret's data source already keeps it in this state, which ops reads; null without one.
-output "ops_home_assistant_token" {
-  value     = try(local.config["home_assistant"]["token"], null)
-  sensitive = true
 }

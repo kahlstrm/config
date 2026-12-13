@@ -15,7 +15,7 @@ Shared terms used across `~/config` (NixOS/Darwin configurations, `infra/`, and 
 ## Agent infrastructure
 
 - **Agents VM:** The persistent MicroVM on `pannu` (`machines/agents.nix`) running T3 Code.
-- **Ops VM:** The retired infrastructure VM whose disks remain offline on `pannu`.
+- **Ops VM:** The retired infrastructure VM on `pannu`.
 
 ## Networking and VPN
 

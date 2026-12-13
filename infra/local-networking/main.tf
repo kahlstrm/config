@@ -265,8 +265,6 @@ module "ops_kuberack" {
   providers = {
     routeros = routeros.kuberack
   }
-  # pannu masquerades the ops VM's traffic to the LAN.
-  address = "${local.stationary_lan_static_leases_and_records["p.kalski.xyz"].ip}/32"
   # Every PoE-out port: what is plugged in where is not something the router can vouch for.
   poe_cycle_ports = [for n in range(1, local.kuberack.poe_out_ports + 1) : "ether${n}"]
 }

@@ -193,11 +193,7 @@ let
       let
         machine = inputs.self.nixosConfigurations.${name}.config;
       in
-      lib.optional (!machine.local.opsDeploy.enable) "${name} has no ops-deploy account"
-      ++ lib.optional (
-        machine.local.agentEnvironment.deploy.configuration != name
-      ) "${name}'s ops-deploy deploys another configuration"
-      ++ lib.optional (machine.local.opsDeploy.restartableVMs != [ ]) "ops may restart units on ${name}"
+      lib.optional (machine.users.users ? ops-deploy) "${name} still accepts the retired deploy key"
     ) (lib.remove "pannu" (lib.attrNames opsSettings.deployTargets))
     ++ lib.optional (lib.any (lib.hasInfix "restart") allow) "an allow rule restarts a VM without approval"
     ++ lib.optional pannu.microvm.vms.agents.restartIfChanged "a pannu deploy restarts the agents VM"

@@ -41,9 +41,7 @@ resource "google_iam_workload_identity_pool_provider" "kubernetes" {
   }
 }
 
-# External Secrets' read access to the secret is granted in gcp-project, which only a
-# maintainer applies, so the ops account that applies this layer can't change the secret's
-# IAM policy. This layer forgets the grant without revoking it.
+# The project layer manages this grant. Forget it here without revoking it.
 removed {
   from = google_secret_manager_secret_iam_member.external_secrets
 
