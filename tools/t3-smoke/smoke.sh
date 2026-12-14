@@ -57,7 +57,8 @@ for check in "${checks[@]}"; do
   reply=$(timeout "$turn_timeout" "$t3" thread start --base-dir "$work/home" --provider "$provider" --model "$model" --wait . \
     "Call the t3_thread_list tool (load it first if your tools are deferred), then reply with exactly: OK <number of threads it returned>" 2>&1) || status=$?
   answer=$(tail -1 <<<"$reply")
-  if [ "$status" -eq 0 ] && [ "$answer" = "OK $expected" ]; then
+  # Global agent instructions can append a summary line, so accept the answer on any line.
+  if [ "$status" -eq 0 ] && grep -qx "OK $expected" <<<"$reply"; then
     echo "ok   $provider/$model in $((SECONDS - started))s"
   else
     failed=1
