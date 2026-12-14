@@ -29,6 +29,7 @@ locals {
     transit_ipv6      = local.transit_network.stationary_ipv6
     transit_interface = local.transit_network.stationary_interface
     enable_cake       = true
+    cake_disabled     = true
     cake_down_mbps    = 500
     cake_up_mbps      = 50
     # The ISP's CMTS advertises itself as our v6 router and delegates a /56, but never
@@ -53,6 +54,7 @@ locals {
     wan_interface     = "ether8"
     poe_out_ports     = 8 # RB5009UPr+S+: ether1-ether8 can each power a device
     enable_cake       = true
+    cake_disabled     = true
     enable_ipv6       = false
     ipv6_prefix_hint  = "::/56"
     netwatch_targets = {

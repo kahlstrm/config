@@ -21,6 +21,7 @@ module "rb5009" {
   dns_a_records     = var.config.dns_a_records
   wan_interface     = var.config.wan_interface
   enable_cake       = var.config.enable_cake
+  cake_disabled     = var.config.cake_disabled
   enable_ipv6       = var.config.enable_ipv6
   ipv6_prefix_hint  = var.config.ipv6_prefix_hint
   netwatch_targets  = var.config.netwatch_targets
