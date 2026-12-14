@@ -102,6 +102,7 @@ module "stationary" {
     dns_a_records    = local.dns_a_record
     wan_interface    = local.stationary.wan_interface
     enable_cake      = local.stationary.enable_cake
+    cake_disabled    = local.stationary.cake_disabled
     cake_down_mbps   = local.stationary.cake_down_mbps
     cake_up_mbps     = local.stationary.cake_up_mbps
     enable_ipv6      = local.stationary.enable_ipv6
@@ -176,6 +177,7 @@ module "kuberack" {
     dns_a_records     = local.dns_a_record
     wan_interface     = local.bootstrap_configs.kuberack.wan_interface
     enable_cake       = local.kuberack.enable_cake
+    cake_disabled     = local.kuberack.cake_disabled
     enable_ipv6       = local.kuberack.enable_ipv6
     ipv6_prefix_hint  = local.kuberack.ipv6_prefix_hint
     netwatch_targets  = local.kuberack.netwatch_targets
