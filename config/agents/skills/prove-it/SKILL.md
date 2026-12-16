@@ -24,17 +24,20 @@ Focus on the weakest practical gap first:
 - **Don't spin on irreducible gaps:** if a claim genuinely cannot be verified locally (prod/deploy-only, CI-only platform, missing credentials), record it as an explicit caveat instead of spinning.
 - Stop early once no practical local gap remains, a pass produces no net confidence gain, or at 3 passes.
 
-## 3. Risk-gated counter-review (single pass)
+## 3. Risk-gated counter-review (1 pass; hard cap 2 lifetime)
 
 - **Skip** on trivial/low-risk diffs (docs, formatting, mechanical tweaks with green checks) and record `skipped (trivial)`.
-- **Run once** on behavior, infra, or non-trivial changes to catch author blind spots, inflated evidence tiers, and realistic bugs.
+- **Hard lifetime cap:** run **1 pass** by default on behavior, infra, or non-trivial changes to catch author blind spots, inflated evidence tiers, and realistic bugs. Run **at most 2 passes total across the lifetime of the task/PR** (counting every pass across `prove-it`, `commit-pr`, `full-stop`, `ship-it`, CI/review fixes, and rebases) — **never run a 3rd pass**, even if later fixes touch high-risk code.
 - **Model & effort** (never hardcode a version; use a user-named model if given):
   - **Routine (default):** latest Sol (`gpt-*-sol`) at `medium`.
-  - **High-risk/complex:** latest Astra (`gpt-*-astra`) at `medium` (`high` only if asked) — only for auth/access-control/firewall/sandbox enforcement, crypto/secrets, irreversible data mutation/deletion, concurrency/distributed state, or large multi-module refactors.
+  - **High-risk/complex:** latest Astra (`gpt-*-astra`) at `medium` — only for auth/access-control/firewall/sandbox enforcement, crypto/secrets, irreversible data mutation/deletion, concurrency/distributed state, or large multi-module refactors.
+  - **No effort escalation:** keep `medium` reasoning effort on every pass unless the user explicitly asks for `high` (never self-escalate to `high` on a 2nd pass or after findings).
 - **Dispatch:**
-  - In T3: call `orchestrator_capabilities`, pick latest Sol or Astra, and run one `delegate_task` (`role: "review"`, `mode: "async"`, effort in `target.options.reasoningEffort`, fresh `clientRequestId`). Do not edit scoped files while it runs, poll, or spawn a second reviewer.
+  - **Check prior count first:** before every dispatch, count all counter-review passes already run for this task/PR (from thread history, callers, or handoffs, and include the count such as `1/2` or `2/2` in status/handoffs). With `0` run: run pass 1. With `1` run: dispatch pass 2 only if a fix modified high-risk code; otherwise refresh local evidence only. With `2` run: never dispatch — refresh local evidence only.
+  - In T3: call `orchestrator_capabilities`, pick latest Sol or Astra, and run one `delegate_task` (`role: "review"`, `mode: "async"`, effort in `target.options.reasoningEffort`, fresh `clientRequestId`). Do not edit scoped files while it runs, poll, or spawn a parallel/duplicate reviewer.
   - Outside T3: use a native Sol/Astra subagent or read-only local `codex`.
   - **Unavailable / error:** cancel if hung and record the caveat instead of blocking. In T3, report the unavailable reviewer and use a self-check only (never substitute another model, native subagent, or CLI); outside T3, fall back (`codex review` → read-only reviewer subagent → self-check).
+- **Brief discipline (no drift):** send the template below verbatim (filling only the `<...>` fields and, on a 2nd pass, naming the high-risk area modified). Do **not** rewrite it into a "strict", "adversarial", or fuzzing prompt, and do **not** ask the reviewer to invent repro tests or hunt theoretical edge cases.
 
 Counter-review brief (self-contained; T3 children receive no history):
 
@@ -54,12 +57,14 @@ synthetic edge cases, or defensive bloat; skip style unless it hides a bug.
 Reply concisely: id, kind (missing-claim | overclaim | bug), file:line, evidence, smallest fix/check.
 ```
 
-**Answer findings locally (no approval ping-pong):** Judge every item yourself. Fix real bugs or run missing checks locally (re-running affected checks and trimming any diff bloat); dismiss synthetic, out-of-scope, or convention-breaking items with concrete reasons. Do **not** loop back just to earn `APPROVE` — run a second counter-review pass only if a fix itself modifies high-risk code.
+**Answer findings locally (no approval ping-pong):** Judge every item yourself. Fix real bugs or run missing checks locally (re-running affected checks and trimming any diff bloat); dismiss synthetic, out-of-scope, or convention-breaking items with concrete reasons. Recurring findings in the same area signal a need to **simplify the design or ask the user**, not to stack defensive state or patches.
+
+**Re-run & stop rule:** Do **not** loop back just to earn `APPROVE`. Only if a fix modifies high-risk code **and** fewer than 2 counter-review passes have run across the entire task/PR may you run **one final 2nd pass**. Never start a 3rd pass. If the 2nd pass still surfaces real high-risk issues, apply only small, clean local fixes (if clear), set the verdict to **`Not yet`** (mandatory handoff — even if the local fix passes checks, because no 3rd counter-review is allowed), and **stop to ask the user or hand back** rather than spawning pass 3+ or layering more defensive state.
 
 ## 4. Report & verdict
 
 - **In chat:** finish by running the `confidence` skill on the final diff/SHA (with its `html_render` visual when available, verdict, and gaps). When invoked by `full-stop` or `ship-it` and continuing to watch or merge, defer the `html_render` visual to the caller's final report (still render it here when stopping on `Not yet`).
-- **Verdict handling:** `Ship` and `Ship with caveats` may proceed to PR/merge; `Not yet` (unfixed bug, failing check, or unresolved major gap) stops before opening a PR or merging (open a draft PR only if explicitly asked).
+- **Verdict handling:** `Ship` and `Ship with caveats` may proceed to PR/merge; `Not yet` (unfixed bug, failing check, unresolved major gap, or mandatory handoff when pass 2 surfaces real high-risk issues) stops before opening a PR or merging (open a draft PR only if explicitly asked).
 - **In PR descriptions:** add a 1–2 line summary:
   - `Confidence: Ship. Counter-review: <model | skipped (trivial)>.`
   - `Confidence: Ship with caveats (<brief gaps>). Counter-review: <model | fallback (<method>) | skipped (<reason>)>.`
