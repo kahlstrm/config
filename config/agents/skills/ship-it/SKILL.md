@@ -16,13 +16,13 @@ Take the current work or PR end to end: finish, verify with `prove-it`, watch un
 
 - Complete `full-stop` steps 1–4 (finish, `prove-it`, open/update PR via `commit-pr`, rebase and mark ready if draft). Stop without merging if `prove-it` ends `Not yet`.
 - Evaluate the **2. Merge gate** immediately before starting a watch. If the PR is already ready to merge, go straight to merging (do not call `watch_pull_request` on an already-ready PR, because existing green checks and approvals are treated as baseline and will not wake).
-- Otherwise, run `babysit-pr` with `watch_pull_request(until: "merged")` so T3 wakes the thread on checks, reviews, approvals, and conflicts until the gate passes. Apply `full-stop`'s re-verification rules to any CI fixes, review fixes, or conflict resolutions pushed during babysitting, then re-verify **2. Merge gate** on the resulting `HEAD` before merging.
+- Otherwise, run `babysit-pr` with `watch_pull_request(until: "merged")` so T3 wakes the thread on checks, reviews, approvals, and conflicts until the gate passes. Apply `full-stop`'s re-verification rules (including `prove-it`'s hard 2-pass lifetime counter-review cap — never run a 3rd counter-review) to any CI fixes, review fixes, or conflict resolutions pushed during babysitting, then re-verify **2. Merge gate** on the resulting `HEAD` before merging.
 
 ## 2. Merge gate
 
 Before watching and on each wake, check the latest `HEAD` (`pull_request_read` with `include: ["checks", "threads", "comments"]`):
 
-- `prove-it` verdict on the current `HEAD` is `Ship` or `Ship with caveats` (never merge on `Not yet`).
+- `prove-it` verdict on the current `HEAD` is `Ship` or `Ship with caveats` (refreshed locally after late fixes without exceeding `prove-it`'s 2-pass lifetime counter-review cap; never merge on `Not yet`).
 - All required checks have passed on the current `HEAD` (none pending or failing).
 - Automated review bots expected by the repository have finished on the current `HEAD` with each finding fixed or dismissed with a reason.
 - The host's current review decision satisfies required approvals, no reviewer is requesting changes, and no review threads remain unresolved. If the repo requires approval on the exact current `HEAD`, verify review `commit_id` via `gh api`.
