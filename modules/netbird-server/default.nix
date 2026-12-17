@@ -125,6 +125,12 @@ in
       default = false;
       description = "Disable automatic GeoLite2 database download (set true in offline VM tests).";
     };
+
+    localAuthDisabled = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Disable local email/password login in Dex (enable only after an external IdP exists in SQLite).";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -210,6 +216,7 @@ in
           auth:
             issuer: "https://${cfg.domain}/oauth2"
             signKeyRefreshEnabled: true
+            localAuthDisabled: ${lib.boolToString cfg.localAuthDisabled}
             dashboardRedirectURIs:
               - "https://${cfg.adminDomain}/nb-auth"
               - "https://${cfg.adminDomain}/nb-silent-auth"

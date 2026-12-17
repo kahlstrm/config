@@ -44,6 +44,7 @@ resource "netbird_account_settings" "default" {
   groups_propagation_enabled          = true
   regular_users_view_blocked          = true
   routing_peer_dns_resolution_enabled = false
+  user_approval_required              = true
 }
 
 resource "netbird_group" "router" {
