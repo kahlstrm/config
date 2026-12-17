@@ -35,6 +35,7 @@ in
 
   local.netbirdServer = {
     enable = true;
+    localAuthDisabled = true;
     adminAcmeEnvironmentFile = lib.mkIf hasCloudflareEnv config.sops.secrets."cloudflare-env".path;
   };
 
