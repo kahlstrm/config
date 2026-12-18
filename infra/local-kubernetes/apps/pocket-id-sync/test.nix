@@ -1,4 +1,4 @@
-{ pkgs }:
+{ pkgs, pocket-id }:
 let
   inherit (pkgs) lib;
   deployedVersion = lib.head (
@@ -63,14 +63,15 @@ let
   '';
 in
 assert lib.assertMsg (
-  lib.versions.majorMinor pkgs.pocket-id.version == deployedVersion
-) "nixpkgs has Pocket ID ${pkgs.pocket-id.version}, but the cluster runs ${deployedVersion}";
+  lib.versions.majorMinor pocket-id.version == deployedVersion
+) "The test uses Pocket ID ${pocket-id.version}, but the cluster runs ${deployedVersion}";
 {
   name = "pocket-id-sync";
 
   nodes.machine = {
     services.pocket-id = {
       enable = true;
+      package = pocket-id;
       settings.APP_URL = "http://localhost:1411";
       credentials = {
         ENCRYPTION_KEY = pkgs.writeText "pocket-id-encryption-key" "SUeAyRRFZ1uf03ClOE+o++BVENSE/Ptb9YFRF2Sk+zM=";

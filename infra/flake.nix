@@ -3,6 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Keep the sync test on the cluster's Pocket ID release.
+    nixpkgs-pocket-id.url = "github:NixOS/nixpkgs/fe13242281a67641c0102cdb1087f0ebe586c7df";
     flake-utils.url = "github:numtide/flake-utils";
     # U-Boot for the Pi 5 installer: RP1/NVMe support and JetKVM USB fixes,
     # pinned to the build verified on c1 (rpi5-installer/verified-boot.sha256).
@@ -13,6 +15,7 @@
     {
       self,
       nixpkgs,
+      nixpkgs-pocket-id,
       flake-utils,
       u-boot,
       ...
@@ -39,7 +42,6 @@
           jq
           kubectl
           kustomize
-          netcat-openbsd
           talosctl
           terraform
           util-linux
@@ -172,7 +174,10 @@
                 touch $out
               '';
           pocket-id-sync = pkgs.testers.runNixOSTest (
-            import ./local-kubernetes/apps/pocket-id-sync/test.nix { inherit pkgs; }
+            import ./local-kubernetes/apps/pocket-id-sync/test.nix {
+              inherit pkgs;
+              inherit (nixpkgs-pocket-id.legacyPackages.${system}) pocket-id;
+            }
           );
           # promtool reads plain rule files, so each PrometheusRule's spec is extracted
           # to rules/<metadata.name>.yaml for the tests to load.
@@ -197,7 +202,11 @@
         devShells.default = import ./shell.nix { inherit pkgs; };
         # Tools for the Cilium cutover window (kubectl, talosctl, terraform, hubble, cni-pods).
         devShells.cutover = pkgs.mkShellNoCC {
-          packages = cutoverTools ++ [ self.packages.${system}.cni-pods ];
+          packages =
+            cutoverTools
+            ++ [ self.packages.${system}.cni-pods ]
+            # macOS provides nc.
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.netcat-openbsd;
         };
         devShells.kubernetes = pkgs.mkShellNoCC {
           packages = with pkgs; [
