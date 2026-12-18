@@ -116,6 +116,36 @@ in
   services.orca.enable = false;
 
   programs.alvr.enable = true;
+  # ALVR pins FFmpeg 6.0. Backport SVT-AV1 end-of-stream handling and
+  # retain the compatibility and subtitle fixes dropped in nixpkgs 6.1.7.
+  programs.alvr.package = pkgs.alvr.override {
+    ffmpeg-alvr = pkgs.alvr.ffmpeg-alvr.overrideAttrs (old: {
+      patches =
+        old.patches
+        ++ lib.optionals (old.version == "6.0") [
+          (pkgs.fetchpatch2 {
+            name = "svt-av1-eos.patch";
+            url = "https://github.com/FFmpeg/FFmpeg/commit/69dd1ce610fcffec453a0663c613c9b13165fd9e.patch";
+            hash = "sha256-TlGRFubXFy7rgJmZVyQXsY/WItpWnnr2Fgm6hSyrpog=";
+          })
+          (pkgs.fetchpatch2 {
+            name = "unbreak-svt-av1-3.0.0.patch";
+            url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/d1ed5c06e3edc5f2b5f3664c80121fa55b0baa95";
+            hash = "sha256-2NVkIhQVS1UQJVYuDdeH+ZvWYKVbtwW9Myu5gx7JnbA=";
+          })
+          (pkgs.fetchpatch2 {
+            name = "svt-av1-4.0.0-compat.patch";
+            url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/a5d4c398b411a00ac09d8fe3b66117222323844c";
+            hash = "sha256-peIXXU5+5DRQc3Xdpz5V+xIN7Vohs0Dlal6mHiMryXc=";
+          })
+          (pkgs.fetchpatch2 {
+            name = "dvdsubenc-byte-alignment.patch";
+            url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/8702f12c9daa199cc4d7c17164b13c3cdcdc2436";
+            hash = "sha256-TxBJ8tZUILIbfcpt8PnRYj5uVFO3ZYafOx7PiV3fiuU=";
+          })
+        ];
+    });
+  };
   programs.alvr.openFirewall = true;
   # doesn't build with 6.15 kernel currently, and not in use
   # hardware.xone.enable = true;
