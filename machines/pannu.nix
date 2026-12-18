@@ -125,6 +125,23 @@ in
     min-free = 20 * 1024 * 1024 * 1024;
     max-free = 60 * 1024 * 1024 * 1024;
   };
+  systemd.services.docker-image-prune = {
+    description = "Prune dangling Docker images created over 30 days ago";
+    requires = [ "docker.service" ];
+    after = [ "docker.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${lib.getExe config.virtualisation.docker.package} image prune --force --filter until=720h";
+    };
+  };
+  systemd.timers.docker-image-prune = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "weekly";
+      Persistent = true;
+    };
+  };
+
   # Only the active guest counts toward the budget.
   local.agentVMDiskBudgetMiB = 240 * 1024;
   systemd.services."microvm@agents".unitConfig.RequiresMountsFor = [ "/mnt/agents" ];
