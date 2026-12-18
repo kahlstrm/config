@@ -229,15 +229,6 @@ in
   #   home = "/var/lib/ollama";
   # };
 
-  # services.open-webui = {
-  #   enable = true;
-  #   host = "0.0.0.0";
-  #   openFirewall = true;
-  #   environment = {
-  #     OLLAMA_API_BASE_URL = "http://127.0.0.1:11434";
-  #   };
-  # };
-
   sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
     sopsFile = cloudflareEnvPath;
     format = "binary";
@@ -271,15 +262,6 @@ in
     recommendedTlsSettings = true;
 
     virtualHosts = {
-      "owui.p.kalski.xyz" = {
-        locations."/" = {
-          proxyPass = "http://127.0.0.1:8080";
-          proxyWebsockets = true;
-        };
-        forceSSL = true;
-        useACMEHost = "p.kalski.xyz";
-      };
-
       "ollama.p.kalski.xyz" = {
         locations."/" = {
           proxyPass = "http://127.0.0.1:11434";
@@ -299,6 +281,8 @@ in
       };
 
       "p.kalski.xyz" = {
+        # Send unmatched hostnames to the redirect instead of the first application.
+        default = true;
         locations."/" = {
           return = "301 https://kahlstrm.xyz";
         };
