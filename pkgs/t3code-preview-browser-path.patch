@@ -1,24 +1,24 @@
 diff --git a/apps/server/src/preview/PreviewBrowser.test.ts b/apps/server/src/preview/PreviewBrowser.test.ts
-index 0cb1665d..19def390 100644
+index 5ad20b36..8017dd61 100644
 --- a/apps/server/src/preview/PreviewBrowser.test.ts
 +++ b/apps/server/src/preview/PreviewBrowser.test.ts
-@@ -78,6 +78,7 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
-     readonly body?: Stream.Stream<Uint8Array>;
-     readonly wait?: Duration.Input;
-     readonly unsupported?: boolean;
+@@ -77,6 +77,7 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
+     readonly version?: string;
+     readonly archive?: Buffer;
+     readonly sha256?: string;
 +    readonly executablePath?: string;
    } = {},
  ) {
    const fs = yield* FileSystem.FileSystem;
-@@ -100,6 +101,7 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
-           sha256,
-         },
-     ...(options.wait === undefined ? {} : { wait: options.wait }),
+@@ -96,6 +97,7 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
+       bytes: archive.byteLength,
+       sha256,
+     },
 +    ...(options.executablePath === undefined ? {} : { executablePath: options.executablePath }),
    }).pipe(
      Effect.provideService(HostProcess.Platform, hostPlatform),
      Effect.provideService(HostProcess.Architecture, "x64"),
-@@ -198,4 +200,14 @@ it.layer(NodeServices.layer)("PreviewBrowser", (it) => {
+@@ -189,4 +191,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser",
        );
      }),
    );
@@ -26,7 +26,7 @@ index 0cb1665d..19def390 100644
 +  it.effect("uses an operator-provided browser without downloading one", () =>
 +    Effect.gen(function* () {
 +      const executablePath = "/opt/browser/chrome-headless-shell";
-+      const { browser, requests } = yield* makeHarness({ unsupported: true, executablePath });
++      const { browser, requests } = yield* makeHarness({ executablePath });
 +      expect(yield* browser.executable).toBe(executablePath);
 +      expect(yield* browser.installed).toEqual(Option.some(executablePath));
 +      expect(requests).toEqual([]);
@@ -34,7 +34,7 @@ index 0cb1665d..19def390 100644
 +  );
  });
 diff --git a/apps/server/src/preview/PreviewBrowser.ts b/apps/server/src/preview/PreviewBrowser.ts
-index d13b495e..9999dfdc 100644
+index 894a81d1..8c4562f8 100644
 --- a/apps/server/src/preview/PreviewBrowser.ts
 +++ b/apps/server/src/preview/PreviewBrowser.ts
 @@ -138,6 +138,8 @@ export class PreviewBrowser extends Context.Service<
@@ -59,7 +59,7 @@ index d13b495e..9999dfdc 100644
    const fs = yield* FileSystem.FileSystem;
    const path = yield* Path.Path;
    const http = yield* HttpClient.HttpClient;
-@@ -439,6 +447,10 @@ export const layer = Layer.effect(
+@@ -442,6 +450,10 @@ export const layer = Layer.effect(
    PreviewBrowser,
    Effect.gen(function* () {
      const config = yield* ServerConfig.ServerConfig;
