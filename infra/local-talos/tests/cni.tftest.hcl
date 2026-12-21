@@ -7,7 +7,13 @@ mock_provider "google" {}
 override_data {
   target = data.google_secret_manager_secret_version.local_talos
   values = {
-    secret_data = jsonencode({ disk_serials = { for node in ["w1_k8s", "w2_k8s", "w3_k8s"] : node => { system = "${node}-system", local_storage = "${node}-data", orb_storage = "${node}-data" } } })
+    secret_data = jsonencode({
+      disk_serials = { for node in ["w1_k8s", "w2_k8s", "w3_k8s"] : node => { system = "${node}-system", local_storage = "${node}-data", orb_storage = "${node}-data" } }
+      pool_seccomp_profile = {
+        defaultAction = "SCMP_ACT_ERRNO"
+        syscalls      = [{ names = ["read"], action = "SCMP_ACT_ALLOW" }]
+      }
+    })
   }
 }
 
@@ -98,6 +104,19 @@ run "default_stays_on_flannel" {
 # customization file, and only the pool nodes' (w2's and w3's) user volumes have project quotas and allow exec.
 run "w3_orb_storage" {
   command = apply
+
+  assert {
+    condition = alltrue([
+      for hostname, config in module.cluster.machine_configurations :
+      jsonencode(try(yamldecode(split("\n---\n", nonsensitive(config))[0]).machine.seccompProfiles, [])) == (
+        contains(keys(local.pool_workers), hostname) ? jsonencode([{
+          name  = "pool-v1.json"
+          value = jsondecode(data.google_secret_manager_secret_version.local_talos.secret_data).pool_seccomp_profile
+        }]) : "[]"
+      )
+    ])
+    error_message = "Only pool workers must receive the complete private seccomp profile."
+  }
 
   assert {
     condition = alltrue([

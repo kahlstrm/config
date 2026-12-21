@@ -36,6 +36,8 @@ locals {
   }
 
   # Dedicated pool nodes; see docs/runbooks/minisforum-talos-worker.md.
+  pool_seccomp_profile = try(jsondecode(data.google_secret_manager_secret_version.local_talos.secret_data).pool_seccomp_profile, null)
+
   pool_workers = {
     for hostname in ["w2.k8s.kalski.xyz", "w3.k8s.kalski.xyz"] : hostname => {
       ip                  = local.k8s_workers[hostname].ip
@@ -46,6 +48,11 @@ locals {
         # CI writes and deletes tens of GB a day here.
         file("${path.module}/patches/filesystem-trim.yaml"),
         file("${path.module}/patches/single-process-oom-worker.yaml"),
+        ], local.pool_seccomp_profile == null ? [] : [
+        yamlencode({ machine = { seccompProfiles = [{
+          name  = "pool-v1.json"
+          value = local.pool_seccomp_profile
+        }] } }),
         ], local.kata_patches, hostname == "w2.k8s.kalski.xyz" ? [
         # orb-storage on a logical volume, and the rest of both data disks for ci-disk block volumes.
         templatefile("${path.module}/templates/pool-lvm.yaml.tmpl", { disk_serials = [local.disk_serials["w2_k8s"]["orb_storage"], local.disk_serials["w2_k8s"]["local_storage"]] }),
