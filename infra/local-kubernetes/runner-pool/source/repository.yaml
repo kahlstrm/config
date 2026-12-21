@@ -7,7 +7,7 @@ metadata:
 spec:
   url: ssh://git@github.com/${runner_repository}
   ref:
-    commit: "e9f52904cf1bc1cdb6df3621d3bd879185e2c8fc"
+    commit: "bc024d5351fb462a597c6760c2a6e41061e478ea"
   interval: 10m
   secretRef:
     name: private-ci-deploy-key
