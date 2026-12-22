@@ -157,7 +157,15 @@ jobs:
       - name: Run integration scenario
         if: matrix.scenario != 'unit'
         run: |
-          nix develop .#talos --command \
+          shell=(.#talos)
+          case "$SCENARIO" in
+            cilium-terraform*)
+              # nix-community builds the unfree Terraform that cache.nixos.org lacks.
+              shell=(.#talos-terraform
+                --option extra-substituters https://nix-community.cachix.org
+                --option extra-trusted-public-keys nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=) ;;
+          esac
+          nix develop "${shell[@]}" --command \
             just talos --state "$RUNNER_TEMP/talos-lab" run "$SCENARIO"
       - name: Retain diagnostic logs
         if: always() && matrix.scenario != 'unit'

@@ -60,7 +60,8 @@ nix develop .#talos --command just talos run cilium
 `just talos run SCENARIO` runs `go test` with the `integration` build tag and a
 110-minute timeout, then destroys any cluster an interrupted run left behind
 (`just talos cleanup` does only the latter). The Nix shell pins `talosctl`,
-QEMU, kubectl, Helm, Go, Terraform and the Cilium charts.
+QEMU, kubectl, Helm, Go and the Cilium charts; `.#talos-terraform` adds
+Terraform for the `cilium-terraform` scenarios.
 
 Every command gets the run's own `KUBECONFIG` and `TALOSCONFIG`; the caller's
 are removed from its environment, and `talosctl cluster create` runs with

@@ -61,10 +61,7 @@
         talosLab = pkgs.lib.optionalAttrs (system == "x86_64-linux") (
           let
             talosAssets = pkgs.callPackage ./experiments/talos/assets.nix { inherit ciliumManifest; };
-          in
-          {
-            packages.talos-lab-assets = talosAssets;
-            devShells.talos = pkgs.mkShellNoCC {
+            talosShell = pkgs.mkShellNoCC {
               TALOS_ASSETS = talosAssets;
               CGO_ENABLED = 0;
               packages = with pkgs; [
@@ -76,10 +73,17 @@
                 # Applies local-talos/cilium/post-render.yq to the lab's Cilium renders.
                 yq-go
                 just
-                # The cilium-terraform scenario applies production's talos-cluster module.
-                terraform
               ];
             };
+          in
+          {
+            packages.talos-lab-assets = talosAssets;
+            devShells.talos = talosShell;
+            # The cilium-terraform scenarios apply production's talos-cluster module. Terraform is
+            # unfree, so cache.nixos.org lacks it and the other scenarios would build it for nothing.
+            devShells.talos-terraform = talosShell.overrideAttrs (old: {
+              nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.terraform ];
+            });
           }
         );
         # The T3 mobile lab builds T3's Android app and runs it on an emulator.
