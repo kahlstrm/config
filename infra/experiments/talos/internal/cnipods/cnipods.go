@@ -466,8 +466,14 @@ func get(ctx context.Context, k Kubectl, into any, args ...string) error {
 var transient = regexp.MustCompile(`(?i)connection refused|was refused|connection reset|i/o timeout|TLS handshake timeout|unexpected EOF|ServiceUnavailable|the server is currently unable|etcdserver|context deadline exceeded|Client\.Timeout|TooManyRequests|http2: client connection lost`)
 
 // retryFor bounds how long retry keeps trying through transient errors, and
-// retryEvery spaces its attempts.
-var retryFor, retryEvery = 5 * time.Minute, 5 * time.Second
+// retryEvery spaces its attempts. pollEvery and verifyEvery space readiness
+// and rollback verification polls.
+var (
+	retryFor    = 5 * time.Minute
+	retryEvery  = 5 * time.Second
+	pollEvery   = 2 * time.Second
+	verifyEvery = 5 * time.Second
+)
 
 // retry runs kubectl again, every retryEvery for up to retryFor, while it
 // fails with a transient error.
@@ -644,7 +650,7 @@ func waitOwnerReady(ctx context.Context, k Kubectl, namespace string, owner Owne
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(2 * time.Second):
+		case <-time.After(pollEvery):
 		}
 	}
 }
@@ -761,7 +767,7 @@ func waitReplaced(ctx context.Context, k Kubectl, pod Pod, ready bool, gateways 
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(2 * time.Second):
+		case <-time.After(pollEvery):
 		}
 	}
 }
@@ -1029,7 +1035,7 @@ func VerifyFlannel(ctx context.Context, k Kubectl, opts Options) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(verifyEvery):
 		}
 	}
 }

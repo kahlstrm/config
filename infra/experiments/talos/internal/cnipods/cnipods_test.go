@@ -492,7 +492,15 @@ func (g *gatewayNamespace) kubectl(_ context.Context, args ...string) (string, e
 	return "", nil
 }
 
+func fastPoll(t *testing.T) {
+	t.Helper()
+	oldPoll, oldVerify := pollEvery, verifyEvery
+	pollEvery, verifyEvery = time.Millisecond, time.Millisecond
+	t.Cleanup(func() { pollEvery, verifyEvery = oldPoll, oldVerify })
+}
+
 func TestGatewayRecoveryTouchesOnlyTheAwaitedOwner(t *testing.T) {
+	fastPoll(t)
 	gateways := map[string]string{"w1": "10.244.1.1", "w2": "10.244.5.1"}
 	g := newGatewayNamespace(t)
 	if err := waitOwnerReady(t.Context(), g.kubectl, "web", Owner{Kind: "Deployment", Name: "a", UID: "uid-a"}, gateways, io.Discard, 10*time.Second); err != nil {
@@ -564,6 +572,7 @@ func TestTransientAPIErrorsAreRetried(t *testing.T) {
 }
 
 func TestAReadyStatefulSetReplacementOnTheGatewayIsNotAccepted(t *testing.T) {
+	fastPoll(t)
 	gateways := map[string]string{"w1": "10.244.1.1", "w2": "10.244.5.1"}
 	var mu sync.Mutex
 	events := []string{}
@@ -597,6 +606,7 @@ func TestAReadyStatefulSetReplacementOnTheGatewayIsNotAccepted(t *testing.T) {
 }
 
 func TestGatewayRecoveryGivesUpAfterThreeRecreations(t *testing.T) {
+	fastPoll(t)
 	gateways := map[string]string{"w2": "10.244.5.1"}
 	n := 0
 	k := func(_ context.Context, args ...string) (string, error) {
@@ -703,12 +713,13 @@ func TestFlannelProblemsNameEveryLeftover(t *testing.T) {
 }
 
 func TestVerifyFlannelNeedsNoCilium(t *testing.T) {
+	fastPoll(t)
 	// Without Cilium, Verify would wait for agents forever; VerifyFlannel
 	// passes.
 	if err := VerifyFlannel(t.Context(), rolledBack(2, false, false, false), Options{Timeout: time.Second}); err != nil {
 		t.Fatal(err)
 	}
-	err := VerifyFlannel(t.Context(), rolledBack(2, true, false, false), Options{Timeout: time.Second})
+	err := VerifyFlannel(t.Context(), rolledBack(2, true, false, false), Options{Timeout: 20 * time.Millisecond})
 	if err == nil || !strings.Contains(err.Error(), CiliumTaint) {
 		t.Errorf("got %v, want a failure naming the taint", err)
 	}

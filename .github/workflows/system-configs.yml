@@ -14,7 +14,9 @@ on:
       - modules/nixos/**
       - modules/packages.nix
       - modules/shared.nix
+      - overlays/t3code.nix
       - pkgs/t3code*
+      - pkgs/t3code*/**
       - pkgs/zsh-custom/**
       - tests/system-configs.nix
       - tests/zsh-startup.nix
@@ -34,7 +36,9 @@ on:
       - modules/nixos/**
       - modules/packages.nix
       - modules/shared.nix
+      - overlays/t3code.nix
       - pkgs/t3code*
+      - pkgs/t3code*/**
       - pkgs/zsh-custom/**
       - tests/system-configs.nix
       - tests/zsh-startup.nix
