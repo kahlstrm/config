@@ -123,6 +123,8 @@ jobs:
         with:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Check credentials, RBAC, ops policy, sops recipients and alert intake
+        # Leaves the evaluation below time to run if these checks hang.
+        timeout-minutes: 20
         run: nix build .#checks.x86_64-linux.agent-credentials .#checks.x86_64-linux.agent-kubernetes-rbac .#checks.x86_64-linux.agent-deploy-worker .#checks.x86_64-linux.agent-cache-warm .#checks.x86_64-linux.agent-ops .#checks.x86_64-linux.agent-ops-credentials .#checks.x86_64-linux.agent-sops-recipients .#checks.x86_64-linux.alert-intake --no-link -L
       - name: Evaluate host, guests and macOS example
         if: ${{ !cancelled() }}
