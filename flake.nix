@@ -191,6 +191,7 @@
           agent-deploy-native = (import ./tests/agent-deploy.nix { inherit pkgs; }).native;
           agent-store-repair = import ./tests/agent-store-repair.nix { inherit pkgs; };
           agent-platforms = import ./tests/agent-platforms.nix { inherit pkgs inputs; };
+          t3-host = import ./tests/t3-host.nix { inherit pkgs inputs; };
           t3-link-cap = import ./tests/t3-link-cap.nix { inherit pkgs inputs; };
           agent-ops = import ./tests/agent-ops.nix { inherit pkgs inputs; };
           agent-ops-providers = import ./tests/agent-ops-providers.nix { inherit pkgs inputs; };
