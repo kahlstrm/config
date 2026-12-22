@@ -10,9 +10,13 @@ crd_schemas='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Gro
 # CustomResourceDefinition; the referencing schemas of the same release cover them.
 kubernetes_schemas='https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/{{.NormalizedKubernetesVersion}}/{{.ResourceKind}}{{.KindSuffix}}.json'
 
+schema_cache=$(mktemp -d)
+trap 'rm -rf "$schema_cache"' EXIT
+
 # SOPS metadata isn't part of the Secret schema; Flux strips it when decrypting.
 validate() {
-  yq 'del(.sops)' "$@" | kubeconform -strict -summary -kubernetes-version "$kubernetes_version" \
+  yq 'del(.sops)' "$@" | kubeconform -strict -summary -cache "$schema_cache" -n 8 \
+    -kubernetes-version "$kubernetes_version" \
     -schema-location default -schema-location "$crd_schemas" -schema-location "$kubernetes_schemas"
 }
 

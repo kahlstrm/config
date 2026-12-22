@@ -20,6 +20,8 @@ spec:
       labels: {app: holder}
     spec:
       hostNetwork: true
+      # Python as PID 1 ignores SIGTERM. Zero would drop the pod before its socket closes.
+      terminationGracePeriodSeconds: 1
       automountServiceAccountToken: false
       affinity:
         nodeAffinity:

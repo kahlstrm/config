@@ -60,7 +60,8 @@ nix develop .#talos --command just talos run cilium
 `just talos run SCENARIO` runs `go test` with the `integration` build tag and a
 110-minute timeout, then destroys any cluster an interrupted run left behind
 (`just talos cleanup` does only the latter). The Nix shell pins `talosctl`,
-QEMU, kubectl, Helm, Go, Terraform and the Cilium charts.
+QEMU, kubectl, Helm, Go and the Cilium charts; `.#talos-terraform` adds
+Terraform for the `cilium-terraform` scenarios.
 
 Every command gets the run's own `KUBECONFIG` and `TALOSCONFIG`; the caller's
 are removed from its environment, and `talosctl cluster create` runs with
@@ -119,6 +120,12 @@ its policy denies, and an echo pod on its own node, which it allows, every
 two seconds for three minutes; the API is back after 75 seconds. It runs once
 with production's Cilium and once with a CiliumClusterwideNetworkPolicy that
 allows endpoints with the init identity (`reserved:init`) only cluster DNS.
+
+Each scenario's checks are split over tests with a cluster each: the
+first-packet and packet-socket checks in `<scenario>-first-packet`, the rest in
+`<scenario>-policies`, and the two API-down runs in `cilium-api-down-defaults`
+and `cilium-api-down-init-policy`. CI runs them in parallel; the names without
+a suffix run both in turn.
 
 - [netpol-baseline](scenarios/netpol-baseline/README.md): production's stack,
   Talos Flannel with its kube-network-policies sidecar and kube-proxy.

@@ -61,10 +61,7 @@
         talosLab = pkgs.lib.optionalAttrs (system == "x86_64-linux") (
           let
             talosAssets = pkgs.callPackage ./experiments/talos/assets.nix { inherit ciliumManifest; };
-          in
-          {
-            packages.talos-lab-assets = talosAssets;
-            devShells.talos = pkgs.mkShellNoCC {
+            talosShell = pkgs.mkShellNoCC {
               TALOS_ASSETS = talosAssets;
               CGO_ENABLED = 0;
               packages = with pkgs; [
@@ -76,10 +73,17 @@
                 # Applies local-talos/cilium/post-render.yq to the lab's Cilium renders.
                 yq-go
                 just
-                # The cilium-terraform scenario applies production's talos-cluster module.
-                terraform
               ];
             };
+          in
+          {
+            packages.talos-lab-assets = talosAssets;
+            devShells.talos = talosShell;
+            # The cilium-terraform scenarios apply production's talos-cluster module. Terraform is
+            # unfree, so cache.nixos.org lacks it and the other scenarios would build it for nothing.
+            devShells.talos-terraform = talosShell.overrideAttrs (old: {
+              nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.terraform ];
+            });
           }
         );
         # The T3 mobile lab builds T3's Android app and runs it on an emulator.
@@ -142,7 +146,8 @@
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           iperf3-image = import ./experiments/network-diagnostics/iperf3-image.nix { inherit pkgs; };
         }
-        // pkgs.lib.optionalAttrs (u-boot.packages ? ${system}) {
+        # Keep the u-boot input lazy until rpi5-u-boot is evaluated; its flake defines x86_64-linux only.
+        // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           rpi5-u-boot = u-boot.packages.${system}.rpi5-u-boot;
         };
         checks = {
@@ -195,7 +200,15 @@
                 grep -rl --include='*.yaml' '^kind: PrometheusRule' ${./local-kubernetes} | while read -r rule; do
                   yq '.spec' "$rule" >"rules/$(yq '.metadata.name' "$rule").yaml"
                 done
-                promtool test rules *.yaml
+                # One file per test, run in parallel: a few replay weeks minute by minute.
+                mkdir split
+                for file in *.yaml; do
+                  count=$(yq '.tests | length' "$file")
+                  for ((i = 0; i < count; i++)); do
+                    index=$i yq '.tests = [.tests[env(index)]] | .rule_files[] |= "../" + .' "$file" >"split/''${file%.yaml}-$i.yaml"
+                  done
+                done
+                printf '%s\0' split/*.yaml | xargs -0 -n1 -P"$NIX_BUILD_CORES" promtool test rules
                 touch $out
               '';
         };

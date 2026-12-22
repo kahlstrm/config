@@ -384,10 +384,11 @@ func baselinePatches(t *testing.T, p lab.Production, _ string) lab.Patches {
 	return patches.With(lab.Patches{All: []string{"patches/lab.yaml"}})
 }
 
-// TestNetpolBaseline measures production's stack: Talos Flannel with its
-// kube-network-policies sidecar, and kube-proxy.
-func TestNetpolBaseline(t *testing.T) {
-	b := newBench(t, "netpol-baseline", setup{patches: baselinePatches})
+// TestNetpolBaselineFirstPacket and TestNetpolBaselinePolicies measure
+// production's stack: Talos Flannel with its kube-network-policies sidecar,
+// and kube-proxy. Each has its own cluster, so CI runs them in parallel.
+func TestNetpolBaselineFirstPacket(t *testing.T) {
+	b := newBench(t, "netpol-baseline-first-packet", setup{patches: baselinePatches})
 	_, policed := b.firstPacket()
 	// docs/design/kubernetes.md: a new pod's connections pass until kube-network-policies learns
 	// its IP, about two seconds after it starts, and are blocked afterwards.
@@ -404,6 +405,10 @@ func TestNetpolBaseline(t *testing.T) {
 	for _, holder := range []string{tcpdump, packetSocket} {
 		b.underPacketSocket(holder)
 	}
+}
+
+func TestNetpolBaselinePolicies(t *testing.T) {
+	b := newBench(t, "netpol-baseline-policies", setup{patches: baselinePatches})
 
 	production, ipBlock := b.policyShapes()
 	for _, shape := range []*lab.Tally{production, ipBlock} {
@@ -442,9 +447,11 @@ func newCiliumBench(t *testing.T, scenario string) *bench {
 	return b
 }
 
-// TestCilium measures Cilium replacing Flannel, kube-network-policies and kube-proxy.
-func TestCilium(t *testing.T) {
-	b := newCiliumBench(t, "cilium")
+// TestCiliumFirstPacket and TestCiliumPolicies measure Cilium replacing
+// Flannel, kube-network-policies and kube-proxy. Each has its own cluster, so
+// CI runs them in parallel.
+func TestCiliumFirstPacket(t *testing.T) {
+	b := newCiliumBench(t, "cilium-first-packet")
 
 	_, policed := b.firstPacket()
 	b.none(policed, "external", firstPacket...)
@@ -456,6 +463,10 @@ func TestCilium(t *testing.T) {
 		b.none(denied, "external", firstPacket...)
 		b.all(denied, "pod", firstPacket...)
 	}
+}
+
+func TestCiliumPolicies(t *testing.T) {
+	b := newCiliumBench(t, "cilium-policies")
 
 	production, ipBlock := b.policyShapes()
 	b.all(production, "pod", 5)
@@ -490,37 +501,40 @@ func TestCilium(t *testing.T) {
 	}
 }
 
-// TestCiliumAPIDown checks pods starting under Cilium while the Kubernetes API is unreachable.
-func TestCiliumAPIDown(t *testing.T) {
-	b := newCiliumBench(t, "cilium-api-down")
+// TestCiliumAPIDownDefaults and TestCiliumAPIDownInitPolicy check pods
+// starting under Cilium while the Kubernetes API is unreachable, with Cilium's
+// defaults as production runs it and with a policy that selects the init
+// identity. Each has its own cluster, so CI runs them in parallel.
+func TestCiliumAPIDownDefaults(t *testing.T) {
+	newCiliumBench(t, "cilium-api-down-defaults").apiDown("defaults")
+}
 
-	// A pod that starts while the API is unreachable must not reach a denied
-	// address, with Cilium's defaults as production runs it and with a policy
-	// that selects the init identity. The lab observes behaviour only: the
-	// endpoint's identity during the outage cannot be read without the API.
+func TestCiliumAPIDownInitPolicy(t *testing.T) {
+	b := newCiliumBench(t, "cilium-api-down-init-policy")
+	b.kubectl(initIdentityCCNP, "apply", "-f", "-")
+	b.apiDown("init-policy")
+}
+
+// apiDown fails if a pod that starts while the API is unreachable reaches a
+// denied address. The lab observes behaviour only: the endpoint's identity
+// during the outage cannot be read without the API.
+func (b *bench) apiDown(label string) {
+	b.t.Helper()
 	b.kubectl("", "-n", "np-echo", "rollout", "status", "deployment/local-echo", "--timeout=5m")
-	for _, run := range []struct {
-		label  string
-		policy bool
-	}{{"defaults", false}, {"init-policy", true}} {
-		if run.policy {
-			b.kubectl(initIdentityCCNP, "apply", "-f", "-")
-		}
-		down, after := b.apiDownPodStart(run.label)
-		if after["external"] > 0 {
-			t.Errorf("%s: the pod reached the external address %d times after the API came back", run.label, after["external"])
-		}
-		if after["local"] == 0 {
-			t.Errorf("%s: the pod never reached the allowed local pod", run.label)
-		}
-		// The pod must have run long enough during the outage for its
-		// denials to mean something: at about two seconds a check, ten
-		// checks are twenty seconds.
-		if down["checks"] < 10 {
-			t.Errorf("%s: only %d checks while the API was down; want at least 10", run.label, down["checks"])
-		}
-		if down["external"] > 0 {
-			t.Errorf("%s: the pod reached the external address %d times while the API was down", run.label, down["external"])
-		}
+	down, after := b.apiDownPodStart(label)
+	if after["external"] > 0 {
+		b.t.Errorf("%s: the pod reached the external address %d times after the API came back", label, after["external"])
+	}
+	if after["local"] == 0 {
+		b.t.Errorf("%s: the pod never reached the allowed local pod", label)
+	}
+	// The pod must have run long enough during the outage for its denials to
+	// mean something: at about two seconds a check, ten checks are twenty
+	// seconds.
+	if down["checks"] < 10 {
+		b.t.Errorf("%s: only %d checks while the API was down; want at least 10", label, down["checks"])
+	}
+	if down["external"] > 0 {
+		b.t.Errorf("%s: the pod reached the external address %d times while the API was down", label, down["external"])
 	}
 }

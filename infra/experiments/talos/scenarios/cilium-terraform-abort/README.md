@@ -1,7 +1,7 @@
 # cilium-terraform-abort
 
 ```sh
-nix develop .#talos --command just talos run cilium-terraform-abort
+nix develop .#talos-terraform --command just talos run cilium-terraform-abort
 ```
 
 The cluster of [cilium-terraform](../cilium-terraform/README.md), three

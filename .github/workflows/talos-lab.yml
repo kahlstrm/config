@@ -59,7 +59,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: talos-lab-tests-${{ github.event.pull_request.number || github.ref }}
@@ -81,9 +80,12 @@ jobs:
           case "$SCENARIO" in
             none)
               matrix='[{"name":"Unit tests","scenario":"unit","timeout":20},
-                       {"name":"NetworkPolicy baseline","scenario":"netpol-baseline","timeout":30},
-                       {"name":"Cilium","scenario":"cilium","timeout":30},
-                       {"name":"Cilium API-down","scenario":"cilium-api-down","timeout":30},
+                       {"name":"NetworkPolicy first packet","scenario":"netpol-baseline-first-packet","timeout":30},
+                       {"name":"NetworkPolicy policies","scenario":"netpol-baseline-policies","timeout":30},
+                       {"name":"Cilium first packet","scenario":"cilium-first-packet","timeout":30},
+                       {"name":"Cilium policies","scenario":"cilium-policies","timeout":30},
+                       {"name":"Cilium API-down defaults","scenario":"cilium-api-down-defaults","timeout":30},
+                       {"name":"Cilium API-down init policy","scenario":"cilium-api-down-init-policy","timeout":30},
                        {"name":"Orb storage","scenario":"orb-storage","timeout":30}]' ;;
             all) matrix=$(jq -c 'map({name: ., scenario: ., timeout: 120})' <<<"$migration") ;;
             *) matrix=$(jq -nc --arg s "$SCENARIO" '[{name: $s, scenario: $s, timeout: 120}]') ;;
@@ -132,19 +134,7 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
-      - name: Cache Nix store
-        if: matrix.scenario != 'unit'
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
-        with:
-          save: >-
-            ${{ github.event_name == 'push' &&
-                github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-          primary-key: talos-lab-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('infra/flake.lock', 'infra/flake.nix', 'infra/experiments/talos/assets.nix', 'infra/local-talos/versions.json', 'infra/local-talos/cilium/chart.json') }}
-          restore-prefixes-first-match: talos-lab-${{ runner.os }}-${{ runner.arch }}-
-          purge: true
-          purge-prefixes: talos-lab-${{ runner.os }}-${{ runner.arch }}-
-          purge-created: 0
-          purge-primary-key: never
+      # No Actions cache: cache.nixos.org serves the shell faster than a multi-gigabyte store restores.
       - name: Test lab helper
         if: matrix.scenario == 'unit'
         run: |
@@ -157,7 +147,15 @@ jobs:
       - name: Run integration scenario
         if: matrix.scenario != 'unit'
         run: |
-          nix develop .#talos --command \
+          shell=(.#talos)
+          case "$SCENARIO" in
+            cilium-terraform*)
+              # nix-community builds the unfree Terraform that cache.nixos.org lacks.
+              shell=(.#talos-terraform
+                --option extra-substituters https://nix-community.cachix.org
+                --option extra-trusted-public-keys nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=) ;;
+          esac
+          nix develop "${shell[@]}" --command \
             just talos --state "$RUNNER_TEMP/talos-lab" run "$SCENARIO"
       - name: Retain diagnostic logs
         if: always() && matrix.scenario != 'unit'

@@ -1,8 +1,8 @@
 # cilium-terraform
 
 ```sh
-nix develop .#talos --command just talos run cilium-terraform
-TALOS_LAB_CONTROL_PLANES=1 nix develop .#talos --command just talos run cilium-terraform
+nix develop .#talos-terraform --command just talos run cilium-terraform
+TALOS_LAB_CONTROL_PLANES=1 nix develop .#talos-terraform --command just talos run cilium-terraform
 ```
 
 Provisions a cluster shaped like production, three control planes behind an

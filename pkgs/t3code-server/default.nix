@@ -4,6 +4,7 @@
 # dependencies; their closure comes from the existing build's pnpm tree.
 {
   lib,
+  stdenv,
   runCommand,
   makeBinaryWrapper,
   nodejs,
@@ -12,19 +13,8 @@
   # What nixpkgs' t3code wrapper would put on PATH, without its per-file symlink tree.
   runtimePackages ? [ ],
 }:
-runCommand "t3code-server-${t3code-unwrapped.version}"
-  {
-    nativeBuildInputs = [ makeBinaryWrapper ];
-    inherit (t3code-unwrapped) version;
-    passthru = (t3code-unwrapped.passthru or { }) // {
-      inherit (t3code-unwrapped) src;
-    };
-    meta = t3code-unwrapped.meta // {
-      mainProgram = "t3";
-    };
-  }
-  ''
-    full=${t3code-unwrapped}/libexec/t3code
+let
+  copyServer = ''
     lean=$out/libexec/t3code
     mkdir -p "$lean"/apps/server/node_modules "$lean"/node_modules/.pnpm
     cp -a "$full"/apps/server/dist "$lean"/apps/server/
@@ -73,6 +63,47 @@ runCommand "t3code-server-${t3code-unwrapped.version}"
     done
 
     find "$lean" -xtype l -delete
+  '';
+
+  # Fixup starts processes per file and symlink, and registering the workspace's
+  # 90,000 files is slow on macOS. Select the runtime tree before fixup so both
+  # handle only the server. Linux shares the full build with the desktop checks.
+  darwinServer = t3code-unwrapped.overrideAttrs (old: {
+    name = "t3code-server-unwrapped-${t3code-unwrapped.version}";
+    preFixup = (old.preFixup or "") + ''
+      workspace=$(mktemp -d)
+      mv "$out" "$workspace/full"
+      full=$(realpath "$workspace/full/libexec/t3code")
+      ${copyServer}
+      rm -rf "$workspace"
+    '';
+  });
+in
+runCommand "t3code-server-${t3code-unwrapped.version}"
+  {
+    nativeBuildInputs = [ makeBinaryWrapper ];
+    inherit (t3code-unwrapped) version;
+    passthru = (t3code-unwrapped.passthru or { }) // {
+      inherit (t3code-unwrapped) src;
+    };
+    meta = t3code-unwrapped.meta // {
+      mainProgram = "t3";
+    };
+  }
+  ''
+    ${
+      if stdenv.hostPlatform.isDarwin then
+        ''
+          lean=$out/libexec/t3code
+          mkdir -p "$out/libexec"
+          cp -a ${darwinServer}/libexec/t3code "$lean"
+        ''
+      else
+        ''
+          full=${t3code-unwrapped}/libexec/t3code
+          ${copyServer}
+        ''
+    }
     makeWrapper ${lib.getExe nodejs} "$out"/bin/t3 \
       --add-flags "$lean"/apps/server/dist/bin.mjs \
       ${

@@ -32,6 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Run Layer 1 WireGuard relay and hardening VM test
@@ -42,6 +44,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Run Layer 2 NetBird control-plane VM test

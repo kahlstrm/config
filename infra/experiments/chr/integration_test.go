@@ -144,13 +144,37 @@ func TestBootstrap(t *testing.T) {
 	if version == "" {
 		version = "7.25.1"
 	}
+	transit := filepath.Join(runRoot, "transit.sock")
 	routers := []*lab.BootstrapLab{}
 	for i, name := range []string{"stationary", "kuberack"} {
-		router, err := lab.NewBootstrap(version, root, runRoot, name, source, filepath.Join(runRoot, "transit.sock"), i == 0)
+		router, err := lab.NewBootstrap(version, root, runRoot, name, source, transit, i == 0)
 		must(t, err)
 		routers = append(routers, router)
 		t.Cleanup(func() { must(t, router.Stop(context.Background())) })
-		must(t, router.Start(ctx))
+	}
+	// Boot both routers concurrently. Kuberack connects to the transit socket that
+	// stationary's QEMU listens on, so it starts once that QEMU is up.
+	{
+		group, startCtx := errgroup.WithContext(ctx)
+		listening := make(chan struct{})
+		networkReady := routers[0].NetworkReady
+		routers[0].NetworkReady = func(ctx context.Context) error {
+			close(listening)
+			return networkReady(ctx)
+		}
+		group.Go(func() error {
+			defer func() { routers[0].NetworkReady = networkReady }()
+			return routers[0].Start(startCtx)
+		})
+		group.Go(func() error {
+			select {
+			case <-listening:
+				return routers[1].Start(startCtx)
+			case <-startCtx.Done():
+				return startCtx.Err()
+			}
+		})
+		must(t, group.Wait())
 	}
 	reset := func() {
 		group, ctx := errgroup.WithContext(ctx)
@@ -160,17 +184,26 @@ func TestBootstrap(t *testing.T) {
 		must(t, group.Wait())
 	}
 	verify := func() {
+		group, ctx := errgroup.WithContext(ctx)
 		for _, router := range routers {
-			must(t, router.Verify(ctx))
+			group.Go(func() error { return router.Verify(ctx) })
 		}
+		must(t, group.Wait())
 	}
 	exports := func() []string {
-		values := []string{}
-		for _, router := range routers {
-			output, err := router.FirewallExport(ctx)
-			must(t, err)
-			values = append(values, output)
+		values := make([]string, len(routers))
+		group, ctx := errgroup.WithContext(ctx)
+		for i, router := range routers {
+			group.Go(func() error {
+				output, err := router.FirewallExport(ctx)
+				if err != nil {
+					return err
+				}
+				values[i] = output
+				return nil
+			})
 		}
+		must(t, group.Wait())
 		return values
 	}
 	assertExports := func(before []string) {

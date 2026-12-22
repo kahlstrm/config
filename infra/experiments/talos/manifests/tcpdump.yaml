@@ -20,6 +20,8 @@ spec:
       labels: {app: holder}
     spec:
       hostNetwork: true
+      # Short, to end the probe sooner. Zero would drop the pod before its socket closes.
+      terminationGracePeriodSeconds: 1
       automountServiceAccountToken: false
       affinity:
         nodeAffinity:
