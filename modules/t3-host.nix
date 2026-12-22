@@ -103,6 +103,9 @@ in
       ];
     };
 
+    # Start the user's services at boot, without a login.
+    users.users.${currentSystemUser}.linger = true;
+
     # The program and its start script are installed by hand and stay out of this repository.
     systemd.user.services.t3-host = {
       description = "T3 host";

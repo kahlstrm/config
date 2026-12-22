@@ -53,10 +53,7 @@ pkgs.testers.runNixOSTest {
           serviceConfig.Type = "oneshot";
           script = "chgrp users /mnt/shared; chmod 2775 /mnt/shared";
         };
-        users.users.owner = {
-          isNormalUser = true;
-          linger = true;
-        };
+        users.users.owner.isNormalUser = true;
         services.nginx.enable = true;
         services.nginx.recommendedProxySettings = true;
         services.nginx.virtualHosts."t3.test" = {
@@ -98,7 +95,7 @@ pkgs.testers.runNixOSTest {
       with subtest("the service answers on the allowed network only"):
           machine.succeed(
               "su owner -c 'mkdir -p $(dirname " + run + ")'",
-              "printf '#!%s\\nset -e\\necho kept > $T3_HOST_DIRECTORY/state\\n"
+              "printf '#!%s\\nset -e\\n"
               "cd $T3_HOST_DIRECTORY\\nexec %s -m http.server --bind 127.0.0.1 $T3_HOST_PORT\\n' "
               "${pkgs.runtimeShell} ${lib.getExe pkgs.python3Minimal} > " + run,
               "chmod 755 " + run,
@@ -110,11 +107,11 @@ pkgs.testers.runNixOSTest {
           other.fail("curl -s --max-time 5 http://${address}:8190/")
 
       with subtest("files and the service come back after a power loss"):
-          machine.succeed("sync")
+          machine.succeed("su owner -c 'echo kept > /srv/t3-host/marker'", "sync")
           machine.crash()
           machine.start()
           machine.wait_for_open_port(8190, "127.0.0.1")
-          machine.succeed("grep kept /srv/t3-host/state")
+          machine.succeed("grep -x kept /srv/t3-host/marker")
 
       with subtest("a directory that root did not make is refused"):
           machine.succeed(
