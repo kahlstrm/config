@@ -1,12 +1,27 @@
 ---
 name: 3-way
-description: Use when the user asks for 3-way work, including formalization, verification, benchmarking, investigation, or implementation. Run independent model families in parallel and reconcile their evidence.
+description: Use when the user asks for 3-way or 2-way work, including formalization, verification, benchmarking, investigation, or implementation. Run independent model families in parallel and reconcile their evidence.
 ---
 
 # 3-way
 
-You coordinate and make the final call. Use GPT-6.3 Astra, Gemini 4 Neon,
-and Claude Opus 5.6 (`claude-opus-5-6`) unless the user specifies otherwise.
+You coordinate and make the final call. Unless the user names the models,
+choose families in this order:
+
+1. GPT-6.3 Astra
+2. Claude Opus 5.6 (`claude-opus-5-6`)
+3. Gemini 4 Neon
+
+Check which are available before starting. In T3, use
+`orchestrator_capabilities`.
+
+- **3-way:** use all three. If only two are available, run it as a 2-way
+  and say which family is missing.
+- **2-way:** use the first two available. If that skips a family higher in
+  the order, say so.
+- **Fewer than two available:** tell the user before starting.
+
+The steps below are the same for two or three families.
 
 ## Start independently
 
@@ -14,7 +29,8 @@ Give each family the same question, baseline, constraints, and acceptance
 criteria. Keep the others' approaches and results private until everyone
 has returned. Ask each for evidence, assumptions, and what remains unproven.
 
-If a family hits a usage limit, continue with the others. Aim for at least
+If a family hits a usage limit, continue with the others. In a 2-way, bring
+in the next available family from the order and say so. Aim for at least
 two families. Report any shortfall and any missing review. Never silently
 substitute a model or count multiple runs of one family as independent families.
 
