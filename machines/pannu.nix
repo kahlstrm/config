@@ -28,6 +28,7 @@ in
     ../modules/remote-builder.nix
     ../modules/agents
     ../modules/amp-runner.nix
+    ../modules/t3-host.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix
     ../modules/netbird-client
@@ -79,6 +80,20 @@ in
       "/etc/ssh/ssh_host_rsa_key"
     ];
     exclude = [ "/var/lib/private/bambuddy/logs" ];
+  };
+
+  local.t3Host = {
+    enable = true;
+    hostName = "t3-host.p.kalski.xyz";
+    certificate = "p.kalski.xyz";
+    # The home LAN and the VPNs.
+    allowedNetworks = [
+      "10.1.1.0/24"
+      "100.64.0.0/10"
+    ];
+    port = 8190;
+    image = "/mnt/games/.t3-host/disk.img";
+    size = "500GiB";
   };
 
   local.remoteBuilder = {
