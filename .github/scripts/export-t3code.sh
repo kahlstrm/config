@@ -41,7 +41,8 @@ EOF
   echo "$path"
 done <<<"$paths"
 
-# Below cache.nixos.org's 40, so Nix asks this cache first.
-printf 'StoreDir: /nix/store\nPriority: 10\n' >"$cache/nix-cache-info"
-nix path-info --store "file://$cache?trusted=true" "${outputs[@]}" >/dev/null
+# After cache.nixos.org's 40, so this unsigned cache only serves what that one lacks.
+printf 'StoreDir: /nix/store\nPriority: 50\n' >"$cache/nix-cache-info"
+mapfile -t exported <<<"$paths"
+nix path-info --store "file://$cache?trusted=true" "${exported[@]}" >/dev/null
 du -sh "$cache"
