@@ -187,7 +187,8 @@
           agent-network = import ./tests/agent-network.nix { inherit pkgs; };
           agent-guest = import ./tests/agent-guest.nix { inherit pkgs inputs; };
           agent-storage = import ./tests/agent-storage.nix { inherit pkgs inputs; };
-          agent-deploy = import ./tests/agent-deploy.nix { inherit pkgs; };
+          agent-deploy = (import ./tests/agent-deploy.nix { inherit pkgs; }).host;
+          agent-deploy-native = (import ./tests/agent-deploy.nix { inherit pkgs; }).native;
           agent-store-repair = import ./tests/agent-store-repair.nix { inherit pkgs; };
           agent-platforms = import ./tests/agent-platforms.nix { inherit pkgs inputs; };
           t3-link-cap = import ./tests/t3-link-cap.nix { inherit pkgs inputs; };

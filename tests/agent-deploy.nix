@@ -99,101 +99,106 @@ let
       networking.useDHCP = false;
     };
 in
-pkgs.testers.runNixOSTest {
-  name = "agent-deploy";
-  nodes = {
-    machine = node "host";
-    native = node "system";
+{
+  host = pkgs.testers.runNixOSTest {
+    name = "agent-deploy";
+    nodes.machine = node "host";
+    testScript = ''
+      import json
+      machine.start(allow_reboot=True)
+      machine.wait_for_unit("multi-user.target")
+      machine.fail("su - agent -c 'agent-deploy unmerged-commit'")
+      machine.fail("su - agent -c 'systemctl --no-ask-password stop agent-deploy.service'")
+      machine.fail("su - agent -c 'systemctl --no-ask-password start sshd.service'")
+      machine.fail("su - agent -c 'touch /nix/var/nix/profiles/agent-deploy/injected'")
+      machine.succeed("touch /var/lib/hold-build")
+      machine.succeed("systemd-run --unit=agent-session --uid=agent --property=NoNewPrivileges=yes --setenv=PATH=/run/current-system/sw/bin /run/current-system/sw/bin/bash -c 'agent-deploy; sleep infinity'")
+      machine.wait_until_succeeds("test -e /run/agent-build-started")
+      machine.succeed("systemctl stop agent-session; rm /var/lib/hold-build")
+      machine.wait_until_succeeds("test $(cat /etc/deployment-marker) = updated")
+      machine.wait_until_succeeds("test $(systemctl show agent-deploy -p ActiveState --value) = inactive")
+      status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
+      assert status["state"] == "succeeded"
+      assert status["revision"] == "0" * 39 + "1"
+      machine.succeed("test -L /nix/var/nix/profiles/agent-deploy/current")
+      machine.succeed("nix-store --gc --print-roots | grep /nix/var/nix/profiles/agent-deploy/current-")
+      machine.reboot()
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      machine.succeed("touch /var/lib/reject-main")
+      machine.succeed("su - agent -c agent-deploy")
+      machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
+      assert "Upstream main" in status["error"]
+      machine.succeed("echo bootChange > /var/lib/deploy-selection; rm /var/lib/reject-main")
+      machine.succeed("su - agent -c agent-deploy")
+      machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
+      assert "operator" in status["error"]
+      for selection in ("portChange", "networkChange"):
+          machine.succeed(f"echo {selection} > /var/lib/deploy-selection")
+          machine.succeed("su - agent -c agent-deploy")
+          machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
+          machine.succeed("test $(cat /etc/deployment-marker) = updated")
+          machine.succeed("test $(readlink -f /nix/var/nix/profiles/agent-deploy/current) = $(readlink -f /run/current-system)")
+          status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
+          assert "host configuration changed" in status["error"]
+      machine.reboot()
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      machine.succeed("echo broken > /var/lib/deploy-selection")
+      machine.succeed("su - agent -c agent-deploy")
+      machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      machine.succeed("test $(readlink -f /nix/var/nix/profiles/agent-deploy/current) = $(readlink -f /run/current-system)")
+      machine.succeed("touch /var/lib/reject-build")
+      machine.succeed("su - agent -c agent-deploy")
+      machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      machine.succeed("touch /nix/var/nix/profiles/agent-deploy/reject-restore")
+      machine.reboot()
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("test $(cat /etc/deployment-marker) = baseline")
+      status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
+      assert status["state"] == "restore-failed"
+      machine.succeed("rm /nix/var/nix/profiles/agent-deploy/reject-restore")
+      machine.reboot()
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("test $(cat /etc/deployment-marker) = updated")
+      machine.succeed("ln -sfn $(readlink -f /run/current-system) /nix/var/nix/profiles/agent-deploy/base")
+      machine.reboot()
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("test $(cat /etc/deployment-marker) = baseline")
+      machine.succeed("nix-env --profile /nix/var/nix/profiles/agent-deploy/current --set $(readlink -f /run/booted-system/specialisation/portChange)")
+      machine.fail("cmp /nix/var/nix/profiles/agent-deploy/current/agent-host-configuration /run/booted-system/agent-host-configuration")
+      machine.succeed("ln -sfn $(readlink -f /run/booted-system) /nix/var/nix/profiles/agent-deploy/base")
+      machine.reboot()
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("test $(cat /etc/deployment-marker) = baseline")
+      status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
+      assert "host configuration changed" in status["error"], status
+    '';
   };
-  testScript = ''
-    import json
-    machine.start(allow_reboot=True)
-    machine.wait_for_unit("multi-user.target")
-    machine.fail("su - agent -c 'agent-deploy unmerged-commit'")
-    machine.fail("su - agent -c 'systemctl --no-ask-password stop agent-deploy.service'")
-    machine.fail("su - agent -c 'systemctl --no-ask-password start sshd.service'")
-    machine.fail("su - agent -c 'touch /nix/var/nix/profiles/agent-deploy/injected'")
-    machine.succeed("touch /var/lib/hold-build")
-    machine.succeed("systemd-run --unit=agent-session --uid=agent --property=NoNewPrivileges=yes --setenv=PATH=/run/current-system/sw/bin /run/current-system/sw/bin/bash -c 'agent-deploy; sleep infinity'")
-    machine.wait_until_succeeds("test -e /run/agent-build-started")
-    machine.succeed("systemctl stop agent-session; rm /var/lib/hold-build")
-    machine.wait_until_succeeds("test $(cat /etc/deployment-marker) = updated")
-    machine.wait_until_succeeds("test $(systemctl show agent-deploy -p ActiveState --value) = inactive")
-    status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
-    assert status["state"] == "succeeded"
-    assert status["revision"] == "0" * 39 + "1"
-    machine.succeed("test -L /nix/var/nix/profiles/agent-deploy/current")
-    machine.succeed("nix-store --gc --print-roots | grep /nix/var/nix/profiles/agent-deploy/current-")
-    machine.reboot()
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    machine.succeed("touch /var/lib/reject-main")
-    machine.succeed("su - agent -c agent-deploy")
-    machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
-    assert "Upstream main" in status["error"]
-    machine.succeed("echo bootChange > /var/lib/deploy-selection; rm /var/lib/reject-main")
-    machine.succeed("su - agent -c agent-deploy")
-    machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
-    assert "operator" in status["error"]
-    for selection in ("portChange", "networkChange"):
-        machine.succeed(f"echo {selection} > /var/lib/deploy-selection")
-        machine.succeed("su - agent -c agent-deploy")
-        machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
-        machine.succeed("test $(cat /etc/deployment-marker) = updated")
-        machine.succeed("test $(readlink -f /nix/var/nix/profiles/agent-deploy/current) = $(readlink -f /run/current-system)")
-        status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
-        assert "host configuration changed" in status["error"]
-    machine.reboot()
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    machine.succeed("echo broken > /var/lib/deploy-selection")
-    machine.succeed("su - agent -c agent-deploy")
-    machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    machine.succeed("test $(readlink -f /nix/var/nix/profiles/agent-deploy/current) = $(readlink -f /run/current-system)")
-    machine.succeed("touch /var/lib/reject-build")
-    machine.succeed("su - agent -c agent-deploy")
-    machine.wait_until_succeeds("systemctl is-failed agent-deploy.service")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    machine.succeed("touch /nix/var/nix/profiles/agent-deploy/reject-restore")
-    machine.reboot()
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("test $(cat /etc/deployment-marker) = baseline")
-    status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
-    assert status["state"] == "restore-failed"
-    machine.succeed("rm /nix/var/nix/profiles/agent-deploy/reject-restore")
-    native.start()
-    native.wait_for_unit("multi-user.target")
-    native.succeed("su - agent -c agent-deploy")
-    native.wait_until_succeeds("test $(cat /etc/deployment-marker) = updated")
-    native.wait_until_succeeds("test $(systemctl show agent-deploy -p ActiveState --value) = inactive")
-    native.succeed("test $(cat /etc/deployment-marker) = updated")
-    native.succeed("test $(readlink -f /nix/var/nix/profiles/system) = $(readlink -f /run/current-system)")
-    native.succeed("test $(cat /var/lib/installed-system) = $(readlink -f /run/current-system)")
-    native.succeed("echo broken > /var/lib/deploy-selection")
-    native.succeed("su - agent -c agent-deploy")
-    native.wait_until_succeeds("systemctl is-failed agent-deploy.service")
-    native.succeed("test $(cat /etc/deployment-marker) = updated")
-    native.succeed("test $(readlink -f /nix/var/nix/profiles/system) = $(readlink -f /run/current-system)")
-    native.succeed("test $(cat /var/lib/installed-system) = $(readlink -f /run/current-system)")
-    machine.reboot()
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("test $(cat /etc/deployment-marker) = updated")
-    machine.succeed("ln -sfn $(readlink -f /run/current-system) /nix/var/nix/profiles/agent-deploy/base")
-    machine.reboot()
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("test $(cat /etc/deployment-marker) = baseline")
-    machine.succeed("nix-env --profile /nix/var/nix/profiles/agent-deploy/current --set $(readlink -f /run/booted-system/specialisation/portChange)")
-    machine.fail("cmp /nix/var/nix/profiles/agent-deploy/current/agent-host-configuration /run/booted-system/agent-host-configuration")
-    machine.succeed("ln -sfn $(readlink -f /run/booted-system) /nix/var/nix/profiles/agent-deploy/base")
-    machine.reboot()
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("test $(cat /etc/deployment-marker) = baseline")
-    status = json.loads(machine.succeed("cat /nix/var/nix/profiles/agent-deploy/status.json"))
-    assert "host configuration changed" in status["error"], status
-  '';
+  native = pkgs.testers.runNixOSTest {
+    name = "agent-deploy-native";
+    nodes.native = node "system";
+    testScript = ''
+      native.start()
+      native.wait_for_unit("multi-user.target")
+      native.succeed("su - agent -c agent-deploy")
+      native.wait_until_succeeds("test $(cat /etc/deployment-marker) = updated")
+      native.wait_until_succeeds("test $(systemctl show agent-deploy -p ActiveState --value) = inactive")
+      native.succeed("test $(cat /etc/deployment-marker) = updated")
+      native.succeed("test $(readlink -f /nix/var/nix/profiles/system) = $(readlink -f /run/current-system)")
+      native.succeed("test $(cat /var/lib/installed-system) = $(readlink -f /run/current-system)")
+      native.succeed("echo broken > /var/lib/deploy-selection")
+      native.succeed("su - agent -c agent-deploy")
+      native.wait_until_succeeds("systemctl is-failed agent-deploy.service")
+      native.succeed("test $(cat /etc/deployment-marker) = updated")
+      native.succeed("test $(readlink -f /nix/var/nix/profiles/system) = $(readlink -f /run/current-system)")
+      native.succeed("test $(cat /var/lib/installed-system) = $(readlink -f /run/current-system)")
+    '';
+  };
 }
