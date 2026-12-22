@@ -30,6 +30,11 @@
     settings = import ../modules/agents/vm/settings.nix;
     passwordlessSudo = true;
     diskDirectory = "/mnt/agents";
+    volumeSizes = {
+      home = 260 * 1024;
+      var = 8 * 1024;
+      nix = 32 * 1024;
+    };
   };
   age.secrets.agent-github-app = {
     file = ../secrets/agent-github-app.age;

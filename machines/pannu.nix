@@ -143,7 +143,7 @@ in
   };
 
   # Only the active guest counts toward the budget.
-  local.agentVMDiskBudgetMiB = 240 * 1024;
+  local.agentVMDiskBudgetMiB = 300 * 1024;
   systemd.services."microvm@agents".unitConfig.RequiresMountsFor = [ "/mnt/agents" ];
   systemd.services."microvm@agents".requires = [ "agent-storage.service" ];
   systemd.services.agent-storage = {
