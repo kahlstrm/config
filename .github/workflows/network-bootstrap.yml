@@ -61,7 +61,9 @@ jobs:
         run: |
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
+      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        with:
+          nix_conf: max-jobs = auto
       # No Actions cache: cache.nixos.org serves the shell faster than a multi-gigabyte store restores.
       - name: Test CHR runner and adoption state handling
         if: matrix.scenario == 'unit'
