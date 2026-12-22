@@ -29,7 +29,30 @@ resource "netbird_group" "admin_routes" {
 }
 
 resource "netbird_dns_settings" "default" {
-  disabled_management_groups = [netbird_group.admin.id]
+  disabled_management_groups = []
+}
+
+resource "netbird_nameserver_group" "admin_kalski" {
+  name                   = "homelab-kalski-xyz"
+  description            = "Split DNS for *.kalski.xyz via stationary and kuberack routers"
+  enabled                = true
+  primary                = false
+  domains                = ["kalski.xyz"]
+  search_domains_enabled = false
+  groups                 = [netbird_group.admin.id]
+
+  nameservers = [
+    {
+      ip      = "10.1.1.1"
+      ns_type = "udp"
+      port    = 53
+    },
+    {
+      ip      = "10.10.10.1"
+      ns_type = "udp"
+      port    = 53
+    },
+  ]
 }
 
 resource "netbird_route" "admin" {

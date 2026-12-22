@@ -391,7 +391,15 @@ pkgs.testers.runNixOSTest {
         networking.useDHCP = false;
         networking.interfaces.eth1.ipv4.addresses = [
           {
+            address = "10.1.1.1";
+            prefixLength = 24;
+          }
+          {
             address = "10.1.1.50";
+            prefixLength = 24;
+          }
+          {
+            address = "10.10.10.1";
             prefixLength = 24;
           }
           {
@@ -403,12 +411,34 @@ pkgs.testers.runNixOSTest {
             prefixLength = 24;
           }
         ];
-        networking.firewall.allowedTCPPorts = [ 80 ];
+        networking.firewall = {
+          allowedTCPPorts = [
+            53
+            80
+          ];
+          allowedUDPPorts = [ 53 ];
+        };
+
+        services.dnsmasq = {
+          enable = true;
+          settings = {
+            listen-address = [
+              "10.1.1.1"
+              "10.10.10.1"
+            ];
+            bind-interfaces = true;
+            no-resolv = true;
+            address = [
+              "/p.kalski.xyz/10.1.1.10"
+              "/zima.kalski.xyz/10.1.1.2"
+            ];
+          };
+        };
 
         systemd.services.lan-http = mkResponder httpServer "80 LAN_OK --echo-client";
       };
 
-    # Simulated admin peer (allowed to reach router, LAN routes; DNS management disabled; exit node opt-in).
+    # Simulated admin peer (allowed to reach router, LAN routes, kalski.xyz split DNS; exit node opt-in).
     fake_admin = mkClientNode {
       ip = "192.0.2.30";
       routingFeatures = "client";
@@ -438,6 +468,7 @@ pkgs.testers.runNixOSTest {
     fake_pannu.wait_for_unit("pannu-rcon.service")
     fake_pannu.wait_for_unit("pannu-ark.service")
     fake_lanhost.wait_for_unit("lan-http.service")
+    fake_lanhost.wait_for_unit("dnsmasq.service")
     fake_admin.wait_for_unit("admin-9999.service")
 
     # Wire the real derived WG public keys between fake_client and fake_poenttoe.
@@ -689,15 +720,20 @@ pkgs.testers.runNixOSTest {
     fake_admin.fail(exit_route)
     fake_admin.fail("curl -sf --max-time 2 http://198.51.100.10/")
 
-    # Positive DNS control on fake_media (NetBird DNS active resolves fake_zima's FQDN via
-    # systemd-resolved), then verify DNS is disabled on fake_admin (disabled_management_groups)
-    # and on fake_zima (modules/netbird-client config.DisableDNS = true).
+    # Positive DNS control on fake_media and fake_admin (admin receives kalski.xyz split DNS
+    # pointing to 10.1.1.1/10.10.10.1 without a catch-all `~.`, while both routers keep DisableDNS = true).
     zima_fqdn = fake_zima.succeed("netbird-kalski status --json | jq -er '.fqdn'").strip()
     assert zima_fqdn, "Expected non-empty NetBird FQDN on fake_zima"
     fake_media.wait_until_succeeds(f"getent ahostsv4 '{zima_fqdn}' | grep -q '{zima_nb_ip}'")
-    fake_admin.fail(f"getent ahostsv4 '{zima_fqdn}'")
-    fake_zima.succeed("jq -e '.DisableDNS == true' /var/lib/netbird-kalski/config.json")
-    fake_zima.fail(f"getent ahostsv4 '{zima_fqdn}'")
+    fake_admin.wait_until_succeeds("getent ahostsv4 p.kalski.xyz | grep -q '^10\\.1\\.1\\.10 '")
+    admin_domains = fake_admin.succeed("resolvectl domain nb-kalski").strip()
+    assert "~kalski.xyz" in admin_domains and "~." not in admin_domains.split(), (
+        f"Expected split-DNS ~kalski.xyz without catch-all ~. on fake_admin, got: {admin_domains!r}"
+    )
+    fake_media.fail("getent ahostsv4 p.kalski.xyz")
+    for router in [fake_zima, fake_pannu]:
+        router.succeed("jq -e '.DisableDNS == true' /var/lib/netbird-kalski/config.json")
+        router.fail(f"getent ahostsv4 '{zima_fqdn}'")
 
     # --- Positive & negative checks: fake_media reaches fake_zima:443 ONLY; blocked on :8443 and 10.1.1.50 ---
     fake_media.wait_until_succeeds(f"curl -sf --max-time 3 http://{zima_nb_ip}:443/ | grep -qx 'ZIMA_443_OK'")
@@ -705,11 +741,11 @@ pkgs.testers.runNixOSTest {
     fake_media.fail(f"curl -sf --max-time 2 http://{zima_nb_ip}:8443/")
 
     # Split DNS: the media-only zone's wildcard CNAME resolves *.zima.kalski.xyz to fake_zima's
-    # NetBird IP and serves zima:443 by name; admin peers never receive the zone.
+    # NetBird IP and serves zima:443 by name; admin peers get the LAN IP from 10.1.1.1 instead.
     fake_media.wait_until_succeeds(f"getent ahostsv4 jellyfin.zima.kalski.xyz | grep -q '^{zima_nb_ip} '")
     fake_media.succeed(f"getent ahostsv4 seerr.zima.kalski.xyz | grep -q '^{zima_nb_ip} '")
     fake_media.succeed("curl -sf --max-time 3 http://jellyfin.zima.kalski.xyz:443/ | grep -qx 'ZIMA_443_OK'")
-    fake_admin.fail("getent ahostsv4 jellyfin.zima.kalski.xyz")
+    fake_admin.succeed("getent ahostsv4 jellyfin.zima.kalski.xyz | grep -q '^10\\.1\\.1\\.2 '")
 
     # pannu game ports: ARK 7777/udp and RCON 27020/tcp allowed; other pannu ports blocked.
     ark_probe = (
