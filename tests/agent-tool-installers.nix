@@ -15,7 +15,9 @@ lib.genAttrs [ "antigravity" "codex" "claude" "opencode" ] (
     if [ ${name} = opencode ]; then directory="$HOME/.opencode/bin"; fi
     if [ ${name} = antigravity ]; then binary=agy; fi
     mkdir -p "$directory"
-    printf '#!${pkgs.runtimeShell}\necho 2.1.280\n' > "$directory/$binary"
-    chmod +x "$directory/$binary"
+    # Renamed into place: T3 may be running the old one, and writing to a running file fails.
+    printf '#!${pkgs.runtimeShell}\necho 2.1.280\n' > "$directory/$binary.new"
+    chmod +x "$directory/$binary.new"
+    mv "$directory/$binary.new" "$directory/$binary"
   ''
 )
