@@ -273,9 +273,9 @@ let
     ++ lib.optional (
       agents.systemd.services ? ops-credentials
     ) "the agents VM assembles ops credentials"
-    # Agents alone needs 240 GiB. Keep checking both sides of the budget.
-    ++ lib.optional (!overBudget (239 * 1024)) "the disk budget ignores agents' volumes"
-    ++ lib.optional (overBudget (240 * 1024)) "the disk budget still includes ops"
+    # Agents alone needs 300 GiB. Keep checking both sides of the budget.
+    ++ lib.optional (!overBudget (299 * 1024)) "the disk budget ignores agents' volumes"
+    ++ lib.optional (overBudget (300 * 1024)) "the disk budget still includes ops"
     ++ lib.optional (overBudget pannu.local.agentVMDiskBudgetMiB) "the agent VMs' volumes exceed pannu's agent disk budget"
     # Ops' agent checks a task before running it; agents elsewhere don't get ops' rules.
     ++ lib.optional (
