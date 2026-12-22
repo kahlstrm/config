@@ -68,6 +68,38 @@ let
         # in place (pingdotgg/t3code#36046).
         ./t3code-pr-watch-ignore-edits.patch
       ];
+      # The strip hook starts one process per file. These cannot hold object code, and are
+      # nearly all of node_modules.
+      stripExclude =
+        (old.stripExclude or [ ])
+        ++ map (extension: "*.${extension}") [
+          "cjs"
+          "cpp"
+          "css"
+          "cts"
+          "flow"
+          "h"
+          "html"
+          "js"
+          "json"
+          "jsx"
+          "kt"
+          "map"
+          "md"
+          "mdx"
+          "mjs"
+          "mm"
+          "mts"
+          "svg"
+          "swift"
+          "ts"
+          "tsx"
+          "txt"
+          "xml"
+          "yaml"
+          "yml"
+          "zst"
+        ];
     });
   };
   bumped =
