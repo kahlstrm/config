@@ -133,9 +133,7 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
-        with:
-          nix_conf: max-jobs = auto
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
       # No Actions cache: cache.nixos.org serves the shell faster than a multi-gigabyte store restores.
       - name: Test lab helper
         if: matrix.scenario == 'unit'
