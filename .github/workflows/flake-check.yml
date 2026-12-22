@@ -46,5 +46,16 @@ jobs:
       - uses: ./.github/actions/secrets-repo
         with:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
+      # With --no-build, Nix unpacks inputs from GitHub, which takes twice as long for a nixpkgs as
+      # cache.nixos.org's copy does. An input the cache lacks still comes from GitHub.
+      - name: Fetch nixpkgs from cache.nixos.org
+        run: |
+          nix eval --json --impure --expr "
+            let inputs = (builtins.getFlake \"git+file://$PWD\").inputs;
+            in map (input: input.outPath) [
+              inputs.nixpkgs-unstable-nixos
+              inputs.nixpkgs-stable-nixos
+              inputs.nixpkgs-unstable-darwin
+            ]"
       # Feature workflows build the checks on separate runners.
       - run: nix flake check --no-build -L
