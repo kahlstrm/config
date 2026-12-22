@@ -146,7 +146,8 @@
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           iperf3-image = import ./experiments/network-diagnostics/iperf3-image.nix { inherit pkgs; };
         }
-        // pkgs.lib.optionalAttrs (u-boot.packages ? ${system}) {
+        # Keep the u-boot input lazy until rpi5-u-boot is evaluated; its flake defines x86_64-linux only.
+        // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           rpi5-u-boot = u-boot.packages.${system}.rpi5-u-boot;
         };
         checks = {
