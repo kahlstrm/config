@@ -20,6 +20,7 @@ Start a new scope doc only when a decision fits none of the existing ones. Updat
 | Doc | Covers |
 | --- | --- |
 | [agents.md](agents.md) | Agent VMs, declarative agent state, shipping guardrails and runner retirement |
+| [ci.md](ci.md) | GitHub Actions: how jobs install Nix |
 | [kubernetes.md](kubernetes.md) | `klusse` cluster: Pi 5 boot and networking, Cilium CNI, NetworkPolicies, pod log collection, and RustFS |
 | [networking.md](networking.md) | MikroTik RouterOS certificates, firewall/bootstrap conventions, and PoE recovery |
 | [pannu.md](pannu.md) | Docker image retention on Pannu |
