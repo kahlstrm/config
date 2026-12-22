@@ -32,6 +32,7 @@ on:
       - infra/local-kubernetes/apps/kustomization.yaml
       - .github/workflows/agents.yml
       - .github/actions/secrets-repo/**
+      - .github/scripts/export-t3code.sh
   push:
     branches: [main]
     paths:
@@ -62,6 +63,7 @@ on:
       - infra/local-kubernetes/apps/kustomization.yaml
       - .github/workflows/agents.yml
       - .github/actions/secrets-repo/**
+      - .github/scripts/export-t3code.sh
 permissions:
   contents: read
 concurrency:
@@ -73,9 +75,6 @@ jobs:
     runs-on: ubuntu-latest
     # A T3 Code update builds T3 from source (~15 min) because pull requests restore main's cache.
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
@@ -84,37 +83,28 @@ jobs:
       - uses: ./.github/actions/secrets-repo
         with:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
-      - name: Restore and cache T3 Code build
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
+      # Only T3 Code's build, as a binary cache; cache.nixos.org serves the rest faster than restoring
+      # a store does. A pull request restores main's and saves none, which would evict other caches.
+      - name: Restore T3 Code build
+        id: t3code-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          # Pull requests restore main's cache; saving theirs evicted other workflows' caches.
-          save: ${{ github.event_name == 'push' }}
-          primary-key: nix-t3code-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix') }}
-          restore-prefixes-first-match: |
-            nix-t3code-${{ runner.os }}-${{ runner.arch }}-
-            nix-agents-${{ runner.os }}-${{ runner.arch }}-
-          gc-max-store-size-linux: 0
-          purge: true
-          purge-prefixes: nix-t3code-${{ runner.os }}-${{ runner.arch }}-
-          purge-created: 0
-          purge-primary-key: never
+          path: ${{ runner.temp }}/t3code-cache
+          key: t3code-server-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix', '.github/scripts/export-t3code.sh') }}
+          restore-keys: t3code-server-${{ runner.os }}-${{ runner.arch }}-
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Check guest services, platforms, T3 link cap and ops providers
-        run: nix build .#checks.x86_64-linux.agent-guest .#checks.x86_64-linux.agent-platforms .#checks.x86_64-linux.t3-link-cap .#checks.x86_64-linux.agent-ops-providers --no-link -L
-      # Keep only T3 Code's build (both the JS bundle and the Rust resource monitor) in the saved cache;
-      # cache.nixos.org serves everything else faster than restoring a multi-gigabyte Actions cache.
-      - name: Keep T3 Code's build in the saved cache
-        if: github.event_name == 'push'
-        run: |
-          i=0
-          nix-store --query --requisites "$(nix eval --raw .#checks.x86_64-linux.agent-guest.drvPath)" |
-            grep -E -- '-t3code-(unwrapped|resource-monitor)-[0-9][^/]*\.drv$' |
-            grep -vE -- '-vendor(-staging)?\.drv$' |
-            while read -r drv; do
-              i=$((i + 1))
-              nix-store --realise --add-root "$RUNNER_TEMP/t3code-$i" "$drv" >/dev/null
-            done
+        run: nix build .#checks.x86_64-linux.agent-guest .#checks.x86_64-linux.agent-platforms .#checks.x86_64-linux.t3-link-cap .#checks.x86_64-linux.agent-ops-providers --no-link -L --extra-substituters "file://$RUNNER_TEMP/t3code-cache?trusted=true"
+      - name: Export T3 Code build
+        if: github.event_name == 'push' && steps.t3code-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/export-t3code.sh "$RUNNER_TEMP/t3code-cache" "$(nix eval --raw .#checks.x86_64-linux.agent-guest.drvPath)"
+      - name: Save T3 Code build
+        if: github.event_name == 'push' && steps.t3code-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/t3code-cache
+          key: t3code-server-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix', '.github/scripts/export-t3code.sh') }}
   unit-checks:
     name: Unit and policy checks
     runs-on: ubuntu-latest

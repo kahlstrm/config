@@ -65,9 +65,12 @@ let
     find "$lean" -xtype l -delete
   '';
 
+  # The server tree depends only on T3, so CI can cache it while the wrapper below follows
+  # runtimePackages. Linux shares the full build with the desktop checks.
+  #
   # Fixup starts processes per file and symlink, and registering the workspace's
-  # 90,000 files is slow on macOS. Select the runtime tree before fixup so both
-  # handle only the server. Linux shares the full build with the desktop checks.
+  # 90,000 files is slow on macOS. Select the runtime tree before fixup there so both
+  # handle only the server.
   darwinServer = t3code-unwrapped.overrideAttrs (old: {
     name = "t3code-server-unwrapped-${t3code-unwrapped.version}";
     preFixup = (old.preFixup or "") + ''
@@ -78,6 +81,11 @@ let
       rm -rf "$workspace"
     '';
   });
+  linuxServer = runCommand "t3code-server-unwrapped-${t3code-unwrapped.version}" { } ''
+    full=${t3code-unwrapped}/libexec/t3code
+    ${copyServer}
+  '';
+  server = if stdenv.hostPlatform.isDarwin then darwinServer else linuxServer;
 in
 runCommand "t3code-server-${t3code-unwrapped.version}"
   {
@@ -91,19 +99,9 @@ runCommand "t3code-server-${t3code-unwrapped.version}"
     };
   }
   ''
-    ${
-      if stdenv.hostPlatform.isDarwin then
-        ''
-          lean=$out/libexec/t3code
-          mkdir -p "$out/libexec"
-          cp -a ${darwinServer}/libexec/t3code "$lean"
-        ''
-      else
-        ''
-          full=${t3code-unwrapped}/libexec/t3code
-          ${copyServer}
-        ''
-    }
+    lean=$out/libexec/t3code
+    mkdir -p "$out/libexec"
+    cp -a ${server}/libexec/t3code "$lean"
     makeWrapper ${lib.getExe nodejs} "$out"/bin/t3 \
       --add-flags "$lean"/apps/server/dist/bin.mjs \
       ${
