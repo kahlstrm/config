@@ -200,7 +200,15 @@
                 grep -rl --include='*.yaml' '^kind: PrometheusRule' ${./local-kubernetes} | while read -r rule; do
                   yq '.spec' "$rule" >"rules/$(yq '.metadata.name' "$rule").yaml"
                 done
-                promtool test rules *.yaml
+                # One file per test, run in parallel: a few replay weeks minute by minute.
+                mkdir split
+                for file in *.yaml; do
+                  count=$(yq '.tests | length' "$file")
+                  for ((i = 0; i < count; i++)); do
+                    index=$i yq '.tests = [.tests[env(index)]] | .rule_files[] |= "../" + .' "$file" >"split/''${file%.yaml}-$i.yaml"
+                  done
+                done
+                printf '%s\0' split/*.yaml | xargs -0 -n1 -P"$NIX_BUILD_CORES" promtool test rules
                 touch $out
               '';
         };
