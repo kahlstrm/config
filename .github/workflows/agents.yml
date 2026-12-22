@@ -206,7 +206,7 @@ jobs:
           restore-prefixes-first-match: nix-agents-${{ runner.os }}-${{ runner.arch }}-
       - name: Build the example for the runner's login session
         run: |
-          nix build --impure --out-link "$RUNNER_TEMP/systems" --expr "
+          nix build -L --impure --out-link "$RUNNER_TEMP/systems" --expr "
             let
               flake = builtins.getFlake \"git+file://$PWD\";
               pkgs = flake.inputs.nixpkgs-unstable-darwin.legacyPackages.aarch64-darwin;
