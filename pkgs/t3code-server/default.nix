@@ -66,21 +66,25 @@ let
   '';
 
   # The server tree depends only on T3, so CI can cache it while the wrapper below follows
-  # runtimePackages. Linux shares the full build with the desktop checks.
-  #
-  # Fixup starts processes per file and symlink, and registering the workspace's
-  # 90,000 files is slow on macOS. Select the runtime tree before fixup there so both
-  # handle only the server.
-  darwinServer = t3code-unwrapped.overrideAttrs (old: {
+  # runtimePackages. Linux shares the full build with the desktop checks. macOS installs the
+  # server straight from the build tree: copying, fixing up and registering the desktop
+  # workspace's 90,000 files just to discard them is slow there.
+  darwinServer = t3code-unwrapped.overrideAttrs {
     name = "t3code-server-unwrapped-${t3code-unwrapped.version}";
-    preFixup = (old.preFixup or "") + ''
-      workspace=$(mktemp -d)
-      mv "$out" "$workspace/full"
-      full=$(realpath "$workspace/full/libexec/t3code")
+    installPhase = ''
+      runHook preInstall
+      full=$(pwd -P)
       ${copyServer}
-      rm -rf "$workspace"
+
+      # As in nixpkgs: no executable bits except the PTY helper's, set before the
+      # store becomes immutable, and a CLI for the completions hook.
+      find "$lean" -type f -perm /111 -exec chmod a-x {} +
+      find "$lean" -path '*/node-pty/prebuilds/darwin-*/spawn-helper' -exec chmod 755 {} +
+      makeWrapper "$(command -v node)" "$out"/bin/t3 \
+        --add-flags "$lean"/apps/server/dist/bin.mjs
+      runHook postInstall
     '';
-  });
+  };
   linuxServer = runCommand "t3code-server-unwrapped-${t3code-unwrapped.version}" { } ''
     full=${t3code-unwrapped}/libexec/t3code
     ${copyServer}
