@@ -7,4 +7,6 @@ port:
     t3Port = port;
     toolInstallers = import ./agent-tool-installers.nix { inherit pkgs lib; };
   };
+  # The installers fail once; launchd retries after this, not production's 60 seconds.
+  launchd.user.agents.agent-tools.serviceConfig.ThrottleInterval = lib.mkForce 5;
 }
