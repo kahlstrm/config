@@ -121,6 +121,12 @@ two seconds for three minutes; the API is back after 75 seconds. It runs once
 with production's Cilium and once with a CiliumClusterwideNetworkPolicy that
 allows endpoints with the init identity (`reserved:init`) only cluster DNS.
 
+Each scenario's checks are split over tests with a cluster each: the
+first-packet and packet-socket checks in `<scenario>-first-packet`, the rest in
+`<scenario>-policies`, and the two API-down runs in `cilium-api-down-defaults`
+and `cilium-api-down-init-policy`. CI runs them in parallel; the names without
+a suffix run both in turn.
+
 - [netpol-baseline](scenarios/netpol-baseline/README.md): production's stack,
   Talos Flannel with its kube-network-policies sidecar and kube-proxy.
 - [cilium](scenarios/cilium/README.md): Cilium replacing Flannel,

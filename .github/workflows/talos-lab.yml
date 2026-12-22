@@ -80,9 +80,12 @@ jobs:
           case "$SCENARIO" in
             none)
               matrix='[{"name":"Unit tests","scenario":"unit","timeout":20},
-                       {"name":"NetworkPolicy baseline","scenario":"netpol-baseline","timeout":30},
-                       {"name":"Cilium","scenario":"cilium","timeout":30},
-                       {"name":"Cilium API-down","scenario":"cilium-api-down","timeout":30},
+                       {"name":"NetworkPolicy first packet","scenario":"netpol-baseline-first-packet","timeout":30},
+                       {"name":"NetworkPolicy policies","scenario":"netpol-baseline-policies","timeout":30},
+                       {"name":"Cilium first packet","scenario":"cilium-first-packet","timeout":30},
+                       {"name":"Cilium policies","scenario":"cilium-policies","timeout":30},
+                       {"name":"Cilium API-down defaults","scenario":"cilium-api-down-defaults","timeout":30},
+                       {"name":"Cilium API-down init policy","scenario":"cilium-api-down-init-policy","timeout":30},
                        {"name":"Orb storage","scenario":"orb-storage","timeout":30}]' ;;
             all) matrix=$(jq -c 'map({name: ., scenario: ., timeout: 120})' <<<"$migration") ;;
             *) matrix=$(jq -nc --arg s "$SCENARIO" '[{name: $s, scenario: $s, timeout: 120}]') ;;

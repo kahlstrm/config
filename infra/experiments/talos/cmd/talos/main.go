@@ -16,18 +16,26 @@ import (
 	"github.com/kahlstrm/config/infra/experiments/talos/internal/lab"
 )
 
+// scenarios maps each scenario to a pattern for its tests. A scenario with
+// several tests runs them in turn; each also has its own scenario.
 var scenarios = map[string]string{
-	"netpol-baseline":        "TestNetpolBaseline",
-	"cilium":                 "TestCilium",
-	"cilium-api-down":        "TestCiliumAPIDown",
-	"cilium-migration":       "TestCiliumMigration",
-	"cilium-upgrade":         "TestCiliumUpgrade",
-	"cilium-rollback":        "TestCiliumRollback",
-	"cilium-failures":        "TestCiliumFailures",
-	"cilium-terraform":       "TestCiliumTerraform",
-	"cilium-terraform-abort": "TestCiliumTerraformAbort",
-	"orb-storage":            "TestOrbStorage",
-	"snapshot-clone":         "TestSnapshotClone",
+	"netpol-baseline":              "TestNetpolBaseline(FirstPacket|Policies)",
+	"netpol-baseline-first-packet": "TestNetpolBaselineFirstPacket",
+	"netpol-baseline-policies":     "TestNetpolBaselinePolicies",
+	"cilium":                       "TestCilium(FirstPacket|Policies)",
+	"cilium-first-packet":          "TestCiliumFirstPacket",
+	"cilium-policies":              "TestCiliumPolicies",
+	"cilium-api-down":              "TestCiliumAPIDown(Defaults|InitPolicy)",
+	"cilium-api-down-defaults":     "TestCiliumAPIDownDefaults",
+	"cilium-api-down-init-policy":  "TestCiliumAPIDownInitPolicy",
+	"cilium-migration":             "TestCiliumMigration",
+	"cilium-upgrade":               "TestCiliumUpgrade",
+	"cilium-rollback":              "TestCiliumRollback",
+	"cilium-failures":              "TestCiliumFailures",
+	"cilium-terraform":             "TestCiliumTerraform",
+	"cilium-terraform-abort":       "TestCiliumTerraformAbort",
+	"orb-storage":                  "TestOrbStorage",
+	"snapshot-clone":               "TestSnapshotClone",
 }
 
 func main() {
