@@ -87,7 +87,7 @@ jobs:
       # a store does. A pull request restores main's and saves none, which would evict other caches.
       - name: Restore T3 Code build
         id: t3code-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/t3code-cache
           key: t3code-server-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix', '.github/scripts/export-t3code.sh') }}
@@ -95,20 +95,25 @@ jobs:
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Check guest services, platforms, T3 link cap and ops providers
-        run: nix build .#checks.x86_64-linux.agent-guest .#checks.x86_64-linux.agent-platforms .#checks.x86_64-linux.t3-link-cap .#checks.x86_64-linux.agent-ops-providers --no-link -L --extra-substituters "file://$RUNNER_TEMP/t3code-cache?trusted=true"
+        run: |
+          cache=()
+          if [ -f "$RUNNER_TEMP/t3code-cache/nix-cache-info" ]; then
+            cache=(--extra-substituters "file://$RUNNER_TEMP/t3code-cache?trusted=true")
+          fi
+          nix build .#checks.x86_64-linux.agent-guest .#checks.x86_64-linux.agent-platforms .#checks.x86_64-linux.t3-link-cap .#checks.x86_64-linux.agent-ops-providers --no-link -L "${cache[@]}"
       - name: Export T3 Code build
         if: github.event_name == 'push' && steps.t3code-cache.outputs.cache-hit != 'true'
         run: .github/scripts/export-t3code.sh "$RUNNER_TEMP/t3code-cache" "$(nix eval --raw .#checks.x86_64-linux.agent-guest.drvPath)"
       - name: Save T3 Code build
         if: github.event_name == 'push' && steps.t3code-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/t3code-cache
           key: t3code-server-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'pkgs/t3code*', 'pkgs/t3code*/**', 'overlays/t3code.nix', '.github/scripts/export-t3code.sh') }}
   unit-checks:
-    name: Unit and policy checks
+    name: Unit, policy and evaluation checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
@@ -119,6 +124,23 @@ jobs:
           ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
       - name: Check credentials, RBAC, ops policy, sops recipients and alert intake
         run: nix build .#checks.x86_64-linux.agent-credentials .#checks.x86_64-linux.agent-kubernetes-rbac .#checks.x86_64-linux.agent-deploy-worker .#checks.x86_64-linux.agent-cache-warm .#checks.x86_64-linux.agent-ops .#checks.x86_64-linux.agent-ops-credentials .#checks.x86_64-linux.agent-sops-recipients .#checks.x86_64-linux.alert-intake --no-link -L
+      - name: Evaluate host, guests and macOS example
+        if: ${{ !cancelled() }}
+        env:
+          XDG_CACHE_HOME: ${{ runner.temp }}/nix-evaluation-cache
+        run: |
+          nix eval --json .#nixosConfigurations --apply 'c:
+            let guests = c.pannu.config.microvm.vms;
+            in assert guests ? agents && !(guests ? ops);
+            {
+              host = c.pannu.config.system.build.toplevel.drvPath;
+              agents = c.agents.config.system.build.toplevel.drvPath;
+              ops = c.ops.config.system.build.toplevel.drvPath;
+              hosted = builtins.mapAttrs
+                (_: vm: vm.evaluatedConfig.config.system.build.toplevel.drvPath)
+                guests;
+            }'
+          nix eval --raw .#darwinConfigurations.agent-macos-example.config.system.build.toplevel.drvPath
   vm-tests:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -153,31 +175,6 @@ jobs:
         run: sudo chmod a+rw /dev/kvm
       - name: Run ${{ matrix.name }} VM checks
         run: nix build ${{ matrix.checks }} --no-link -L
-  evaluate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
-      - uses: ./.github/actions/secrets-repo
-        with:
-          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
-      - name: Evaluate host, guests and macOS example
-        env:
-          XDG_CACHE_HOME: ${{ runner.temp }}/nix-evaluation-cache
-        run: |
-          nix eval --json .#nixosConfigurations --apply 'c:
-            let guests = c.pannu.config.microvm.vms;
-            in assert guests ? agents && !(guests ? ops);
-            {
-              host = c.pannu.config.system.build.toplevel.drvPath;
-              agents = c.agents.config.system.build.toplevel.drvPath;
-              ops = c.ops.config.system.build.toplevel.drvPath;
-              hosted = builtins.mapAttrs
-                (_: vm: vm.evaluatedConfig.config.system.build.toplevel.drvPath)
-                guests;
-            }'
-          nix eval --raw .#darwinConfigurations.agent-macos-example.config.system.build.toplevel.drvPath
   macos:
     runs-on: macos-15
     timeout-minutes: 45
