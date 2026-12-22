@@ -55,10 +55,12 @@ jobs:
           sorted=$(printf '%s\n' "${raw[@]}" | sort -u)
           mapfile -t directories <<<"$sorted"
           log_dir=$(mktemp -d)
+          trap 'rm -rf "$log_dir"' EXIT
           pids=()
           for i in "${!directories[@]}"; do
             dir="${directories[$i]}"
             (
+              set -euo pipefail
               cd "$dir"
               terraform init -backend=false -input=false -lockfile=readonly
               terraform validate -no-color
@@ -79,7 +81,6 @@ jobs:
               status=1
             fi
           done
-          rm -rf "$log_dir"
           exit "$status"
 
   kubernetes:
