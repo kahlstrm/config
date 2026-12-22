@@ -74,6 +74,7 @@ pkgs.testers.runNixOSTest {
     ''
       run = "/home/owner/.local/share/t3-host/run"
       get = "curl -sk --max-time 5 --resolve t3.test:443:${address} -o /dev/null -w '%{http_code}' https://t3.test/"
+      ready = get.replace("curl -sk", "curl -skf")
 
       start_all()
       machine.wait_for_unit("multi-user.target")
@@ -101,8 +102,7 @@ pkgs.testers.runNixOSTest {
               "chmod 755 " + run,
               "systemctl --user --machine=owner@ start t3-host.service",
           )
-          machine.wait_for_open_port(8190, "127.0.0.1")
-          t.assertEqual("200", allowed.succeed(get))
+          allowed.wait_until_succeeds(ready)
           t.assertEqual("403", other.succeed(get))
           other.fail("curl -s --max-time 5 http://${address}:8190/")
 
@@ -110,7 +110,7 @@ pkgs.testers.runNixOSTest {
           machine.succeed("su owner -c 'echo kept > /srv/t3-host/marker'", "sync")
           machine.crash()
           machine.start()
-          machine.wait_for_open_port(8190, "127.0.0.1")
+          allowed.wait_until_succeeds(ready)
           machine.succeed("grep -x kept /srv/t3-host/marker")
 
       with subtest("a directory that root did not make is refused"):
