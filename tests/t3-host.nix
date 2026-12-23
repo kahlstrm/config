@@ -9,6 +9,21 @@ let
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
       -subj /CN=t3.test -keyout $out/key.pem -out $out/cert.pem
   '';
+  dummyServer = pkgs.writeScript "dummy-t3-host" ''
+    #!${lib.getExe pkgs.python3Minimal}
+    import os
+    import socket
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    os.chdir(os.environ["T3_HOST_DIRECTORY"])
+    server = ThreadingHTTPServer(("127.0.0.1", int(os.environ["T3_HOST_PORT"])), SimpleHTTPRequestHandler)
+    notify = os.environ.get("NOTIFY_SOCKET")
+    if notify:
+        address = "\0" + notify[1:] if notify.startswith("@") else notify
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.sendto(b"READY=1", address)
+    server.serve_forever()
+  '';
 in
 assert host.local.t3Host.enable;
 assert !(lib.elem host.local.t3Host.port host.networking.firewall.allowedTCPPorts);
@@ -96,13 +111,19 @@ pkgs.testers.runNixOSTest {
       with subtest("the service answers on the allowed network only"):
           machine.succeed(
               "su owner -c 'mkdir -p $(dirname " + run + ")'",
-              "printf '#!%s\\nset -e\\n"
-              "cd $T3_HOST_DIRECTORY\\nexec %s -m http.server --bind 127.0.0.1 $T3_HOST_PORT\\n' "
-              "${pkgs.runtimeShell} ${lib.getExe pkgs.python3Minimal} > " + run,
-              "chmod 755 " + run,
+              "install -m 755 ${dummyServer} " + run,
               "systemctl --user --machine=owner@ start t3-host.service",
           )
-          allowed.wait_until_succeeds(ready)
+          t.assertEqual(
+              "notify",
+              machine.succeed("systemctl --user --machine=owner@ show -p Type --value t3-host.service").strip(),
+          )
+          t.assertEqual(
+              "infinity",
+              machine.succeed("systemctl --user --machine=owner@ show -p TimeoutStopUSec --value t3-host.service").strip(),
+          )
+          # Ready notification is sent only after the socket is bound.
+          allowed.succeed(ready)
           t.assertEqual("403", other.succeed(get))
           other.fail("curl -s --max-time 5 http://${address}:8190/")
 
@@ -112,6 +133,62 @@ pkgs.testers.runNixOSTest {
           machine.start()
           allowed.wait_until_succeeds(ready)
           machine.succeed("grep -x kept /srv/t3-host/marker")
+
+      with subtest("restarts only on unexpected failure, not on clean stop or exit 4"):
+          t.assertEqual(
+              "on-failure",
+              machine.succeed("systemctl --user --machine=owner@ show -p Restart --value t3-host.service").strip(),
+          )
+          t.assertEqual(
+              "4",
+              machine.succeed(
+                  "systemctl --user --machine=owner@ show -p RestartPreventExitStatus --value t3-host.service"
+              ).strip(),
+          )
+          old_pid = machine.succeed("systemctl --user --machine=owner@ show -p MainPID --value t3-host.service").strip()
+          before_restarts = int(
+              machine.succeed("systemctl --user --machine=owner@ show -p NRestarts --value t3-host.service").strip()
+          )
+          machine.succeed(f"kill -9 {old_pid}")
+          machine.wait_until_succeeds(
+              f"test $(systemctl --user --machine=owner@ show -p NRestarts --value t3-host.service) -gt {before_restarts}"
+              " && systemctl --user --machine=owner@ is-active -q t3-host.service"
+          )
+          t.assertNotEqual(
+              old_pid,
+              machine.succeed("systemctl --user --machine=owner@ show -p MainPID --value t3-host.service").strip(),
+          )
+          allowed.succeed(ready)
+
+          machine.succeed(
+              "printf '#!%s\\nexit 4\\n' ${pkgs.runtimeShell} > " + run,
+              "chmod 755 " + run,
+          )
+          machine.fail("systemctl --user --machine=owner@ restart t3-host.service")
+          t.assertEqual(
+              "failed",
+              machine.succeed("systemctl --user --machine=owner@ show -p ActiveState --value t3-host.service").strip(),
+          )
+          t.assertEqual(
+              "failed",
+              machine.succeed("systemctl --user --machine=owner@ show -p SubState --value t3-host.service").strip(),
+          )
+
+          machine.succeed(
+              "install -m 755 ${dummyServer} " + run,
+              "systemctl --user --machine=owner@ reset-failed t3-host.service",
+              "systemctl --user --machine=owner@ start t3-host.service",
+          )
+          allowed.succeed(ready)
+          machine.succeed("systemctl --user --machine=owner@ stop t3-host.service")
+          t.assertEqual(
+              "inactive",
+              machine.succeed("systemctl --user --machine=owner@ show -p ActiveState --value t3-host.service").strip(),
+          )
+          t.assertEqual(
+              "dead",
+              machine.succeed("systemctl --user --machine=owner@ show -p SubState --value t3-host.service").strip(),
+          )
 
       with subtest("a directory that root did not make is refused"):
           machine.succeed(

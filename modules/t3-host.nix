@@ -121,14 +121,19 @@ in
         T3_HOST_URL = "https://${cfg.hostName}";
       };
       serviceConfig = {
+        Type = "notify";
         # The disk can be mounted later than the user's services start.
         ExecStartPre = "${pkgs.util-linux}/bin/mountpoint -q ${cfg.mountPoint}";
         ExecStart = "%h/.local/share/t3-host/run";
-        Restart = "always";
-        RestartSec = 10;
-        # The start script stops its programs in order.
+        Restart = "on-failure";
+        RestartSec = 2;
+        RestartSteps = 5;
+        RestartMaxDelaySec = 60;
+        # Exit 4 signals an unfinished shutdown save; do not restart over it.
+        RestartPreventExitStatus = 4;
+        # The start script stops its programs in order; do not cut off graceful saves.
         KillMode = "mixed";
-        TimeoutStopSec = 60;
+        TimeoutStopSec = "infinity";
         MemoryMax = "20G";
         OOMScoreAdjust = 300;
       };
