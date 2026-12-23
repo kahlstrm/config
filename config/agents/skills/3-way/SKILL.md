@@ -53,12 +53,16 @@ and what remains open.
    of them read-only, including its own. Ask what it would keep, change, or
    discard from each and why. Use concrete failures and test results.
    Do not launch a separate panel of three blind reviewers.
-3. Use the critiques to assemble one candidate. Request a security review
-   of that exact candidate from the user's chosen reviewer or, by default,
-   Astra 6.3. If the default is excluded or unavailable, use another
-   permitted family and disclose the change. If the reviewer authored the
-   synthesis, include a second permitted family when available. Report any
+3. Use the critiques to assemble and verify one final candidate.
+4. Run a single-pass, independent, read-only 3-way (or 2-way, matching the
+   run) final review of that exact candidate in parallel (covering
+   correctness, regressions, and security), unless the user names specific
+   reviewers. Keep each family's findings private until all return and have
+   each report directly to you; skip any peer-review round. Follow the
+   availability and usage-limit rules above and report any shortfall or
    missing independent review.
-4. Make the final call. Resolve findings, verify the integrated change, and
-   repeat affected checks after edits. Explain which approach you chose and
-   which evidence changed your decision. Shipping requires separate authority.
+5. Make the final call. Reconcile the findings, resolve accepted issues,
+   and repeat affected checks after edits. Do not loop into another review
+   round after fixes; report any remaining risk or open disagreement
+   instead. Explain which approach you chose and which evidence changed
+   your decision. Shipping requires separate authority.
