@@ -122,8 +122,7 @@ pkgs.testers.runNixOSTest {
               "infinity",
               machine.succeed("systemctl --user --machine=owner@ show -p TimeoutStopUSec --value t3-host.service").strip(),
           )
-          # Ready notification is sent only after the socket is bound.
-          allowed.succeed(ready)
+          allowed.wait_until_succeeds(ready)
           t.assertEqual("403", other.succeed(get))
           other.fail("curl -s --max-time 5 http://${address}:8190/")
 
@@ -158,7 +157,7 @@ pkgs.testers.runNixOSTest {
               old_pid,
               machine.succeed("systemctl --user --machine=owner@ show -p MainPID --value t3-host.service").strip(),
           )
-          allowed.succeed(ready)
+          allowed.wait_until_succeeds(ready)
 
           machine.succeed(
               "printf '#!%s\\nexit 4\\n' ${pkgs.runtimeShell} > " + run,
@@ -179,7 +178,7 @@ pkgs.testers.runNixOSTest {
               "systemctl --user --machine=owner@ reset-failed t3-host.service",
               "systemctl --user --machine=owner@ start t3-host.service",
           )
-          allowed.succeed(ready)
+          allowed.wait_until_succeeds(ready)
           machine.succeed("systemctl --user --machine=owner@ stop t3-host.service")
           t.assertEqual(
               "inactive",
