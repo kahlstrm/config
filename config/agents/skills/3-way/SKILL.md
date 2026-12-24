@@ -25,9 +25,10 @@ The steps below are the same for two or three families.
 
 ## Start independently
 
-Give each family the same question, baseline, constraints, and acceptance
-criteria. Keep the others' approaches and results private until everyone
-has returned. Ask each for evidence, assumptions, and what remains unproven.
+Give each family the same question, baseline, constraints, acceptance
+criteria, and any known failing checks on the base commit. Keep the others'
+approaches and results private until everyone has returned. Ask each for
+evidence, assumptions, and what remains unproven.
 
 If a family hits a usage limit, continue with the others. In a 2-way, bring
 in the next available family from the order and say so. Aim for at least
@@ -48,18 +49,26 @@ and what remains open.
 ## Implement
 
 1. Give each family an isolated worktree at the same base commit. Each
-   independently implements and tests the change. Keep commits local.
+   independently builds a complete, production-ready change with tests for
+   edge cases and failure modes, and runs fast, uncontended checks on
+   touched code. Defer only slow or shared-resource checks (full builds,
+   VM/E2E suites, matrices, full proofs) to Step 3 unless the change targets
+   that layer; list them as unproven. Keep commits local.
 2. Freeze the available candidates. Have each remaining family examine all
    of them read-only, including its own. Ask what it would keep, change, or
-   discard from each and why. Use concrete failures and test results.
-   Do not launch a separate panel of three blind reviewers.
-3. Use the critiques to assemble and verify one final candidate.
+   discard from each and why. Ground claims in diffs and test results; run
+   only small targeted reproducers, never full builds or suites. Do not
+   launch a separate panel of three blind reviewers.
+3. Use the critiques to assemble one final candidate and run the full
+   verification matrix once, uncontended, including checks deferred from
+   Step 1.
 4. Run a single-pass, independent, read-only 3-way (or 2-way, matching the
    run) final review of that exact candidate in parallel (covering
    correctness, regressions, and security), unless the user names specific
-   reviewers. Keep each family's findings private until all return and have
-   each report directly to you; skip any peer-review round. Follow the
-   availability and usage-limit rules above and report any shortfall or
+   reviewers. Review from the diff and Step 3 results; do not re-run full
+   builds or suites. Keep each family's findings private until all return
+   and have each report directly to you; skip any peer-review round. Follow
+   the availability and usage-limit rules above and report any shortfall or
    missing independent review.
 5. Make the final call. Reconcile the findings, resolve accepted issues,
    and repeat affected checks after edits. Do not loop into another review
