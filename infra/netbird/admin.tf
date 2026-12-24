@@ -2,6 +2,7 @@ locals {
   admin_networks = {
     stationary-lan = { cidr = "10.1.1.0/24", skip_auto_apply = false }
     kuberack-lan   = { cidr = "10.10.10.0/24", skip_auto_apply = false }
+    wg-outer       = { cidr = "10.255.254.0/30", skip_auto_apply = false }
     homelab-exit   = { cidr = "0.0.0.0/0", skip_auto_apply = true }
   }
 
