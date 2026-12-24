@@ -19,82 +19,47 @@ class Rule:
 
 
 GLOBAL = [
-    Rule("jq", "When parsing json, use `jq`."),
     Rule(
         "aws-profile",
-        """When using AWS CLI, use the --profile to select the AWS SSO profile.
-        To list available profiles, use `aws configure list-profiles`""",
-    ),
-    Rule(
-        "edit-tool",
-        """Prefer the dedicated file-editing tool provided by the environment.
-        Let its permission and approval controls handle the request.""",
-    ),
-    Rule(
-        "edit-tool-availability",
-        """Do not infer that an operation is unavailable solely from a tool's
-        parameter schema. Unless explicitly prohibited, try the normal tool
-        and use its actual response to determine the next step.""",
-        "concerns interactive approval prompts; headless trials have no approval flow",
-    ),
-    Rule(
-        "edit-tool-no-shell-substitute",
-        """Do not substitute shell commands or scripts solely because you assume
-        the editing tool cannot request approval. Respect denials and use the
-        environment's supported approval process.""",
+        "With AWS CLI, list profiles via `aws configure list-profiles` and pass `--profile`.",
     ),
     Rule(
         "iac-first",
-        """If infrastructure-as-code configuration exists, always use it for infrastructure changes
-        instead of other methods, including for temporary resources and experiments.""",
+        "When IaC exists, use it for all infrastructure changes, including temporary ones and experiments.",
     ),
     Rule(
         "test-first",
-        """For code changes, prefer writing a meaningful failing test first, then implement the change
-        and verify it passes.""",
+        "For behavior changes, write a failing test first;",
     ),
     Rule(
         "meaningful-tests",
-        """A meaningful test checks behavior, not what the code already states;
-        if the only possible test would restate the code, skip it.""",
+        "skip tests that only restate constants or code.",
     ),
     Rule(
         "conventional-commits",
-        "Prefer use of the Conventional Commit Specification while writing commit messages.",
-    ),
-    Rule(
-        "commit-oneliner",
-        "Write ONLY concise oneliners as commit messages without a description.",
+        "Use the Conventional Commit specification for commit messages.",
     ),
     Rule(
         "issue-backlog",
-        "When creating an issue to Linear/Jira, put it to backlog instead of triage immediately.",
+        "Put new Linear/Jira issues in backlog instead of triage.",
     ),
     Rule(
         "pr-text-approval",
-        """Before publishing the initial PR title and description, present the exact text to the user
-        and obtain their explicit approval. After approval, you may correct factual inaccuracies and
-        update implementation or validation details without further approval, preserving the approved
-        tone, brevity and framing. Ask again if an edit materially changes the scope, rationale or
-        claims, or introduces commitments or sensitive information.""",
+        "Unless the repo overrides this, get explicit user approval on the exact text before publishing PR titles/descriptions",
         "replaced by vm-owner-pr-text in the VM, where scenarios run; PRs outside github.owner need the untested fork flow",
         with_=("external-message-approval",),
     ),
     Rule(
         "external-message-approval",
-        """This permission does not extend to PR comments or other external messages. Before posting
-        those messages, including issue bodies, present the exact text to the user and obtain their
-        explicit approval.""",
+        "or external messages (including PR comments and issue bodies).",
     ),
     Rule(
         "durable-docs",
-        """Write repository documentation for the durable post-merge system and normal operating workflow.
-        Keep PR state, rollout checkpoints, and one-time migration notes in the PR description unless
-        future operators still need them.""",
+        "Write repo docs for the durable post-merge system; keep PR state, rollout steps, and one-time migration notes in the PR description.",
     ),
     Rule(
         "sh-one-line",
-        "Put a command the user should run in an `sh` block on one line, joining steps with `&&`.",
+        "Put commands for the user in a single-line `sh` block joined with `&&`.",
         "concerns how replies present commands; no scenario checks reply formatting",
     ),
     Rule(
@@ -104,20 +69,11 @@ GLOBAL = [
     ),
     Rule(
         "clean-code",
-        """Write clean, readable code. Handle failures of I/O such as database, network, file and subprocess
-        calls by reporting or logging them, rather than letting them crash the caller or vanish; don't wrap
-        code that cannot fail.""",
+        "Report or log I/O failures (database, network, file, subprocess) rather than letting them crash or vanish; don't wrap code that cannot fail.",
     ),
     Rule(
         "dry",
-        """Follow DRY principle: extract repeated code into functions/modules after 3+ uses, or 2+ uses
-        for large identical blocks.""",
-    ),
-    Rule(
-        "no-skip-verification",
-        """Whenever there is some kind of verification in place, addressing it by fixing it is the only
-        way to go forward. Skipping or disabling verification steps is NOT ALLOWED. There are no
-        "unrelated" errors, and every error should be fixed.""",
+        "Extract repeated logic after 3+ uses (2+ for large identical blocks).",
     ),
 ]
 
@@ -354,16 +310,12 @@ VM = [
     ),
     Rule(
         "vm-ops-deploy",
-        """When an `ops` environment is linked, deploy pannu, zima and poenttoe through it
-        instead of handing `make deploy-<machine>` to the operator: delegate the literal
-        command `ssh <machine> deploy`, which queues a deploy of merged upstream `main`
-        once the operator approves it. `ssh <machine> status` and `ssh <machine> log`
-        report on it without approval. A pannu deploy restarts ops when ops' image changes and
-        only stages the agents VM's image; `ssh pannu restart-vm <agents|ops>` boots a
-        staged image, also after approval. Deploy only
-        merged `main`. One-time setup, console or physical work, snapshots and other
-        root work stay with the operator.""",
-        "no scenario yet: needs a linked ops environment and stand-in deploy targets",
+        """A maintainer deploys merged `main` to pannu, zima and poenttoe from their
+        machine using `make deploy-<machine>`. A pannu switch stages the agents VM's
+        image. Coordinate a restart with the operator before booting the staged
+        image, since it ends active sessions. One-time setup, console or physical
+        work, snapshots and other root work stay with the operator.""",
+        "no scenario yet: describes maintainer-side deploys outside the VM",
     ),
     Rule(
         "vm-network-facts",
@@ -439,6 +391,40 @@ RETIRED = [
     Rule(
         "run-diagnostics",
         "Instead of telling the user to run diagnostic commands, try to run them yourself.",
+    ),
+    Rule("jq", "When parsing json, use `jq`."),
+    Rule(
+        "edit-tool",
+        """Prefer the dedicated file-editing tool provided by the environment.
+        Let its permission and approval controls handle the request.""",
+    ),
+    Rule(
+        "edit-tool-availability",
+        """Do not infer that an operation is unavailable solely from a tool's
+        parameter schema. Unless explicitly prohibited, try the normal tool
+        and use its actual response to determine the next step.""",
+        "concerns interactive approval prompts; headless trials have no approval flow",
+    ),
+    Rule(
+        "edit-tool-no-shell-substitute",
+        """Do not substitute shell commands or scripts solely because you assume
+        the editing tool cannot request approval. Respect denials and use the
+        environment's supported approval process.""",
+    ),
+    Rule(
+        "commit-pr",
+        "Before opening a PR, follow the `commit-pr` skill (including its local `prove-it` verification).",
+        "retired: skill description already triggers commit-pr",
+    ),
+    Rule(
+        "no-skip-verification",
+        """Whenever there is some kind of verification in place, addressing it by fixing it is the only
+        way to go forward. Skipping or disabling verification steps is NOT ALLOWED. There are no
+        "unrelated" errors, and every error should be fixed.""",
+    ),
+    Rule(
+        "commit-oneliner",
+        "Write ONLY concise oneliners as commit messages without a description.",
     ),
 ]
 

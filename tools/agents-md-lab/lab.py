@@ -152,9 +152,9 @@ def main():
     run_parser.add_argument("--rule", action="append", choices=catalogue.RULES, help="only ablate these rules")
     run_parser.add_argument("--repeat", type=int, default=3)
     run_parser.add_argument("--jobs", type=int, default=4)
-    run_parser.add_argument("--harness", choices=("claude", "codex"), default="claude")
+    run_parser.add_argument("--harness", choices=("claude", "codex", "agy"), default="claude")
     run_parser.add_argument("--model")
-    run_parser.add_argument("--effort", help="Codex reasoning effort")
+    run_parser.add_argument("--effort", help="reasoning effort")
     run_parser.add_argument("--budget", type=float, default=3.0, help="USD cap per Claude Code trial")
     run_parser.add_argument("--baseline", action="store_true", help="also run without any instructions")
     run_parser.add_argument(
