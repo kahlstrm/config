@@ -8,6 +8,7 @@
 }:
 let
   omarchy = false;
+  gib = 1024 * 1024 * 1024;
 in
 {
   imports = [
@@ -22,6 +23,11 @@ in
     ../modules/intune.nix
     ../modules/linux-entra-sso
   ];
+
+  nix.settings = {
+    min-free = 20 * gib;
+    max-free = 60 * gib;
+  };
 
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
@@ -50,9 +56,10 @@ in
       );
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
-  # Set the WiFi regulatory domain.
   boot.extraModprobeConfig = ''
     options cfg80211 ieee80211_regdom=FI
+    # Work around MT7925 Bluetooth timeouts after USB autosuspend (rhbug 2372880).
+    options btusb enable_autosuspend=0
   '';
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
