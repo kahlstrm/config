@@ -26,9 +26,6 @@
   electron_44,
   xdg-utils,
   systemd,
-  glib,
-  gnome-session,
-  writeShellScript,
 }:
 let
   passkeyHelper = rustPlatform.buildRustPackage (finalAttrs: {
@@ -57,30 +54,6 @@ let
       mainProgram = "amp-passkey-helper";
     };
   });
-
-  # Holds a GNOME suspend inhibitor while UPower reports AC power, and
-  # rechecks on every change UPower announces.
-  inhibitOnAc = writeShellScript "amp-desktop-lid-inhibit" ''
-    inhibitor=
-    update() {
-      on_battery=$(${systemd}/bin/busctl get-property org.freedesktop.UPower \
-        /org/freedesktop/UPower org.freedesktop.UPower OnBattery)
-      if [ "$on_battery" = "b false" ]; then
-        if [ -z "$inhibitor" ] || ! kill -0 "$inhibitor" 2>/dev/null; then
-          ${gnome-session}/bin/gnome-session-inhibit --inhibit suspend \
-            --app-id amp-desktop --reason "Amp runner is on" --inhibit-only &
-          inhibitor=$!
-        fi
-      elif [ -n "$inhibitor" ]; then
-        kill "$inhibitor"
-        wait "$inhibitor"
-        inhibitor=
-      fi
-    }
-    { echo; exec ${glib.bin}/bin/gdbus monitor --system \
-        --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower; } |
-      while read -r _; do update; done
-  '';
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "amp-desktop";
@@ -111,30 +84,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --prefix PATH : ${lib.makeBinPath [ xdg-utils ]} \
       --set AMP_PASSKEY_HELPER ${lib.getExe passkeyHelper} \
       --inherit-argv0
-
-    # The app runs its runner as the user unit amp-desktop-runner.service.
-    # While it runs and the laptop is on AC power, this unit holds a GNOME
-    # session suspend inhibitor, so a closed laptop stays reachable. GNOME
-    # then locks and blanks the screen on lid close and turns it back on when
-    # the lid opens, and idle blanking still works. On battery the inhibitor
-    # is dropped, so the lid suspends as usual. logind refuses the lid
-    # suspend only with LidSwitchIgnoreInhibited=no, and the inhibitor also
-    # blocks idle suspend. gnome-session takes its logind lock in block-weak
-    # mode, so the user can still suspend by hand. NixOS ignores [Install];
-    # wire it up with systemd.user.services.amp-desktop-lid-inhibit.wantedBy.
-    install -Dm644 /dev/stdin $out/lib/systemd/user/amp-desktop-lid-inhibit.service <<EOF
-    [Unit]
-    Description=Keep a closed laptop on AC power awake while the Amp runner is on
-    BindsTo=amp-desktop-runner.service
-    After=amp-desktop-runner.service
-
-    [Service]
-    ExecStart=${inhibitOnAc}
-    Restart=always
-
-    [Install]
-    WantedBy=amp-desktop-runner.service
-    EOF
 
     runHook postInstall
   '';
