@@ -86,7 +86,7 @@ in
     enable = true;
     hostName = "t3-host.p.kalski.xyz";
     certificate = "p.kalski.xyz";
-    # The home LAN and the VPNs.
+    # The home LAN and NetBird.
     allowedNetworks = [
       "10.1.1.0/24"
       "100.64.0.0/10"
@@ -199,15 +199,6 @@ in
   networking.networkmanager.enable = true; # Easiest to use and most distros use this by default.
   # Keep resolvconf when networkd is enabled for the agent VM tap.
   services.resolved.enable = false;
-  services.tailscale.enable = true;
-  services.tailscale.extraUpFlags = [
-    "--login-server=https://head.kalski.xyz"
-    "--advertise-tags=tag:ark"
-  ];
-  services.tailscale.extraSetFlags = [
-    "--accept-dns=false"
-  ];
-  networking.firewall.trustedInterfaces = [ "tailscale0" ];
   local.netbirdClient.enable = true;
 
   # Set your time zone.

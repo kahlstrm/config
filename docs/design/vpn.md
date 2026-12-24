@@ -1,6 +1,6 @@
 # VPN
 
-Remote and site-to-site connectivity is consolidating into two Terraform-managed layers—RouterOS WireGuard for site-to-site fallback and break-glass recovery, and self-hosted NetBird for daily admin and external users—replacing ZeroTier, MikroTik Back-to-Home, and Headscale. Layer 1 WireGuard (`infra/local-networking/`), `netbird-server` on `poenttoe` (`machines/poenttoe.nix`), and the `infra/netbird/` Terraform layer are configured; Headscale stays enabled alongside NetBird until router enrollment, subnet routing, and DNS cutover are verified live.
+RouterOS WireGuard provides site-to-site fallback and break-glass recovery. Self-hosted NetBird handles daily administration and external access. Pannu uses NetBird exclusively for mesh VPN access, including ARK and RCON. Keep Headscale available for HTTPS access to zima until live checks confirm NetBird router enrollment, subnet routing and DNS cutover.
 
 ## Decisions
 

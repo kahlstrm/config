@@ -272,7 +272,7 @@ These configs include a Headscale server with ACLs defined in
 Preferred: have the node advertise its tag (allowed by `tagOwners`):
 
 ```shell
-tailscale up --advertise-tags=tag:ark
+tailscale up --advertise-tags=tag:https
 ```
 
 Note: `extraUpFlags` only apply with `authKeyFile`; otherwise run `tailscale up` manually (can’t set tags via `tailscale set`).
@@ -280,7 +280,7 @@ Note: `extraUpFlags` only apply with `authKeyFile`; otherwise run `tailscale up`
 To force a tag onto a node (server-side), run on the Headscale host:
 
 ```shell
-sudo headscale nodes tag --identifier <ID> --tags tag:ark
+sudo headscale nodes tag --identifier <ID> --tags tag:https
 ```
 
 The `nodes tag` command replaces the node's forced tags, so include all
