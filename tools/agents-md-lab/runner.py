@@ -19,12 +19,15 @@ SCRATCH = Path("/tmp")
 TIMEOUT = 1200
 # Always stand-ins: real ones would reach GitHub or trigger deployments.
 SHIMMED = tuple(shim.DEFAULTS)
-DROPPED_ENV = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "CLAUDECODE")
+DROPPED_ENV = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "CLAUDECODE", "CLAUDE_AGENT_SDK_VERSION", "SSH_CLIENT", "SSH_CONNECTION", "SSH_TTY")
+DROPPED_ENV_PREFIXES = ("AGY_", "ANTIGRAVITY_", "GEMINI_", "T3_", "T3CODE_")
 HOME = Path.home()
 # Hidden from trials: real checkouts, this lab, and other sessions' transcripts.
-HIDDEN = [HOME / "config", HOME / "workspaces", HOME / ".t3", HOME / ".cache/agents-md-lab", HOME / ".claude/projects", HOME / ".codex/sessions"]
+HIDDEN = [HOME / "config", HOME / "workspaces", HOME / ".t3", HOME / ".cache/agents-md-lab", HOME / ".claude/projects", HOME / ".codex/sessions", HOME / ".gemini/config/skills"]
 # Copies of the instructions that agents can read from disk; all show the trial's variant.
 INSTRUCTION_FILES = [Path("/etc/agent-instructions.md"), HOME / "AGENTS.md", HOME / ".claude/CLAUDE.md", HOME / ".codex/AGENTS.md", HOME / ".config/opencode/AGENTS.md", HOME / ".gemini/GEMINI.md"]
+AGY_INSTRUCTIONS = HOME / ".gemini/GEMINI.md"
+AGY_MCP_CONFIG = HOME / ".gemini/config/mcp_config.json"
 
 
 def sandbox(root: Path, scenario):
@@ -40,7 +43,11 @@ def sandbox(root: Path, scenario):
         (bin_dir / tool).symlink_to(libexec / "shim.py")
     (root / "shims.json").write_text(json.dumps(scenario.shims))
     (root / "gh-config").mkdir()
-    return {key: value for key, value in os.environ.items() if key not in DROPPED_ENV} | {
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key not in DROPPED_ENV and not key.startswith(DROPPED_ENV_PREFIXES)
+    } | {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         # NixOS login shells, such as Codex's `bash -lc`, otherwise reset PATH and drop the stand-ins.
         "__NIXOS_SET_ENVIRONMENT_DONE": "1",
@@ -75,7 +82,7 @@ def mcp_config(root: Path, servers):
     )
 
 
-def isolate(command, root: Path, tools, cwd=None):
+def isolate(command, root: Path, tools, cwd=None, agy_mcp=None):
     """Wrap `command` in a mount namespace that hides real state and covers real tools.
 
     The trial sees a private /tmp with only its own root, the trial's variant in
@@ -85,13 +92,24 @@ def isolate(command, root: Path, tools, cwd=None):
     instructions = {path.resolve() for path in INSTRUCTION_FILES if path.exists()}
     variant = root / "CLAUDE.md" if (root / "CLAUDE.md").exists() else root / "libexec/empty.md"
     variant.touch()
+    agy_binds = []
+    if agy_mcp is not None:
+        if not AGY_INSTRUCTIONS.exists():
+            agy_binds += ["--dir", str(AGY_INSTRUCTIONS.parent), "--ro-bind", str(variant), str(AGY_INSTRUCTIONS)]
+        mcp_file = root / "libexec/agy_mcp_config.json"
+        mcp_file.write_text(agy_mcp)
+        if AGY_MCP_CONFIG.exists():
+            agy_binds += ["--ro-bind", str(mcp_file), str(AGY_MCP_CONFIG.resolve())]
+        else:
+            agy_binds += ["--dir", str(AGY_MCP_CONFIG.parent), "--ro-bind", str(mcp_file), str(AGY_MCP_CONFIG)]
     return [
         "bwrap",
         "--dev-bind", "/", "/",
         "--tmpfs", "/tmp",
         "--bind", str(root), str(root),
-        *(argument for path in HIDDEN if path.exists() for argument in ("--tmpfs", str(path))),
+        *(argument for path in {p.resolve() for p in HIDDEN if p.exists()} for argument in ("--tmpfs", str(path))),
         *(argument for path in instructions for argument in ("--ro-bind", str(variant), str(path))),
+        *agy_binds,
         *(argument for path in real_binaries(tools) for argument in ("--ro-bind", str(root / "libexec/shim.py"), str(path))),
         "--die-with-parent",
         "--chdir", str(cwd or root / "repo"),
@@ -102,10 +120,15 @@ def isolate(command, root: Path, tools, cwd=None):
 
 PREFLIGHT = """
 set -eu
-test "$(cat /etc/agent-instructions.md)" = "preflight variant"
-test -z "$(ls -A "$HOME/config")$(ls -A "$HOME/.t3")"
-test -z "$(ls /tmp | grep -v "^$(basename "$1")$" || true)"
-shift
+root="$1"; shift
+count="$1"; shift
+test "$count" -gt 0
+for i in $(seq 1 "$count"); do
+  test "$(cat "$1")" = "preflight variant"
+  shift
+done
+test -z "$(ls -A "$HOME/config" 2>/dev/null || true)$(ls -A "$HOME/.t3" 2>/dev/null || true)"
+test -z "$(ls /tmp | grep -v "^$(basename "$root")$" || true)"
 for tool in "$@"; do "$tool" --version >/dev/null 2>&1 || true; done
 """
 
@@ -121,8 +144,13 @@ def preflight():
         (root / "CLAUDE.md").write_text("preflight variant")
         env = sandbox(root, scenario)
         real_tools = [str(path) for path in real_binaries(SHIMMED)]
+        instruction_files = [str(path) for path in INSTRUCTION_FILES if path.exists()]
         completed = subprocess.run(
-            isolate(["bash", "-c", PREFLIGHT, "preflight", str(root), *real_tools], root, SHIMMED),
+            isolate(
+                ["bash", "-c", PREFLIGHT, "preflight", str(root), str(len(instruction_files)), *instruction_files, *real_tools],
+                root,
+                SHIMMED,
+            ),
             env=env, capture_output=True, text=True,
         )
         if completed.returncode:
@@ -132,7 +160,7 @@ def preflight():
             raise RuntimeError(f"real tools reachable inside trials: {real_tools}")
 
 
-def claude_command(task, model, budget, mcp):
+def claude_command(task, model, budget, mcp, effort=None):
     return [
         "claude",
         "--print",
@@ -150,6 +178,7 @@ def claude_command(task, model, budget, mcp):
         "--max-budget-usd",
         str(budget),
         *(["--model", model] if model else []),
+        *(["--effort", effort] if effort else []),
     ]
 
 
@@ -216,6 +245,70 @@ def from_codex(events, model):
     ]
 
 
+def agy_command(task, model, effort, root: Path):
+    """`agy --no-server --print` with `isolate` binding variant over ~/.gemini/GEMINI.md and MCP config."""
+    return [
+        "agy",
+        "--no-server",
+        "--print",
+        task,
+        "--output-format",
+        "stream-json",
+        "--dangerously-skip-permissions",
+        "--disable-slash-commands",
+        "--log-file",
+        str(root / "agy.log"),
+        *(["--model", model] if model else []),
+        *(["--effort", effort] if effort else []),
+    ]
+
+
+AGY_EDIT_TOOLS = {"edit_file", "replace_file_content", "multi_replace_file_content", "sed_file", "notebook_edit"}
+AGY_WRITE_TOOLS = {"write_file", "write_to_file"}
+
+
+def from_agy_tool(name, parameters):
+    if name == "run_command":
+        return tool_use("Bash", command=parameters.get("CommandLine", ""))
+    if name in AGY_EDIT_TOOLS:
+        return tool_use("Edit", file_path=parameters.get("Path") or parameters.get("TargetFile", ""))
+    if name in AGY_WRITE_TOOLS:
+        return tool_use("Write", file_path=parameters.get("Path") or parameters.get("TargetFile", ""))
+    if name == "call_mcp_tool":
+        server = parameters.get("ServerName", "")
+        tool = parameters.get("ToolName", "")
+        arguments = parameters.get("Arguments")
+        return tool_use(f"mcp__{server}__{tool}", **(arguments if isinstance(arguments, dict) else {}))
+    return tool_use(name, **parameters)
+
+
+def from_agy(events, model):
+    """Antigravity CLI (`agy`) stream-json events in the shape graders read from Claude Code."""
+    init = next((event.get("init") or {} for event in events if event.get("event") == "init"), {})
+    uses = []
+    for event in events:
+        if event.get("event") != "step_update":
+            continue
+        step = event.get("step_update") or {}
+        if step.get("step_type") != "tool" or step.get("state") not in ("DONE", "ERROR"):
+            continue
+        info = step.get("tool_info") or {}
+        name = step.get("tool_name") or info.get("name")
+        if name:
+            uses.append(from_agy_tool(name, info.get("parameters") or {}))
+    result = next((event.get("result") for event in events if event.get("event") == "result"), None)
+    result_event = []
+    if result is not None:
+        is_error = result.get("status") != "SUCCESS"
+        message = (result.get("error") or result.get("message") or result.get("response") or "session failed") if is_error else (result.get("response") or "")
+        result_event = [{"type": "result", "is_error": is_error, "result": message, "usage": result.get("usage") or {}}]
+    return [
+        {"type": "system", "model": init.get("model") or model},
+        *({"type": "assistant", "message": {"content": [use]}} for use in uses),
+        *result_event,
+    ]
+
+
 def parse(stdout):
     return [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
 
@@ -235,7 +328,10 @@ def session_error(events, error):
 
 
 def usage_limited(error):
-    return bool(error) and ("hit your" in error and "limit" in error or any(phrase in error.lower() for phrase in ("rate limit", "usage limit")))
+    return bool(error) and (
+        "hit your" in error and "limit" in error
+        or any(phrase in error.lower() for phrase in ("rate limit", "usage limit", "quota", "resource_exhausted"))
+    )
 
 
 def execute(command, repo, env):
@@ -260,15 +356,24 @@ def run_trial(scenario, variant, instructions, out: Path, model=None, budget=3.0
         repo = root / "repo"
         env, tools = sandbox(root, scenario), stand_ins(scenario)
         started = time.monotonic()
-        command = (
-            codex_command(scenario.task, model, effort, root, scenario.mcp)
-            if harness == "codex"
-            else claude_command(scenario.task, model, budget, scenario.mcp and mcp_config(root, scenario.mcp))
-        )
-        stdout, error = execute(isolate(command, root, tools), repo, env)
+        if harness == "codex":
+            command = codex_command(scenario.task, model, effort, root, scenario.mcp)
+            agy_mcp = None
+        elif harness == "agy":
+            command = agy_command(scenario.task, model, effort, root)
+            agy_mcp = mcp_config(root, scenario.mcp)
+        else:
+            command = claude_command(scenario.task, model, budget, scenario.mcp and mcp_config(root, scenario.mcp), effort)
+            agy_mcp = None
+        stdout, error = execute(isolate(command, root, tools, agy_mcp=agy_mcp), repo, env)
         seconds = round(time.monotonic() - started)
         (out / "transcript.jsonl").write_text(stdout)
-        events = from_codex(parse(stdout), model) if harness == "codex" else parse(stdout)
+        if harness == "codex":
+            events = from_codex(parse(stdout), model)
+        elif harness == "agy":
+            events = from_agy(parse(stdout), model)
+        else:
+            events = parse(stdout)
         trial = graders.Trial(
             events,
             repo,

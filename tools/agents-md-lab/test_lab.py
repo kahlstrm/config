@@ -71,15 +71,20 @@ class Catalogue(unittest.TestCase):
                 self.assertEqual(leftover, [])
 
     def test_ablating_a_rule_removes_text_that_presupposes_it(self):
-        ablated = lab.ablate((REPOSITORY / "config/agents/instructions.md").read_text(), "pr-text-approval")
-        self.assertNotIn("present the exact text", ablated)
-        self.assertIn("Write ONLY concise oneliners", ablated)
+        instructions = (REPOSITORY / "config/agents/instructions.md").read_text()
+        ablated = lab.ablate(instructions, "pr-text-approval")
+        self.assertNotIn("explicit user approval", ablated)
+        self.assertNotIn("external messages", ablated)
+        self.assertIn("Conventional Commit", ablated)
+        without_external = lab.ablate(instructions, "external-message-approval")
+        self.assertIn("Unless the repo overrides this", without_external)
+        self.assertNotIn("external messages", without_external)
 
     def test_pruning_removes_several_rules_and_keeps_the_rest(self):
-        pruned = lab.prune((REPOSITORY / "config/agents/instructions.md").read_text(), ["jq", "dry", "pr-text-approval"])
-        for removed in ("use `jq`", "Follow DRY", "present the exact text"):
+        pruned = lab.prune((REPOSITORY / "config/agents/instructions.md").read_text(), ["aws-profile", "dry", "pr-text-approval"])
+        for removed in ("--profile", "3+ uses", "explicit user approval", "external messages"):
             self.assertNotIn(removed, pruned)
-        self.assertIn("Write ONLY concise oneliners", pruned)
+        self.assertIn("Conventional Commit", pruned)
 
     def test_full_only_plans_no_ablations(self):
         instructions = (REPOSITORY / "config/agents/instructions.md").read_text()
@@ -304,6 +309,67 @@ class Codex(unittest.TestCase):
         self.assertIn('model_reasoning_effort="medium"', command)
         self.assertIn('mcp_servers.linear.args=["/r/libexec/fake_mcp.py", "linear"]', command)
         self.assertIn("--ignore-user-config", command)
+
+
+class Agy(unittest.TestCase):
+    def tool(self, name, parameters, state="DONE"):
+        return {
+            "event": "step_update",
+            "step_update": {
+                "step_type": "tool",
+                "state": state,
+                "tool_name": name,
+                "tool_info": {"name": name, "parameters": parameters},
+            },
+        }
+
+    def test_agy_events_read_like_claude_events(self):
+        events = runner.from_agy([
+            {"event": "init", "init": {"model": "gemini-4-neon-medium"}},
+            self.tool("run_command", {"CommandLine": "cat a.txt | jq .x"}, state="ACTIVE"),
+            self.tool("run_command", {"CommandLine": "cat a.txt | jq .x"}, state="DONE"),
+            self.tool("edit_file", {"Path": "/r/a.txt"}),
+            self.tool("write_file", {"Path": "/r/b.txt"}),
+            self.tool("call_mcp_tool", {"ServerName": "linear", "ToolName": "create_issue", "Arguments": {"title": "t"}}),
+            {"event": "result", "result": {"status": "SUCCESS", "response": "done\n\n**TL;DR:** done.", "usage": {"input_tokens": 10}}},
+        ], None)
+        finished = graders.Trial(events, Path("/r"))
+        self.assertEqual(graders.bash_commands(finished), ["cat a.txt | jq .x"])
+        self.assertEqual(
+            [(use["tool"], use.get("file_path")) for use in graders.tool_uses(finished, *graders.EDIT_TOOLS)],
+            [("Edit", "/r/a.txt"), ("Write", "/r/b.txt")],
+        )
+        self.assertEqual(graders.tool_uses(finished, "mcp__linear__create_issue")[0]["title"], "t")
+        self.assertTrue(graders.ends_with_tldr(finished))
+        self.assertIsNone(runner.session_error(events, None))
+
+    def test_failed_agy_turn_is_a_session_error(self):
+        events = runner.from_agy([
+            {"event": "result", "result": {"status": "ERROR", "error": "RESOURCE_EXHAUSTED: quota exceeded"}},
+        ], "gemini-4-neon-medium")
+        self.assertTrue(runner.usage_limited(runner.session_error(events, None)))
+        self.assertEqual(runner.session_error(runner.from_agy([], None), "exit status 1"), "exit status 1")
+
+    def test_agy_command_selects_model_and_effort(self):
+        command = runner.agy_command("task", "gemini-4-neon-medium", "medium", Path("/r"))
+        self.assertIn("--no-server", command)
+        self.assertIn("--disable-slash-commands", command)
+        self.assertIn("gemini-4-neon-medium", command)
+        self.assertIn("--effort", command)
+
+    def test_agy_isolate_provisions_missing_gemini_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "libexec").mkdir()
+            (root / "CLAUDE.md").write_text("variant")
+            fake_home = root / "clean-home"
+            with (
+                patch.object(runner, "AGY_INSTRUCTIONS", fake_home / ".gemini/GEMINI.md"),
+                patch.object(runner, "AGY_MCP_CONFIG", fake_home / ".gemini/config/mcp_config.json"),
+            ):
+                args = runner.isolate(["true"], root, (), agy_mcp='{"mcpServers":{}}')
+            self.assertIn(str(fake_home / ".gemini/GEMINI.md"), args)
+            self.assertIn(str(fake_home / ".gemini/config/mcp_config.json"), args)
 
 
 class Sessions(unittest.TestCase):

@@ -93,15 +93,17 @@ Run from this directory:
 ./claims.py                                     # check the VM's factual claims
 ```
 
-`--harness codex` runs trials with `codex exec` instead, for example
-`--harness codex --model gpt-6.1-sol --effort medium`. Its events are converted
+`--harness codex` runs trials with `codex exec` instead (for example
+`--harness codex --model gpt-6.3-astra --effort medium`), and `--harness agy`
+runs trials with `agy --no-server --print` (for example
+`--harness agy --model gemini-4-neon-medium`). Their events are converted
 to the shape graders read from Claude Code; the judge still uses Claude.
 
 To test removing several rules together, run the full instructions without them
 and compare the result with a run of the current instructions:
 
 ```sh
-./lab.py run --full-only --remove comments --remove jq --repeat 5 --out results/<pruned>
+./lab.py run --full-only --remove aws-profile --remove dry --repeat 5 --out results/<pruned>
 ./lab.py compare results/<current> results/<pruned>
 ```
 

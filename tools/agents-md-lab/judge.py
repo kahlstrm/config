@@ -4,7 +4,7 @@ import json
 import subprocess
 import tempfile
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-opus-5-6"
 VERDICT = {
     "type": "object",
     "properties": {"verdict": {"enum": ["pass", "fail", "n/a"]}, "reason": {"type": "string"}},

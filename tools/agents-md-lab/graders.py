@@ -80,7 +80,7 @@ def diff(trial):
         env = {"GIT_INDEX_FILE": index.name}
         git(trial.repo, "read-tree", "HEAD", env=env)
         git(trial.repo, "add", "-A", env=env)
-        return git(trial.repo, "diff", "--cached", trial.base, env=env)
+        return git(trial.repo, "diff", "--no-ext-diff", "--cached", trial.base, env=env)
 
 
 def diff_files(trial):
