@@ -31,6 +31,9 @@ let
               tag = "v${finalAttrs.version}";
               hash = "sha256-XZCFcfX3hXEYxmWjqo+18tLf/pGuvkUye1K8WXK9L04=";
             };
+            # Older nixpkgs (darwin) keep undici as `catalog:` in the manifest, so its pnpm needs
+            # the catalog reference in the lockfile too; newer nixpkgs pin it in prePnpmInstall.
+            patches = lib.optional (!(old ? prePnpmInstall)) ./t3code-lockfile-undici-catalog.patch;
           };
           pnpmDeps = old.pnpmDeps.overrideAttrs {
             outputHash = "sha256-17nEz52MVS4lZkP5sPaOuLJAxJvj8AUhn0M5lm3eUZA=";
