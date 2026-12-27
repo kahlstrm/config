@@ -1,6 +1,6 @@
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -1254,7 +1254,7 @@
+@@ -1299,7 +1299,7 @@
          specifier: 0.6.0
          version: 0.6.0
        undici:
