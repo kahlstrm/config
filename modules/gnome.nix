@@ -72,7 +72,7 @@ in
               favorite-apps = [
                 "com.mitchellh.ghostty.desktop"
                 "brave-browser.desktop"
-                "amp-desktop.desktop"
+                "t3code.desktop"
                 "slack.desktop"
                 "bitwarden.desktop"
               ];
