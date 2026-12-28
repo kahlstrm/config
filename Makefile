@@ -55,10 +55,10 @@ else
 	sudo nixos-rebuild switch --install-bootloader --flake ".#${NIXNAME}"
 endif
 
-deploy-pannu deploy-poenttoe deploy-zima: deploy-%:
+deploy-ha deploy-pannu deploy-poenttoe deploy-zima: deploy-%:
 	nh os switch -a -H $* --build-host $* --target-host $* .
 
-build-pannu build-poenttoe build-zima: build-%:
+build-ha build-pannu build-poenttoe build-zima: build-%:
 	nh os build -H $* --build-host $* --target-host $* .
 
 bootstrap-poenttoe:
@@ -84,9 +84,11 @@ fmt:
 	bootstrap-poenttoe \
 	bootloader \
 	build \
+	build-ha \
 	build-pannu \
 	build-poenttoe \
 	build-zima \
+	deploy-ha \
 	deploy-pannu \
 	deploy-poenttoe \
 	deploy-zima \

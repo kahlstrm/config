@@ -38,6 +38,10 @@
         HostName = "zima.kalski.xyz";
         User = "kahlstrm";
       };
+      "ha" = {
+        HostName = "ha.kalski.xyz";
+        User = "kahlstrm";
+      };
       "poenttoe" = {
         HostName = "poenttoe.kalski.xyz";
         User = "kahlstrm";

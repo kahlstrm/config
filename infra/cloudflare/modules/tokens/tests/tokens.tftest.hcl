@@ -9,12 +9,12 @@ variables {
   poenttoe_ipv6           = "2001:db8::1"
 }
 
-run "mints_six_zone_scoped_tokens_with_poenttoe_ip_pin" {
+run "mints_seven_zone_scoped_tokens_with_poenttoe_ip_pin" {
   command = plan
 
   assert {
-    condition     = length(cloudflare_account_token.dns) == 6
-    error_message = "Expected 6 Cloudflare Account API Tokens (poenttoe, zima, pannu, local-kubernetes, local-networking, hetzner-infra)."
+    condition     = length(cloudflare_account_token.dns) == 7
+    error_message = "Expected 7 Cloudflare Account API Tokens (poenttoe, zima, pannu, ha, local-kubernetes, local-networking, hetzner-infra)."
   }
 
   assert {
@@ -36,7 +36,7 @@ run "mints_six_zone_scoped_tokens_with_poenttoe_ip_pin" {
 
   assert {
     condition = alltrue([
-      for k in ["zima", "pannu", "local-kubernetes", "local-networking", "hetzner-infra"] :
+      for k in ["zima", "pannu", "ha", "local-kubernetes", "local-networking", "hetzner-infra"] :
       cloudflare_account_token.dns[k].condition == null
     ])
     error_message = "Non-poenttoe tokens must not have IP pinning conditions."

@@ -212,6 +212,18 @@
           steam-session = import ./tests/steam-session.nix { inherit pkgs; };
           system-configs = import ./tests/system-configs.nix { inherit pkgs inputs; };
           nixarr-sso = import ./tests/nixarr-sso.nix { inherit pkgs; };
+          home-assistant = import ./tests/home-assistant.nix {
+            pkgs = import inputs.nixpkgs-stable-nixos {
+              system = "x86_64-linux";
+              config.allowUnfreePredicate =
+                package:
+                builtins.elem (inputs.nixpkgs-stable-nixos.lib.getName package) [
+                  "unifi-controller"
+                  "mongodb"
+                ];
+            };
+          };
+          radxa-sata-oled = pkgs.callPackage ./modules/radxa-sata-oled/package.nix { };
           backup = import ./tests/backup.nix { inherit pkgs; };
           vpn-layer1-relay = import ./tests/vpn-layer1-relay.nix { inherit pkgs; };
           vpn-layer2-netbird = import ./tests/vpn-layer2-netbird.nix { inherit pkgs; };
@@ -302,6 +314,20 @@
 
       nixosConfigurations.zima = mkSystem "zima" {
         system = "x86_64-linux";
+        user = "kahlstrm";
+        email = personalEmail;
+        stable = true;
+        gui = false;
+        useOutOfStoreSymlink = false;
+        packages = {
+          dev = false;
+          cloud = false;
+          databases = false;
+        };
+      };
+
+      nixosConfigurations.ha = mkSystem "ha" {
+        system = "aarch64-linux";
         user = "kahlstrm";
         email = personalEmail;
         stable = true;

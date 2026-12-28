@@ -80,7 +80,10 @@ locals {
     local.stationary_lan_static_leases_and_records,
     local.kuberack_lan_static_leases_and_records,
     local.external_dns_records,
-    { (local.k8s_api.hostname) = { ip = local.k8s_api.ip } }
+    {
+      (local.k8s_api.hostname) = { ip = local.k8s_api.ip }
+      "unifi.kalski.xyz"       = { ip = local.stationary_lan_static_leases_and_records["ha.kalski.xyz"].ip }
+    }
   )
 }
 

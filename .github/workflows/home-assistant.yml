@@ -1,0 +1,47 @@
+name: Home Assistant
+on:
+  pull_request:
+    paths:
+      - flake.nix
+      - flake.lock
+      - machines/ha.nix
+      - machines/hardware/ha.nix
+      - modules/home-assistant.nix
+      - modules/unifi.nix
+      - modules/radxa-sata-oled/**
+      - tests/home-assistant.nix
+      - .github/workflows/home-assistant.yml
+      - .github/actions/secrets-repo/**
+  push:
+    branches: [main]
+    paths:
+      - flake.nix
+      - flake.lock
+      - machines/ha.nix
+      - machines/hardware/ha.nix
+      - modules/home-assistant.nix
+      - modules/unifi.nix
+      - modules/radxa-sata-oled/**
+      - tests/home-assistant.nix
+      - .github/workflows/home-assistant.yml
+      - .github/actions/secrets-repo/**
+permissions:
+  contents: read
+jobs:
+  home-assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
+      - uses: ./.github/actions/secrets-repo
+        with:
+          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Build and test Radxa SATA OLED Go daemon
+        run: nix build .#checks.x86_64-linux.radxa-sata-oled --no-link -L
+      - name: Run Home Assistant and UniFi VM test
+        run: nix build .#checks.x86_64-linux.home-assistant --no-link -L
+      - name: Evaluate ha NixOS configuration
+        run: nix eval --raw .#nixosConfigurations.ha.config.system.build.toplevel.drvPath

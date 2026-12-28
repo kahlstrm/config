@@ -15,6 +15,10 @@ locals {
       name          = "acme-pannu"
       request_ip_in = null
     }
+    ha = {
+      name          = "acme-ha"
+      request_ip_in = null
+    }
     local-kubernetes = {
       name          = "acme-local-kubernetes"
       request_ip_in = null

@@ -9,6 +9,7 @@ Shared terms used across `~/config` (NixOS/Darwin configurations, `infra/`, and 
 - **klusse:** The Talos Linux Kubernetes cluster inside `kuberack` (Raspberry Pi 5 control planes `c1`–`c3` and x86 workers `w1`, `w2`).
 - **pannu:** Primary home NixOS server/PC at `stationary`. Runs local MicroVMs and game streaming.
 - **zima:** Secondary home NixOS server (Zimaboard 2) at `stationary`. Runs media services (`nixarr`/Jellyfin) with primary NetBird subnet routing planned.
+- **ha:** Dedicated Raspberry Pi 5 NixOS host at `stationary` (`10.1.1.20`) with a Radxa Penta SATA HAT and SATA SSD. Runs Home Assistant (`ha.kalski.xyz`) and the UniFi Network Application (`unifi.kalski.xyz`).
 - **poenttoe:** Public cloud NixOS VM (Hetzner). Hosts the Layer 1 WireGuard UDP relay and the Layer 2 self-hosted NetBird control plane (`netbird-server` behind Caddy).
 - **frame-work:** Personal Linux laptop (Framework).
 
