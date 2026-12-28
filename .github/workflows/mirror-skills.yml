@@ -1,26 +1,66 @@
 name: Mirror skills
 on:
+  pull_request:
+    paths:
+      - config/agents/skills/**
+      - tools/skills-readme/**
+      - .github/workflows/mirror-skills.yml
   push:
     branches: [main]
     paths:
       - config/agents/skills/**
+      - tools/skills-readme/**
       - .github/workflows/mirror-skills.yml
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: mirror-skills
-  cancel-in-progress: false
 jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: mirror-skills-verify-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Test and validate skills README generator
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          cd tools/skills-readme
+          go vet ./...
+          go test -v ./...
+          go run . -skills ../../config/agents/skills -out "$RUNNER_TEMP/README.md"
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
+      - uses: ./.github/actions/secrets-repo
+        with:
+          ssh-key: ${{ secrets.SECRETS_REPO_SSH_KEY }}
+      - name: Build skills-readme Nix check
+        run: nix build .#checks.x86_64-linux.skills-readme --no-link -L
   mirror:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: mirror-skills
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/heads/main
+      - name: Test skills README generator
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          cd tools/skills-readme
+          go vet ./...
+          go test -v ./...
       - name: Mirror config/agents/skills to kahlstrm/skills
         env:
+          GOTOOLCHAIN: local
           SKILLS_DEPLOY_KEY: ${{ secrets.SKILLS_DEPLOY_KEY }}
         run: |
           set -euo pipefail
@@ -39,6 +79,7 @@ jobs:
           git clone --depth 1 --branch main git@github.com:kahlstrm/skills.git "$workdir/skills"
           mkdir -p "$workdir/skills/skills"
           rsync -a --delete config/agents/skills/ "$workdir/skills/skills/"
+          (cd tools/skills-readme && go run . -skills "$workdir/skills/skills" -out "$workdir/skills/README.md")
 
           if [ -z "$(git -C "$workdir/skills" status --porcelain)" ]; then
             echo "No skill changes to mirror."
@@ -49,6 +90,6 @@ jobs:
           subject="$(git log -1 --format=%s)"
           git -C "$workdir/skills" config user.name "Kalle Ahlström"
           git -C "$workdir/skills" config user.email "71292737+kahlstrm@users.noreply.github.com"
-          git -C "$workdir/skills" add -A skills/
+          git -C "$workdir/skills" add -A skills/ README.md
           git -C "$workdir/skills" commit -m "$subject" -m "Mirrored from kahlstrm/config@${source_sha}"
           git -C "$workdir/skills" push origin HEAD:main
