@@ -57,11 +57,11 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "amp-desktop";
-  version = "0.1.29951041";
+  version = "0.1.29972761";
 
   src = fetchurl {
     url = "https://static.ampcode.com/linux/${finalAttrs.version}/amp-desktop-${finalAttrs.version}-amd64.deb";
-    hash = "sha256-9rMnFMBl26B3N602L5mOiEY7c1zp7yFoQzEyn3Ouxqk=";
+    hash = "sha256-ICFMlDtk90uawnPwf5CYL42vjfp2L0T2iAAhbEFNu4Q=";
   };
 
   nativeBuildInputs = [
