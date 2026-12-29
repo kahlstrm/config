@@ -20,7 +20,7 @@ In a stack with no explicit PR target, operate on the unmerged layers of the sta
 - Address any existing CI failures or unresolved review comments (section **3. Address CI & review feedback**) and push fixes.
 - Skip watching and go straight to **5. Hand back** only if already ready: when run standalone, checks and automated reviews are green on the current `HEAD` with nothing pending; when invoked by `ship-it`, the full merge gate (including required approvals) already passes. (Do not start a watch on an already-ready PR, because `watch_pull_request` treats existing state as baseline and will not wake.)
 - Otherwise, start one watcher (only the thread owning the PR watches it; a delegated child hands back to its parent instead):
-  - **`watch_pull_request` is available (T3 Code):** Call `watch_pull_request` (`until: "checks"` by default, or `until: "merged"` when invoked by `ship-it`) and end the turn. Do not poll or sleep.
+  - **`watch_pull_request` is available (T3 Code):** Call `watch_pull_request` (`until: "checks"` by default, or `until: "merged"` when invoked by `ship-it`) and end the turn. Do not poll, sleep, or schedule timers (`schedule`, `schedule_task`, `ScheduleWakeup`).
   - **Outside T3:** Run `gh pr checks --watch`, then run **4. On each wake** (re-running `gh pr checks --watch` after any push). Once checks pass, poll `gh pr view --json reviews,comments,reviewDecision,mergeStateStatus` every 2 minutes (up to 30 minutes), running **4. On each wake** whenever new feedback or branch drift appears, until review bots have posted on the current `HEAD` — or, when invoked by `ship-it`, until the full merge gate passes. If the 30-minute window expires, stop and report what remains pending.
 
 ## 3. Address CI & review feedback

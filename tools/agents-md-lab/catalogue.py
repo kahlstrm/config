@@ -75,6 +75,11 @@ GLOBAL = [
         "dry",
         "Extract repeated logic after 3+ uses (2+ for large identical blocks).",
     ),
+    Rule(
+        "watch-ci-no-polling",
+        "Watch PR CI with `watch_pull_request`; watch non-PR branch/post-merge CI with one background `gh run watch` (paired with `t3_background_wait` in T3) — never poll CI with `schedule`, `schedule_task`, `ScheduleWakeup`, or `sleep` loops.",
+        "no scenario yet: needs a multi-turn or background-wait harness stand-in for post-merge CI",
+    ),
 ]
 
 VM = [
