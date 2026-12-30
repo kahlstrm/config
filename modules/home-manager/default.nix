@@ -33,7 +33,9 @@ in
     ./ssh.nix
     ./btop.nix
   ]
-  ++ lib.optionals isDarwin [ ./hammerspoon.nix ]
+  ++ lib.optionals isDarwin [
+    (import ./spaceman.nix { inherit nixosConfigLocation; })
+  ]
   ++ lib.optionals guiEnabled [ ./t3code.nix ]
   ++ lib.optionals (currentSystemName != "pannu") [
     (import ./remote-builder.nix {
