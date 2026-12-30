@@ -70,14 +70,6 @@ let
       useOutOfStoreSymlink
       personalEmail
       ;
-    pkgs-stable = import nixpkgs-stable {
-      inherit system overlays;
-      config.allowUnfree = allowUnfree;
-    };
-    pkgs-unstable = import nixpkgs-unstable {
-      inherit system overlays;
-      config.allowUnfree = allowUnfree;
-    };
     resolvedModules = {
       nixarr = nixarr.nixosModules.default;
       jovian = inputs.jovian.nixosModules.jovian;
@@ -107,6 +99,35 @@ systemFunc {
       # Allow unfree packages.
       nixpkgs.config.allowUnfree = allowUnfree;
     }
+    (
+      { pkgs, ... }:
+      let
+        pkgs-stable =
+          if stable then
+            pkgs
+          else
+            import nixpkgs-stable {
+              inherit system overlays;
+              config.allowUnfree = allowUnfree;
+            };
+        pkgs-unstable =
+          if stable then
+            import nixpkgs-unstable {
+              inherit system overlays;
+              config.allowUnfree = allowUnfree;
+            }
+          else
+            pkgs;
+      in
+      {
+        _module.args = {
+          inherit pkgs-stable pkgs-unstable;
+        };
+        home-manager.extraSpecialArgs = specialArgs // {
+          inherit pkgs-stable pkgs-unstable;
+        };
+      }
+    )
 
     nixConfig
     systemPackages
@@ -118,7 +139,6 @@ systemFunc {
       home-manager.useGlobalPkgs = true;
       home-manager.useUserPackages = true;
       home-manager.users.${user} = import HMConfig;
-      home-manager.extraSpecialArgs = specialArgs;
     }
     machineConfig
   ]

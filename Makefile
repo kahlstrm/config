@@ -18,8 +18,12 @@ switch:
 ifneq ($(HAS_NH),)
 	nh $(NH_SUBCMD) switch -a $(NH_SWITCH_FLAGS) -H "${NIXNAME}" .
 else ifeq ($(UNAME), Darwin)
-	nix build --extra-experimental-features nix-command --extra-experimental-features flakes ".#darwinConfigurations.${NIXNAME}.system"
-	./result/sw/bin/darwin-rebuild switch --flake "$$(pwd)#${NIXNAME}"
+	if command -v darwin-rebuild >/dev/null 2>&1 && darwin-rebuild --help 2>&1 | grep -q -- '--sudo'; then \
+		darwin-rebuild switch --sudo --flake ".#${NIXNAME}"; \
+	else \
+		nix build --extra-experimental-features nix-command --extra-experimental-features flakes ".#darwinConfigurations.${NIXNAME}.system" && \
+		./result/sw/bin/darwin-rebuild switch --sudo --flake ".#${NIXNAME}"; \
+	fi
 else
 	sudo nixos-rebuild switch --flake ".#${NIXNAME}"
 endif
@@ -42,8 +46,9 @@ endif
 
 test:
 ifeq ($(UNAME), Darwin)
-	nix build ".#darwinConfigurations.${NIXNAME}.system"
-	./result/sw/bin/darwin-rebuild test --flake "$$(pwd)#${NIXNAME}"
+	$(error test only works on Linux)
+else ifneq ($(HAS_NH),)
+	nh os test $(NH_SWITCH_FLAGS) -H "${NIXNAME}" .
 else
 	sudo nixos-rebuild test --flake ".#$(NIXNAME)"
 endif

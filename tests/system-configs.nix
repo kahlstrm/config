@@ -42,6 +42,20 @@ let
   t3Desktop =
     lib.findFirst (p: lib.hasPrefix "t3code" (p.name or "")) (throw "frame-work installs no T3 package")
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
+  kiuasSystem = inputs.self.nixosConfigurations.kiuas;
+  kiuas = kiuasSystem.config;
+  poenttoeSystem = inputs.self.nixosConfigurations.poenttoe;
+  # Sentinel overlay on host pkgs: only visible on pkgs-stable/pkgs-unstable when aliased to pkgs.
+  sentinelModule = {
+    nixpkgs.overlays = [ (_: _: { __channelAliasSentinel = true; }) ];
+  };
+  kiuasSentinel = kiuasSystem.extendModules { modules = [ sentinelModule ]; };
+  poenttoeSentinel = poenttoeSystem.extendModules { modules = [ sentinelModule ]; };
+  macPersonalSystem = inputs.self.darwinConfigurations.mac-personal;
+  macPersonal = macPersonalSystem.config;
+  macPersonalAgenix = lib.findFirst (
+    p: (p.pname or "") == "agenix"
+  ) (throw "mac-personal installs no agenix package") macPersonal.environment.systemPackages;
   policyFile = nixos.environment.etc."t3code/policy.json".source;
   t3Home = import ../modules/home-manager/t3code.nix {
     config.home.homeDirectory = ".";
@@ -58,11 +72,54 @@ let
   '';
 in
 assert nixos.environment.etc ? "t3code/policy.json";
+assert !nixos.documentation.nixos.enable;
+assert !nixos.documentation.doc.enable;
+assert !nixos.documentation.info.enable;
+assert nixos.documentation.man.enable;
+assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
+assert !macPersonal.home-manager.users.kalski.manual.manpages.enable;
+# Stable hosts alias pkgs-stable to pkgs (keeping pkgs-unstable separate); unstable hosts alias pkgs-unstable to pkgs.
+assert poenttoeSentinel._module.args.pkgs-stable ? __channelAliasSentinel;
+assert !(poenttoeSentinel._module.args.pkgs-unstable ? __channelAliasSentinel);
+assert kiuasSentinel._module.args.pkgs-unstable ? __channelAliasSentinel;
+assert !(kiuasSentinel._module.args.pkgs-stable ? __channelAliasSentinel);
+assert
+  poenttoeSystem.pkgs.lib.trivial.release
+  != poenttoeSystem._module.args.pkgs-unstable.lib.trivial.release;
+assert
+  kiuasSystem.pkgs.lib.trivial.release == kiuasSystem._module.args.pkgs-unstable.lib.trivial.release;
+# Darwin hosts must build agenix from their own Darwin pkgs, not inputs.agenix's NixOS nixpkgs.
+assert macPersonalSystem.pkgs ? agenix;
+assert macPersonalAgenix.drvPath == macPersonalSystem.pkgs.agenix.drvPath;
 assert lib.hasInfix ''"/Library/Application Support/T3Code/policy.json"''
   darwin.system.activationScripts.extraActivation.text;
 assert lib.hasInfix "file:///Applications/T3%20Code%20(Beta).app/"
   darwin.system.activationScripts.postActivation.text;
 pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  # Eval hygiene: avoid redundant nixpkgs imports and cross-channel flake .packages references.
+  if grep -En 'import[[:space:]]+.*nixpkgs' ${../lib/resolve-inputs.nix}; then
+    echo "lib/resolve-inputs.nix must not import nixpkgs" >&2
+    exit 1
+  fi
+  if grep -REn 'import[[:space:]]+.*nixpkgs|inputs\.[A-Za-z0-9_-]+\.packages\.' ${../modules}; then
+    echo "modules/ must reuse host pkgs instead of importing nixpkgs or flake .packages" >&2
+    exit 1
+  fi
+  grep -Fq 'if stable then' ${../lib/mksystem.nix} || {
+    echo "lib/mksystem.nix must alias pkgs-stable/pkgs-unstable to pkgs when channels match" >&2
+    exit 1
+  }
+
+  # Makefile: test target uses nh os test on Linux and never calls nonexistent darwin-rebuild test.
+  grep -Fq 'nh os test' ${../Makefile} || {
+    echo "Makefile test target should use nh os test when nh is available" >&2
+    exit 1
+  }
+  if grep -Fq 'darwin-rebuild test' ${../Makefile}; then
+    echo "darwin-rebuild has no test action" >&2
+    exit 1
+  fi
+
   # html_preview: T3 cannot run the browser it downloads on NixOS, so each wrapper supplies one that renders.
   for program in ${t3Desktop}/bin/*; do
     browser=$(${pkgs.binutils}/bin/strings "$program" | sed -n "s/^ *--set-default 'T3CODE_PREVIEW_BROWSER_PATH' '\\(.*\\)'$/\\1/p" | grep -m1 .) || { echo "$program sets no preview browser" >&2; exit 1; }

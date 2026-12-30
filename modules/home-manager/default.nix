@@ -49,6 +49,8 @@ in
   home.stateVersion = "24.11";
 
   xdg.enable = true;
+  # Skip generating the Home Manager options manpage (keeps package man pages intact).
+  manual.manpages.enable = false;
 
   #---------------------------------------------------------------------
   # dotfiles

@@ -122,6 +122,7 @@
     let
       # Overlays is the list of overlays we want to apply from flake inputs.
       inputOverlays = [
+        inputs.agenix.overlays.default
         (final: _: {
           bambuddy =
             inputs.nixpkgs-bambuddy.legacyPackages.${final.stdenv.hostPlatform.system}.bambuddy.overrideAttrs

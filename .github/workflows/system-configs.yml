@@ -2,18 +2,16 @@ name: System configs
 on:
   pull_request:
     paths:
+      - Makefile
+      - flake.nix
       - flake.lock
       - lib/mksystem.nix
       - lib/resolve-inputs.nix
       - lib/t3-keybindings.nix
       - lib/t3-policy.nix
       - lib/t3-settings.nix
-      - modules/darwin/**
-      - modules/home-manager/t3code.nix
-      - modules/home-manager/zsh.nix
-      - modules/nixos/**
-      - modules/packages.nix
-      - modules/shared.nix
+      - machines/**
+      - modules/**
       - overlays/t3code.nix
       - pkgs/t3code*
       - pkgs/t3code*/**
@@ -24,18 +22,16 @@ on:
   push:
     branches: [main]
     paths:
+      - Makefile
+      - flake.nix
       - flake.lock
       - lib/mksystem.nix
       - lib/resolve-inputs.nix
       - lib/t3-keybindings.nix
       - lib/t3-policy.nix
       - lib/t3-settings.nix
-      - modules/darwin/**
-      - modules/home-manager/t3code.nix
-      - modules/home-manager/zsh.nix
-      - modules/nixos/**
-      - modules/packages.nix
-      - modules/shared.nix
+      - machines/**
+      - modules/**
       - overlays/t3code.nix
       - pkgs/t3code*
       - pkgs/t3code*/**
