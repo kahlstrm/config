@@ -57,7 +57,6 @@ let
         personalEmail = "test@example.com";
         nix-index-database = nixIndexInput;
         useOutOfStoreSymlink = false;
-        pkgs-unstable = pkgs;
         flakeRoot = ../.;
       };
       modules = [

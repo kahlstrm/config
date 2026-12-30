@@ -44,37 +44,6 @@ let
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
   kiuasSystem = inputs.self.nixosConfigurations.kiuas;
   kiuas = kiuasSystem.config;
-  # Stub inputs.secrets under inputs.self (already in store) so --no-build never copies a subpath.
-  stubSecrets = "${inputs.self}/nonexistent-stub-secrets";
-  poenttoeSystem =
-    (import ../lib/mksystem.nix {
-      inputOverlays = [ inputs.agenix.overlays.default ];
-      inputs = inputs // {
-        secrets = stubSecrets;
-      };
-      flakeRootPath = ../.;
-      personalEmail = "test@example.com";
-    })
-      "poenttoe"
-      {
-        system = "x86_64-linux";
-        user = "kahlstrm";
-        email = "test@example.com";
-        stable = true;
-        gui = false;
-        useOutOfStoreSymlink = false;
-        packages = {
-          dev = false;
-          cloud = false;
-          databases = false;
-        };
-      };
-  # Sentinel overlay on host pkgs: only visible on pkgs-stable/pkgs-unstable when aliased to pkgs.
-  sentinelModule = {
-    nixpkgs.overlays = [ (_: _: { __channelAliasSentinel = true; }) ];
-  };
-  kiuasSentinel = kiuasSystem.extendModules { modules = [ sentinelModule ]; };
-  poenttoeSentinel = poenttoeSystem.extendModules { modules = [ sentinelModule ]; };
   macPersonalSystem = inputs.self.darwinConfigurations.mac-personal;
   macPersonal = macPersonalSystem.config;
   macPersonalAgenix = lib.findFirst (
@@ -102,16 +71,6 @@ assert !nixos.documentation.info.enable;
 assert nixos.documentation.man.enable;
 assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
 assert !macPersonal.home-manager.users.kalski.manual.manpages.enable;
-# Stable hosts alias pkgs-stable to pkgs (keeping pkgs-unstable separate); unstable hosts alias pkgs-unstable to pkgs.
-assert poenttoeSentinel._module.args.pkgs-stable ? __channelAliasSentinel;
-assert !(poenttoeSentinel._module.args.pkgs-unstable ? __channelAliasSentinel);
-assert kiuasSentinel._module.args.pkgs-unstable ? __channelAliasSentinel;
-assert !(kiuasSentinel._module.args.pkgs-stable ? __channelAliasSentinel);
-assert
-  poenttoeSystem.pkgs.lib.trivial.release
-  != poenttoeSystem._module.args.pkgs-unstable.lib.trivial.release;
-assert
-  kiuasSystem.pkgs.lib.trivial.release == kiuasSystem._module.args.pkgs-unstable.lib.trivial.release;
 # Darwin hosts must build agenix from their own Darwin pkgs, not inputs.agenix's NixOS nixpkgs.
 assert macPersonalSystem.pkgs ? agenix;
 assert macPersonalAgenix.drvPath == macPersonalSystem.pkgs.agenix.drvPath;
@@ -121,18 +80,14 @@ assert lib.hasInfix "file:///Applications/T3%20Code%20(Beta).app/"
   darwin.system.activationScripts.postActivation.text;
 pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } ''
   # Eval hygiene: avoid redundant nixpkgs imports and cross-channel flake .packages references.
-  if grep -En 'import[[:space:]]+.*nixpkgs' ${../lib/resolve-inputs.nix}; then
-    echo "lib/resolve-inputs.nix must not import nixpkgs" >&2
+  if grep -REn 'import[[:space:]]+.*nixpkgs' ${../lib} ${../modules}; then
+    echo "lib/ and modules/ must not import nixpkgs directly" >&2
     exit 1
   fi
-  if grep -REn 'import[[:space:]]+.*nixpkgs|inputs\.[A-Za-z0-9_-]+\.packages\.' ${../modules}; then
-    echo "modules/ must reuse host pkgs instead of importing nixpkgs or flake .packages" >&2
+  if grep -REn 'inputs\.[A-Za-z0-9_-]+\.packages\.' ${../modules}; then
+    echo "modules/ must reuse host pkgs instead of flake .packages" >&2
     exit 1
   fi
-  grep -Fq 'if stable then' ${../lib/mksystem.nix} || {
-    echo "lib/mksystem.nix must alias pkgs-stable/pkgs-unstable to pkgs when channels match" >&2
-    exit 1
-  }
 
   # Makefile: test target uses nh os test on Linux and never calls nonexistent darwin-rebuild test.
   grep -Fq 'nh os test' ${../Makefile} || {

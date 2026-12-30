@@ -103,8 +103,7 @@ A maintainer deploys merged `main` from their machine using the targets below. T
 
 ### Core System Builder (`lib/mksystem.nix`)
 Central function that creates unified system configurations:
-- Auto-detects platform (Darwin vs NixOS)
-- Resolves stable/unstable nixpkgs channels via `lib/resolve-inputs.nix`
+- Auto-detects platform (Darwin vs NixOS) via `lib/resolve-inputs.nix`
 - Provides unified `specialArgs` to all modules
 - Assembles module stack: nix-config → packages → OS modules → home-manager → machine config
 
@@ -115,7 +114,6 @@ mkSystem "machine-name" {
   user = "username";
   email = "user@example.com";
   gui = true;                 # Enable GUI packages (default: true)
-  stable = false;             # Use stable channel (default: false)
   secureBoot = false;         # Enable lanzaboote (default: false)
   useOutOfStoreSymlink = true; # Live-edit configs like nvim (default: true)
   packages = {                # Package categories to include
@@ -143,11 +141,8 @@ mkSystem "machine-name" {
 - **modules/nix-config/**: Nix daemon settings (garbage collection, caches, distributed builds)
 - **Standalone modules**: Feature modules like `gnome.nix`, `steam-machine.nix`, `headscale/` that machines can import
 
-### Multi-Channel Support
-Each configuration can use stable or unstable channels:
-- Separate inputs for Darwin/NixOS stable and unstable
-- `resolve-inputs.nix` selects appropriate channels based on platform and `stable` flag
-- Both `pkgs-stable` and `pkgs-unstable` available in all modules
+### Single Rolling Channel
+All hosts follow rolling unstable (`nixpkgs-unstable-nixos` on Linux, `nixpkgs-unstable-darwin` on macOS). Run `make diff-servers` (also printed in `flake-check.yml`) after updating `flake.lock` to review stateful server package changes before deploying `poenttoe`, `zima`, or `pannu`.
 
 ## Key Patterns
 
@@ -176,6 +171,5 @@ New machines need:
 - `currentSystemUser`, `currentSystemEmail`: User details
 - `isDarwin`, `isLinux`: Platform detection
 - `guiEnabled`: GUI vs headless flag
-- `pkgs-stable`, `pkgs-unstable`: Channel access
 - `flakeRoot`: Path for symlink creation
 - `resolvedModules`: Pre-resolved external modules (`nixarr`, `jovian`, `mdatp`, `nixos-hardware`)

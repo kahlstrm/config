@@ -73,6 +73,9 @@ bootstrap-poenttoe:
 
 fmt:
 	fd '\.nix$$'| xargs nixfmt
+
+diff-servers:
+	./tools/diff-servers.sh $(BASE) $(TARGET)
 # This builds the given NixOS configuration and pushes the results to the
 # cache. This does not alter the current running system. This requires
 # cachix authentication to be configured out of band.
@@ -94,6 +97,7 @@ fmt:
 	deploy-pannu \
 	deploy-poenttoe \
 	deploy-zima \
+	diff-servers \
 	fmt \
 	repl \
 	switch \

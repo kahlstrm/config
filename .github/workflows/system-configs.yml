@@ -5,11 +5,7 @@ on:
       - Makefile
       - flake.nix
       - flake.lock
-      - lib/mksystem.nix
-      - lib/resolve-inputs.nix
-      - lib/t3-keybindings.nix
-      - lib/t3-policy.nix
-      - lib/t3-settings.nix
+      - lib/**
       - machines/**
       - modules/**
       - overlays/t3code.nix
@@ -25,11 +21,7 @@ on:
       - Makefile
       - flake.nix
       - flake.lock
-      - lib/mksystem.nix
-      - lib/resolve-inputs.nix
-      - lib/t3-keybindings.nix
-      - lib/t3-policy.nix
-      - lib/t3-settings.nix
+      - lib/**
       - machines/**
       - modules/**
       - overlays/t3code.nix

@@ -12,6 +12,7 @@ on:
       - config/**
       - secrets/**
       - tests/**
+      - tools/diff-servers.sh
       - infra/local-kubernetes/apps/agent-debug/**
       - .github/workflows/flake-check.yml
       - .github/actions/secrets-repo/**
@@ -28,6 +29,7 @@ on:
       - config/**
       - secrets/**
       - tests/**
+      - tools/diff-servers.sh
       - infra/local-kubernetes/apps/agent-debug/**
       - .github/workflows/flake-check.yml
       - .github/actions/secrets-repo/**
@@ -42,6 +44,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
       - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
       - uses: ./.github/actions/secrets-repo
         with:
@@ -54,8 +58,23 @@ jobs:
             let inputs = (builtins.getFlake \"git+file://$PWD\").inputs;
             in map (input: input.outPath) [
               inputs.nixpkgs-unstable-nixos
-              inputs.nixpkgs-stable-nixos
               inputs.nixpkgs-unstable-darwin
             ]"
       # Feature workflows build the checks on separate runners.
       - run: nix flake check --no-build -L
+      - name: Summarize server derivation changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+            if [ "$base" = "0000000000000000000000000000000000000000" ]; then
+              exit 0
+            fi
+          fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            git fetch --depth=1 origin "$base"
+          fi
+          ./tools/diff-servers.sh "$base" HEAD | tee -a "$GITHUB_STEP_SUMMARY"

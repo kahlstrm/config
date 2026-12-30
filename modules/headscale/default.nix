@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  pkgs-unstable,
   ...
 }:
 let
@@ -24,7 +23,6 @@ in
 
   services.headscale = {
     enable = true;
-    package = pkgs-unstable.headscale;
     address = "127.0.0.1";
     port = 8085;
     settings = {

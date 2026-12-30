@@ -22,7 +22,6 @@ in
   isDarwin,
   isLinux,
   currentSystem,
-  pkgs-unstable,
   ...
 }:
 
@@ -101,7 +100,7 @@ let
   # Dev packages - programming languages, build tools
   devPackages = with pkgs; [
     agenix
-    pkgs-unstable.neovim
+    neovim
     rustup
     go
     tflint
@@ -131,7 +130,7 @@ let
     dockutil
     cocoapods
     llvmPackages.bintools-unwrapped
-    pkgs-unstable.mise
+    mise
   ];
 
   devLinuxPackages = with pkgs; [
@@ -142,7 +141,7 @@ let
   # Cloud packages - cloud SDKs and Kubernetes tools
   cloudPackages = with pkgs; [
     awscli2
-    pkgs-unstable.awscurl
+    awscurl
     google-cloud-sdk
     ssm-session-manager-plugin
     kubectl

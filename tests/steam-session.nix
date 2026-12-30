@@ -6,7 +6,6 @@ let
       inherit pkgs;
       lib = pkgs.lib;
       currentSystemUser = "operator";
-      isStable = false;
       config.users.users.steam-machine.home = "/home/steam-machine";
     };
   adminRules = (steamMachine { adminUsers = [ "operator" ]; }).security.sudo.extraRules;

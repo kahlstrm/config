@@ -7,7 +7,6 @@
   config,
   pkgs,
   lib,
-  isStable,
   ...
 }:
 let
@@ -74,7 +73,7 @@ in
   };
 
   users.groups.games = { };
-  boot.kernelModules = lib.optionals (!isStable) [ "ntsync" ];
+  boot.kernelModules = [ "ntsync" ];
 
   users.users."${currentSystemUser}".extraGroups = [ "games" ];
 

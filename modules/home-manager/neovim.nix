@@ -3,14 +3,11 @@
   config,
   lib,
   options,
-  pkgs-unstable,
+  pkgs,
   useOutOfStoreSymlink,
   flakeRoot,
   ...
 }:
-let
-  pkgs = pkgs-unstable;
-in
 {
   xdg.configFile."nvim".source =
     if useOutOfStoreSymlink then

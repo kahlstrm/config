@@ -12,7 +12,6 @@ name:
   email,
   gui ? true,
   useOutOfStoreSymlink ? true,
-  stable ? false,
   allowUnfree ? true,
   # https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md
   secureBoot ? false,
@@ -22,12 +21,11 @@ name:
 
 let
   overlays = inputOverlays ++ import ./overlays.nix;
-  # resolves NixOS vs nix-darwin and stable vs unstable functions
+  # Resolves NixOS vs nix-darwin inputs and builders.
   inherit
     (import ./resolve-inputs.nix {
       inherit
         system
-        stable
         inputs
         ;
     })
@@ -35,8 +33,6 @@ let
     isLinux
     lib
     systemFunc
-    nixpkgs-stable
-    nixpkgs-unstable
     nix-index-database
     os-short
     home-manager
@@ -80,7 +76,6 @@ let
     currentSystemUser = user;
     currentSystemEmail = email;
     flakeRoot = flakeRootPath;
-    isStable = stable;
   };
 in
 systemFunc {
@@ -97,35 +92,6 @@ systemFunc {
       # Allow unfree packages.
       nixpkgs.config.allowUnfree = allowUnfree;
     }
-    (
-      { pkgs, ... }:
-      let
-        pkgs-stable =
-          if stable then
-            pkgs
-          else
-            import nixpkgs-stable {
-              inherit system overlays;
-              config.allowUnfree = allowUnfree;
-            };
-        pkgs-unstable =
-          if stable then
-            import nixpkgs-unstable {
-              inherit system overlays;
-              config.allowUnfree = allowUnfree;
-            }
-          else
-            pkgs;
-      in
-      {
-        _module.args = {
-          inherit pkgs-stable pkgs-unstable;
-        };
-        home-manager.extraSpecialArgs = specialArgs // {
-          inherit pkgs-stable pkgs-unstable;
-        };
-      }
-    )
 
     nixConfig
     systemPackages
@@ -137,6 +103,7 @@ systemFunc {
       home-manager.useGlobalPkgs = true;
       home-manager.useUserPackages = true;
       home-manager.users.${user} = import HMConfig;
+      home-manager.extraSpecialArgs = specialArgs;
     }
     machineConfig
   ]

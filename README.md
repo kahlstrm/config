@@ -66,8 +66,6 @@ Existing configurations can be found in `flake.nix`:
     # ...
  outputs =
     {
-      nixpkgs,
-      nixpkgs-stable,
       ...
     }@inputs:
 let
