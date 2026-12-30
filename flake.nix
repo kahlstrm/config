@@ -323,6 +323,14 @@
         secureBoot = true;
       };
 
+      nixosConfigurations.kiuas = mkSystem "kiuas" {
+        system = "x86_64-linux";
+        user = "kahlstrm";
+        email = personalEmail;
+        stable = false;
+        secureBoot = true;
+      };
+
       nixosConfigurations.vm-amd = mkSystem "vm-amd" {
         system = "x86_64-linux";
         user = "kahlstrm";
