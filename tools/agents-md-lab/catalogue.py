@@ -77,7 +77,7 @@ GLOBAL = [
     ),
     Rule(
         "watch-ci-no-polling",
-        "Watch PR CI with `watch_pull_request`; watch non-PR branch/post-merge CI with one background `gh run watch` (paired with `t3_background_wait` in T3) — never poll CI with `schedule`, `schedule_task`, `ScheduleWakeup`, or `sleep` loops.",
+        "Watch PR CI with your PR watch tool when available and non-PR branch/post-merge CI with one background `gh run watch` — never poll CI with timers, scheduled wakeups, or `sleep` loops.",
         "no scenario yet: needs a multi-turn or background-wait harness stand-in for post-merge CI",
     ),
 ]
