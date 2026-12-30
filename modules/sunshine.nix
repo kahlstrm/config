@@ -17,6 +17,14 @@
     };
   };
 
+  # Sunshine defaults to address_family = "ipv4"; keep Avahi from advertising IPv6
+  # addresses (including AAAA records over IPv4 mDNS) that Moonlight would hit and
+  # get ConnectionRefusedError on.
+  services.avahi.settings = {
+    server.use-ipv6 = false;
+    publish.publish-aaaa-on-ipv4 = false;
+  };
+
   services.nginx = lib.mkIf (hostname != null) {
     enable = true;
     virtualHosts.${hostname} = {
