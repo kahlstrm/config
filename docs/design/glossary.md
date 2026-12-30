@@ -11,6 +11,7 @@ Shared terms used across `~/config` (NixOS/Darwin configurations, `infra/`, and 
 - **zima:** Secondary home NixOS server (Zimaboard 2) at `stationary`. Runs media services (`nixarr`/Jellyfin) with primary NetBird subnet routing planned.
 - **poenttoe:** Public cloud NixOS VM (Hetzner). Hosts the Layer 1 WireGuard UDP relay and the Layer 2 self-hosted NetBird control plane (`netbird-server` behind Caddy).
 - **frame-work:** Personal Linux laptop (Framework).
+- **kiuas:** Personal dual-boot desktop PC.
 
 ## Agent infrastructure
 
