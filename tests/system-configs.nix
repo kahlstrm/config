@@ -44,7 +44,35 @@ let
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
   kiuasSystem = inputs.self.nixosConfigurations.kiuas;
   kiuas = kiuasSystem.config;
-  poenttoeSystem = inputs.self.nixosConfigurations.poenttoe;
+  # Stub inputs.secrets so the stable-host check evaluates without private repo access.
+  stubSecrets = builtins.path {
+    name = "stub-secrets";
+    path = ./.;
+    filter = _: _: false;
+  };
+  poenttoeSystem =
+    (import ../lib/mksystem.nix {
+      inputOverlays = [ inputs.agenix.overlays.default ];
+      inputs = inputs // {
+        secrets = stubSecrets;
+      };
+      flakeRootPath = ../.;
+      personalEmail = "test@example.com";
+    })
+      "poenttoe"
+      {
+        system = "x86_64-linux";
+        user = "kahlstrm";
+        email = "test@example.com";
+        stable = true;
+        gui = false;
+        useOutOfStoreSymlink = false;
+        packages = {
+          dev = false;
+          cloud = false;
+          databases = false;
+        };
+      };
   # Sentinel overlay on host pkgs: only visible on pkgs-stable/pkgs-unstable when aliased to pkgs.
   sentinelModule = {
     nixpkgs.overlays = [ (_: _: { __channelAliasSentinel = true; }) ];
