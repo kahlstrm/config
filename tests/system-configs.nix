@@ -44,12 +44,8 @@ let
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
   kiuasSystem = inputs.self.nixosConfigurations.kiuas;
   kiuas = kiuasSystem.config;
-  # Stub inputs.secrets so the stable-host check evaluates without private repo access.
-  stubSecrets = builtins.path {
-    name = "stub-secrets";
-    path = ./.;
-    filter = _: _: false;
-  };
+  # Stub inputs.secrets using the already-copied flake tree so --no-build never writes a new store path.
+  stubSecrets = "${./.}/nonexistent-stub-secrets";
   poenttoeSystem =
     (import ../lib/mksystem.nix {
       inputOverlays = [ inputs.agenix.overlays.default ];
