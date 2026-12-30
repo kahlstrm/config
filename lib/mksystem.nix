@@ -12,7 +12,6 @@ name:
   email,
   gui ? true,
   useOutOfStoreSymlink ? true,
-  wsl ? false,
   stable ? false,
   allowUnfree ? true,
   # https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md
@@ -44,7 +43,7 @@ let
     lanzaboote
     nixarr
     ;
-  guiEnabled = (!wsl && gui) || isDarwin;
+  guiEnabled = gui || isDarwin;
   devEnabled = packages.dev or true;
   # The config files for this system.
   nixConfig = ../modules/nix-config;
@@ -84,7 +83,6 @@ let
     isStable = stable;
   };
 in
-assert wsl -> !isDarwin;
 systemFunc {
   inherit system specialArgs;
   # We expose some extra arguments so that our modules can parameterize
@@ -147,10 +145,6 @@ systemFunc {
   ])
   ++ (lib.optionals devEnabled [
     ../modules/codex.nix
-  ])
-  # Bring in WSL if this is a WSL build
-  ++ (lib.optionals wsl [
-    inputs.nixos-wsl.nixosModules.wsl
   ])
   ++ (lib.optionals secureBoot [
     lanzaboote.nixosModules.lanzaboote

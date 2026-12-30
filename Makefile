@@ -84,7 +84,6 @@ fmt:
 #		| cachix push kahlstrm-nixos-config
 
 
-# Build a WSL installer
 .PHONY: \
 	bootstrap-poenttoe \
 	bootloader \
@@ -98,8 +97,4 @@ fmt:
 	fmt \
 	repl \
 	switch \
-	test \
-	wsl
-wsl:
-	 nix build --extra-experimental-features nix-command --extra-experimental-features flakes ".#nixosConfigurations.wsl.config.system.build.tarballBuilder"
-	 sudo result/bin/nixos-wsl-tarball-builder
+	test

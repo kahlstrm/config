@@ -504,33 +504,3 @@ For Cloud VMs provisioned via `nixos-infect` or similar tools (where the SSH key
     ```bash
     make deploy-poenttoe
     ```
-
-## Setup (WSL)
-
-I use Nix to build a WSL root tarball for Windows. I then have my entire
-Nix environment on Windows in WSL too, which I use to for example run
-Neovim amongst other things. My general workflow is that I only modify
-my WSL environment outside of WSL, rebuild my root filesystem, and
-recreate the WSL distribution each time there are system changes. My system
-changes are rare enough that this is not annoying at all.
-
-To create a WSL root tarball, you must be running on a Linux machine
-that is able to build `x86_64` binaries (either directly or cross-compiling).
-My `aarch64` VMs are all properly configured to cross-compile to `x86_64`
-so if you're using my NixOS configurations you're already good to go.
-
-Run `make wsl`. This will take some time but will ultimately output
-a tarball in `./result/tarball`. Copy that to your Windows machine.
-Once it is copied over, run the following steps on Windows:
-
-```shell
-wsl --import nixos .\nixos .\path\to\tarball.tar.gz
-
-wsl -d nixos
-
-# Optionally, make it the default
-wsl -s nixos
-```
-
-After the `wsl -d` command, you should be dropped into the Nix environment.
-_Voila!_

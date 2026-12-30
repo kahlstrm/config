@@ -93,11 +93,6 @@
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
 
-    # Build a custom WSL installer
-    nixos-wsl = {
-      url = "github:nix-community/NixOS-WSL/main";
-      inputs.nixpkgs.follows = "nixpkgs-unstable-nixos";
-    };
     jovian = {
       url = "github:Jovian-Experiments/Jovian-NixOS";
       inputs.nixpkgs.follows = "nixpkgs-unstable-nixos";
@@ -355,15 +350,5 @@
         stable = false;
         useOutOfStoreSymlink = false;
       };
-
-      nixosConfigurations.wsl = mkSystem "wsl" {
-        system = "x86_64-linux";
-        user = "kahlstrm";
-        # TODO: should wsl-builds have parameterized email?
-        email = personalEmail;
-        wsl = true;
-        useOutOfStoreSymlink = false;
-      };
-
     };
 }

@@ -50,7 +50,7 @@ needs; everything else goes to private notes that a maintainer keeps.
 
 ## Repository Overview
 
-This is a multi-machine NixOS/Darwin configuration repository that manages system configurations across different platforms (macOS, NixOS, WSL, VMs). Based on Mitchell Hashimoto's nixos-config, it uses a modular flake-based architecture.
+This is a multi-machine NixOS/Darwin configuration repository that manages system configurations across different platforms (macOS, NixOS, VMs). Based on Mitchell Hashimoto's nixos-config, it uses a modular flake-based architecture.
 
 **Critical requirement**: The repository must be cloned to `~/config` for Neovim configuration and nh tool to work properly due to out-of-store symlinks.
 
@@ -96,7 +96,6 @@ A maintainer deploys merged `main` from their machine using the targets below. T
 - `make build-pannu` - Build for pannu without deploying
 
 ### Other Operations
-- `make wsl` - Build WSL root tarball (requires Linux build host)
 - `make fmt` - Format Nix files using nixfmt
 - `make bootloader` - Install bootloader (NixOS only)
 
@@ -117,7 +116,6 @@ mkSystem "machine-name" {
   email = "user@example.com";
   gui = true;                 # Enable GUI packages (default: true)
   stable = false;             # Use stable channel (default: false)
-  wsl = false;                # WSL-specific build (default: false)
   secureBoot = false;         # Enable lanzaboote (default: false)
   useOutOfStoreSymlink = true; # Live-edit configs like nvim (default: true)
   packages = {                # Package categories to include
@@ -156,7 +154,7 @@ Each configuration can use stable or unstable channels:
 ### Conditional Module Loading
 Uses `lib.optionals` and `lib.optionalAttrs` for:
 - Platform-specific modules (`isDarwin`, `isLinux`)
-- Feature flags (`guiEnabled`, WSL-specific, steam machine)
+- Feature flags (`guiEnabled`, steam machine)
 - Architecture-specific packages
 
 ### Out-of-Store Symlinks
