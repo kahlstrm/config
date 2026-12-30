@@ -2,7 +2,6 @@ theme=Ayu
 background-opacity=0.97
 font-size=13.37
 font-feature=-calt
-maximize=true
 
 #keybinds
 keybind= ctrl+enter=unbind

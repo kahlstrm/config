@@ -1,17 +1,34 @@
 {
   pkgs,
+  lib,
   currentSystemUser,
   ...
 }:
 let
   gib = 1024 * 1024 * 1024;
+  useHyprland = true;
 in
 {
   imports = [
     ./hardware/kiuas.nix
-    ../modules/gnome.nix
+    (if useHyprland then ../modules/hyprland.nix else ../modules/gnome.nix)
     ../modules/keyd.nix
   ];
+
+  services.displayManager.noctalia-greeter.settings.output.scale = lib.mkIf useHyprland 1.5;
+
+  home-manager.users.${currentSystemUser} = lib.mkIf useHyprland {
+    # Match any connector because dual-GPU probe order can shift DP-2/DP-3 across boots.
+    xdg.configFile."hypr/monitors.lua".text = ''
+      hl.monitor({
+          output   = "",
+          mode     = "highrr",
+          position = "auto",
+          scale    = 1.5,
+          vrr      = 0,
+      })
+    '';
+  };
 
   nix.settings = {
     min-free = 20 * gib;

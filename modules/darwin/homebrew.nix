@@ -49,7 +49,7 @@ in
       # Utility Tools
       "shottr"
       "linearmouse"
-      "hammerspoon"
+      "anomaly-spaceman"
     ];
     onActivation = {
       autoUpdate = false;

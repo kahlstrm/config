@@ -1,0 +1,19 @@
+# Spaceman configuration (macOS), mirrored to config/hypr/hyprland.lua on Linux.
+version = 1
+
+[settings]
+hud = true
+hud_style = "icons"
+hud_position = "bottom"
+layout = "dwindle"
+update_channel = "stable"
+# macOS Accessibility three-finger drag is enabled in modules/darwin/default.nix.
+trackpad_swipe_fingers = 4
+
+[settings.gaps]
+inner = 4
+outer = 8
+
+[shortcuts]
+defaults = true
+modifier = "alt"

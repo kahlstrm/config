@@ -7,7 +7,6 @@
   ...
 }:
 let
-  omarchy = false;
   gib = 1024 * 1024 * 1024;
 in
 {
@@ -17,7 +16,7 @@ in
     # Include the results of the hardware scan.
     ./hardware/frame-work.nix
     ../modules/keyd.nix
-    (if omarchy then ../modules/omarchy else ../modules/gnome.nix)
+    ../modules/gnome.nix
     # ../modules/binbash.nix
     ../modules/fingerprint.nix
     ../modules/intune.nix
