@@ -4,11 +4,38 @@
   currentSystemUser,
   ...
 }:
+let
+  noctaliaOfficialPlugins = pkgs.fetchFromGitHub {
+    owner = "noctalia-dev";
+    repo = "official-plugins";
+    rev = "67999b93042f13db9406cb18daf1bdb73da425b1";
+    hash = "sha256-Gx9Y3K7llq0EKdPswtdgsbTVsmRndgHAh2KSlPA/+tQ=";
+  };
+
+  noctaliaAllowedPlugins = [
+    "wallhaven"
+    "screen_recorder"
+    "world_clock"
+    "timer"
+    "translator"
+  ];
+
+  # Expose only explicitly audited plugins as an immutable Nix store path source.
+  noctaliaPluginsDir = pkgs.linkFarm "noctalia-plugins" (
+    map (name: {
+      inherit name;
+      path = "${noctaliaOfficialPlugins}/${name}";
+    }) noctaliaAllowedPlugins
+  );
+in
 {
   programs.hyprland = {
     enable = true;
     withUWSM = true;
   };
+
+  # Promptless Wayland screen recording and replay buffer for noctalia/screen_recorder.
+  programs.gpu-screen-recorder.enable = true;
 
   programs.noctalia = {
     enable = true;
@@ -59,10 +86,14 @@
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
   environment.systemPackages = with pkgs; [
+    adw-gtk3
     adwaita-icon-theme
     adwaita-fonts
     glib
+    imagemagick
     nautilus
+    python3
+    slurp
   ];
 
   xdg.portal.config.hyprland = {
@@ -76,19 +107,26 @@
   home-manager.users.${currentSystemUser} =
     {
       config,
-      useOutOfStoreSymlink,
       flakeRoot,
       ...
     }:
-    let
-      nixosConfigLocation = "${config.home.homeDirectory}/config";
-    in
     {
-      xdg.configFile."hypr/hyprland.lua".source =
-        if useOutOfStoreSymlink then
-          config.lib.file.mkOutOfStoreSymlink "${nixosConfigLocation}/config/hypr/hyprland.lua"
-        else
-          (flakeRoot + /config/hypr/hyprland.lua);
+      xdg.configFile."hypr/hyprland.lua".source = flakeRoot + /config/hypr/hyprland.lua;
+
+      # Point Ghostty and btop at Noctalia's generated themes declaratively so
+      # Noctalia's template hooks live-reload without trying to edit read-only
+      # Nix store symlinks (macOS and GNOME hosts keep the shared defaults).
+      xdg.configFile."ghostty/config".source = pkgs.writeText "ghostty-config" (
+        builtins.replaceStrings [ "theme=Ayu" ] [ "theme = noctalia" ] (
+          builtins.readFile (flakeRoot + /config/ghostty/config)
+        )
+      );
+
+      programs.btop.settings.color_theme = "noctalia";
+
+      systemd.user.tmpfiles.rules = [
+        "d ${config.home.homeDirectory}/Pictures/Wallpapers 0755 - - -"
+      ];
 
       dconf.settings."org/gnome/desktop/interface" = {
         color-scheme = "prefer-dark";
@@ -112,6 +150,71 @@
           };
           theme = {
             mode = "dark";
+            source = "builtin";
+            builtin = "Ayu";
+            pure_black_dark = false;
+            terminal_colors = "standard";
+            templates = {
+              enable_builtin_templates = true;
+              builtin_ids = [
+                "hyprland"
+                "gtk3"
+                "gtk4"
+                "ghostty"
+                "btop"
+              ];
+              enable_community_templates = false;
+            };
+          };
+          # Noctalia writes ~/.config/hypr/noctalia.lua atomically (replacing its inode),
+          # so reload Hyprland explicitly after palette renders to update border colors.
+          hooks.colors_changed = [ "hyprctl reload" ];
+          wallpaper = {
+            directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
+            transition_duration = 500;
+            transition_on_startup = false;
+          };
+          bar = {
+            order = [ "default" ];
+            default = {
+              position = "top";
+              start = [
+                "launcher"
+                "wallpaper"
+                "workspaces"
+              ];
+              center = [ "clock" ];
+              end = [
+                "media"
+                "tray"
+                "notifications"
+                "network"
+                "bluetooth"
+                "volume"
+                "brightness"
+                "battery"
+                "keyboard_layout"
+                "control-center"
+                "session"
+              ];
+            };
+          };
+          widget.keyboard_layout = {
+            show_glyph = false;
+            show_label = true;
+            display = "short";
+          };
+          plugins = {
+            auto_update = "none";
+            enabled = map (name: "noctalia/${name}") noctaliaAllowedPlugins;
+            source = [
+              {
+                name = "nix";
+                kind = "path";
+                location = "${noctaliaPluginsDir}";
+                enabled = true;
+              }
+            ];
           };
           lockscreen = {
             grace_period_seconds = 0;
