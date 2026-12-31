@@ -114,6 +114,7 @@ in
       signal-desktop
       discord
       google-chrome
+      moonlight-qt
       nvtop
     ];
   };

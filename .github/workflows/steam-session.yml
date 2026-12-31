@@ -6,7 +6,9 @@ on:
       - flake.lock
       - machines/pannu.nix
       - modules/steam-machine.nix
+      - modules/steam-display/**
       - modules/steam-session/**
+      - modules/sunshine.nix
       - tests/steam-session.nix
       - .github/workflows/steam-session.yml
       - .github/actions/secrets-repo/**
@@ -17,7 +19,9 @@ on:
       - flake.lock
       - machines/pannu.nix
       - modules/steam-machine.nix
+      - modules/steam-display/**
       - modules/steam-session/**
+      - modules/sunshine.nix
       - tests/steam-session.nix
       - .github/workflows/steam-session.yml
       - .github/actions/secrets-repo/**

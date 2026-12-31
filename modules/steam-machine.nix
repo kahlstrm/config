@@ -1,6 +1,7 @@
 {
   hasAmdGPU ? false,
   adminUsers ? [ ],
+  virtualDisplay ? null,
 }:
 {
   currentSystemUser,
@@ -14,6 +15,16 @@ let
     homeDirectory = config.users.users.steam-machine.home;
   };
 
+  steamDisplayPackage =
+    if virtualDisplay != null then
+      pkgs.callPackage ./steam-display/package.nix {
+        virtualConnector = virtualDisplay.connector;
+        tvConnector = virtualDisplay.tvConnector;
+        kvmConnector = virtualDisplay.kvmConnector;
+      }
+    else
+      null;
+
   compatPaths = lib.makeSearchPathOutput "steamcompattool" "" (
     with pkgs;
     [
@@ -22,20 +33,55 @@ let
   );
 in
 {
-  environment.systemPackages = [ steamSessionPackage ];
-  security.sudo.extraRules = lib.optional (adminUsers != [ ]) {
-    users = adminUsers;
-    runAs = "steam-machine";
-    commands = [
-      {
-        command = "${steamSessionPackage}/bin/steam-session-control";
-        options = [
-          "NOPASSWD"
-          "NOSETENV"
-        ];
-      }
-    ];
-  };
+  environment.systemPackages = [
+    steamSessionPackage
+  ]
+  ++ lib.optional (steamDisplayPackage != null) steamDisplayPackage;
+
+  security.sudo.extraRules =
+    lib.optional (adminUsers != [ ]) {
+      users = adminUsers;
+      runAs = "steam-machine";
+      commands = [
+        {
+          command = "${steamSessionPackage}/bin/steam-session-control";
+          options = [
+            "NOPASSWD"
+            "NOSETENV"
+          ];
+        }
+      ];
+    }
+    ++ lib.optional (steamDisplayPackage != null) {
+      users = [ "steam-machine" ] ++ adminUsers;
+      runAs = "root";
+      commands = [
+        {
+          command = "${steamDisplayPackage}/bin/steam-display-control";
+          options = [
+            "NOPASSWD"
+            "NOSETENV"
+          ];
+        }
+      ];
+    };
+
+  # Prioritize the virtual streaming connector ahead of the TV and JetKVM so Gamescope
+  # hot-switches onto it during streams without ever forcing the TV connector off.
+  nixpkgs.overlays = lib.optional (virtualDisplay != null) (
+    _: prev: {
+      jovianPackages = prev.jovianPackages.overrideScope (
+        _: prevJovian: {
+          gamescope-session = prevJovian.gamescope-session.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace gamescope-session \
+                --replace-fail "-O '*',eDP-1" "-O '${lib.concatStringsSep "," virtualDisplay.outputPriority}'"
+            '';
+          });
+        }
+      );
+    }
+  );
 
   users.groups."steam-machine" = { };
   users.users."steam-machine" = {
@@ -108,7 +154,24 @@ in
 
   # Gamescope has no desktop notification service; Sunshine can block its RTSP
   # worker on tray notifications: https://github.com/LizardByte/Sunshine/issues/4031
-  services.sunshine.settings.system_tray = false;
+  services.sunshine.settings = {
+    system_tray = false;
+  }
+  // lib.optionalAttrs (steamDisplayPackage != null) {
+    global_prep_cmd = builtins.toJSON [
+      {
+        do = "${steamDisplayPackage}/bin/steam-display sunshine-do";
+        undo = "${steamDisplayPackage}/bin/steam-display sunshine-undo";
+      }
+    ];
+  };
+
+  systemd.user.services.sunshine = lib.mkIf (steamDisplayPackage != null) {
+    serviceConfig = {
+      ExecStartPre = "-${steamDisplayPackage}/bin/steam-display sunshine-undo";
+      ExecStopPost = "-${steamDisplayPackage}/bin/steam-display sunshine-undo";
+    };
+  };
 
   # Jovian enables SteamOS's screen reader by default; unused here, and it
   # would keep text-to-speech on.

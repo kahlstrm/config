@@ -9,6 +9,21 @@ let
       config.users.users.steam-machine.home = "/home/steam-machine";
     };
   adminRules = (steamMachine { adminUsers = [ "operator" ]; }).security.sudo.extraRules;
+  virtualDisplayRules =
+    (steamMachine {
+      adminUsers = [ "operator" ];
+      virtualDisplay = {
+        connector = "DP-2";
+        tvConnector = "HDMI-A-1";
+        kvmConnector = "DP-1";
+        outputPriority = [
+          "DP-2"
+          "HDMI-A-1"
+          "DP-1"
+          "*"
+        ];
+      };
+    }).security.sudo.extraRules;
   fakeSystemd = pkgs.runCommand "steam-session-systemd" { } ''
     mkdir -p "$out/bin"
     for command in systemctl journalctl; do
@@ -21,6 +36,7 @@ let
     done
   '';
   control = pkgs.callPackage ../modules/steam-session/package.nix { systemd = fakeSystemd; };
+  steamDisplay = pkgs.callPackage ../modules/steam-display/package.nix { };
 in
 assert (steamMachine { }).security.sudo.extraRules == [ ];
 assert builtins.length adminRules == 1;
@@ -36,20 +52,82 @@ assert
       ];
     }
   ];
+assert builtins.length virtualDisplayRules == 2;
+assert
+  (builtins.elemAt virtualDisplayRules 1).users == [
+    "steam-machine"
+    "operator"
+  ];
+assert (builtins.elemAt virtualDisplayRules 1).runAs == "root";
+assert
+  (builtins.elemAt virtualDisplayRules 1).commands == [
+    {
+      command = "${steamDisplay}/bin/steam-display-control";
+      options = [
+        "NOPASSWD"
+        "NOSETENV"
+      ];
+    }
+  ];
 pkgs.runCommand "steam-session-tests"
   {
     nativeBuildInputs = [
       pkgs.gnugrep
       pkgs.binutils
+      pkgs.edid-decode
     ];
   }
   ''
     control=${control}/bin/steam-session-control
-    for binary in steam-session steam-session-control; do
-      readelf -l ${control}/bin/$binary > headers
+    display=${steamDisplay}/bin/steam-display
+    displayControl=${steamDisplay}/bin/steam-display-control
+    for binary in ${control}/bin/steam-session ${control}/bin/steam-session-control "$display" "$displayControl"; do
+      readelf -l "$binary" > headers
       if grep -q 'INTERP' headers; then
         echo "Unexpected dynamic loader in $binary" >&2
         exit 1
+      fi
+    done
+
+    # Reject malformed or unsafe steam-display-control invocations.
+    for arguments in "" "stream" "stream 1920 1080 60" "stream 1920 1080 60 maybe" \
+      "stream 1921 1080 60 false" "stream 1920 1080 500 false" "tv extra" "kvm" \
+      "kvm-revert" "edid 1920 1080 60 false" "shell"; do
+      if $displayControl $arguments > rejected 2>&1; then
+        echo "Unexpectedly accepted display-control args: $arguments" >&2
+        exit 1
+      fi
+      grep -q '^Usage:' rejected
+    done
+
+    # Validate synthesized EDIDs with edid-decode across SDR, HDR, high-clock, and >4095 widths.
+    for spec in "1920 1080 60 false" "3840 2160 60 false" "3840 2160 144 true" \
+      "3840 2160 240 false" "3840 2160 240 true" "3024 1964 120 true" "5120 1440 120 false"; do
+      read -r w h fps hdr <<< "$spec"
+      "$display" edid "$w" "$h" "$fps" "$hdr" > mode.edid
+      test "$(wc -c < mode.edid)" -eq 384
+      # edid-decode returns non-zero on non-fatal conformance advisories; inspect decoded tables directly.
+      edid-decode mode.edid > mode.txt || true
+      grep -q "Video Timing Modes Type 7 - Detailed Timings Data Block:" mode.txt
+      grep -qE "DTD: +''${w}x''${h} " mode.txt
+      if [ "$hdr" = true ]; then
+        tag=h
+      else
+        tag=s
+      fi
+      grep -q "Display Product Name:.*''${w}x''${h}''${tag}''${fps}" mode.txt
+      if grep -q "Vendor-Specific Data Block (HDMI" mode.txt; then
+        echo "Unexpected HDMI VSDB in DisplayPort virtual EDID for $spec" >&2
+        exit 1
+      fi
+      if [ "$hdr" = true ]; then
+        grep -q "BT2020RGB" mode.txt
+        grep -q "SMPTE ST2084" mode.txt
+      else
+        if grep -q "HDR Static Metadata Data Block" mode.txt; then
+          echo "Unexpected HDR metadata in SDR EDID for $spec" >&2
+          exit 1
+        fi
       fi
     done
     cat > startup.sh <<'EOF'
