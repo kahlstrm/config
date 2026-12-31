@@ -41,6 +41,17 @@ in
     (import ../modules/steam-machine.nix {
       hasAmdGPU = true;
       adminUsers = [ currentSystemUser ];
+      virtualDisplay = {
+        connector = "DP-2";
+        tvConnector = "HDMI-A-1";
+        kvmConnector = "DP-1";
+        outputPriority = [
+          "DP-2"
+          "HDMI-A-1"
+          "DP-1"
+          "*"
+        ];
+      };
     })
     (import ../modules/sunshine.nix {
       hostname = "sunshine.p.kalski.xyz";
