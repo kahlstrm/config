@@ -23,6 +23,7 @@ Start a new scope doc only when a decision fits none of the existing ones. Updat
 | [ci.md](ci.md) | GitHub Actions: how jobs install Nix |
 | [desktop.md](desktop.md) | Hyprland, Noctalia, and macOS Spaceman desktop stack and config ownership |
 | [frame-work.md](frame-work.md) | Nix store space and Bluetooth power management on the Framework laptop |
+| [home-assistant.md](home-assistant.md) | Dedicated NixOS Home Assistant and UniFi modules, TLS/firewall isolation, backup boundaries, and OLED daemon |
 | [kubernetes.md](kubernetes.md) | `klusse` cluster: Pi 5 boot and networking, Cilium CNI, NetworkPolicies, pod log collection, and RustFS |
 | [networking.md](networking.md) | MikroTik RouterOS certificates, firewall/bootstrap conventions, and PoE recovery |
 | [neovim.md](neovim.md) | Nix-managed Neovim 0.13 layout, three-tier LSP scope, and PATH/save-order rules |
