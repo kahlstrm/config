@@ -170,6 +170,7 @@
           # The deployment runner's unit tests run in its Go build.
           agent-deploy-worker = pkgs.callPackage ./modules/agents/environment/deploy-runner.nix { };
           skills-readme = pkgs.callPackage ./tools/skills-readme/package.nix { };
+          wallpaper-cycle = pkgs.callPackage ./tools/wallpaper-cycle/package.nix { };
           agent-cache = import ./tests/agent-cache.nix { inherit pkgs; };
           agent-cache-warm =
             pkgs.runCommand "agent-cache-warm-tests" { nativeBuildInputs = [ pkgs.python3 ]; }
