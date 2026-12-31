@@ -44,6 +44,8 @@ in
   ];
 
   home-manager.users.${currentSystemUser} = {
+    local.neovim.jvmLsp.enable = true;
+
     home.file.".gradle/gradle.properties".text = ''
       org.gradle.java.installations.auto-detect=true
       org.gradle.java.installations.paths=${lib.concatMapStringsSep "," toString toolchainJdks}

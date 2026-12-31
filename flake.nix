@@ -190,6 +190,7 @@
           btrfs-ready-retrigger = import ./tests/btrfs-ready-retrigger.nix { inherit pkgs; };
           agent-store = import ./tests/agent-store.nix { inherit pkgs; };
           antigravity-settings = import ./tests/antigravity-settings.nix { inherit pkgs inputs; };
+          neovim-startup = import ./tests/neovim-startup.nix { inherit pkgs inputs; };
           zsh-startup = import ./tests/zsh-startup.nix { inherit pkgs inputs; };
           agent-microvm = import ./tests/agent-microvm.nix { inherit pkgs inputs; };
           agent-store-seed =
@@ -212,6 +213,7 @@
         in
         {
           antigravity-settings = import ./tests/antigravity-settings.nix { inherit pkgs inputs; };
+          neovim-startup = import ./tests/neovim-startup.nix { inherit pkgs inputs; };
           zsh-startup = import ./tests/zsh-startup.nix { inherit pkgs inputs; };
         };
 

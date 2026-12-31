@@ -52,7 +52,7 @@ needs; everything else goes to private notes that a maintainer keeps.
 
 This is a multi-machine NixOS/Darwin configuration repository that manages system configurations across different platforms (macOS, NixOS, VMs). Based on Mitchell Hashimoto's nixos-config, it uses a modular flake-based architecture.
 
-**Critical requirement**: The repository must be cloned to `~/config` for Neovim configuration and nh tool to work properly due to out-of-store symlinks.
+**Critical requirement**: The repository must be cloned to `~/config` for `nh` and out-of-store symlinks (such as Spaceman on macOS) to work properly.
 
 ## Design docs and glossary
 
@@ -115,7 +115,7 @@ mkSystem "machine-name" {
   email = "user@example.com";
   gui = true;                 # Enable GUI packages (default: true)
   secureBoot = false;         # Enable lanzaboote (default: false)
-  useOutOfStoreSymlink = true; # Live-edit configs like nvim (default: true)
+  useOutOfStoreSymlink = true; # Live-edit mutable app configs like Spaceman (default: true)
   packages = {                # Package categories to include
     admin = true;             # System admin tools
     dev = true;               # Development tools
@@ -153,7 +153,7 @@ Uses `lib.optionals` and `lib.optionalAttrs` for:
 - Architecture-specific packages
 
 ### Out-of-Store Symlinks
-Development configs (especially Neovim) use `useOutOfStoreSymlink` for live editing without system rebuilds.
+Mutable app configs that write back through their config file (such as Spaceman on macOS) use `useOutOfStoreSymlink`. Neovim is store-managed (`programs.neovim.plugins` + `flakeRoot + /config/nvim`).
 
 ### Tools
 Write programs that this repository packages and runs, such as services, deploy runners and helpers, in Go, not Python. Use the standard library only, build them with `buildGoModule` and `vendorHash = null`, and run their unit tests with `go test` in the build (`doCheck = true`). `modules/agent-github/package.nix` and `modules/agents/environment/deploy-runner.nix` are the pattern. NixOS VM test scripts stay Python, because the test driver requires it.

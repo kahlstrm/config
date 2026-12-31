@@ -15,9 +15,9 @@ structure and was quite intuitive to me at least.
 > your system may be changed in ways that you don't want. Read the source!
 
 > [!IMPORTANT]
-> To make the Neovim configuration work, the repository must be
-> cloned to `~/config`. The configuration relies on a symlink
-> to allow direct mutability of the files.
+> Clone the repository to `~/config` so `nh`, the `<leader>sc` config picker in
+> Neovim, and mutable out-of-store symlinks (such as Spaceman on macOS) work from
+> anywhere on the system.
 
 ## Repository layout
 
@@ -175,8 +175,8 @@ The main commands that are useful are:
 For MacOS systems use the `darwin` subcommand and `os` for NixOS.
 
 > [!IMPORTANT]
-> similar to the Neovim configuration, the repository must be
-> cloned to `~/config` for `nh` to work from everywhere on the system.
+> The repository must be cloned to `~/config` for `nh` to work from everywhere on
+> the system.
 
 ## On-demand remote builds with `pannu`
 

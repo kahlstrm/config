@@ -32,6 +32,7 @@ in
     ./gh.nix
     ./ssh.nix
     ./btop.nix
+    ./neovim.nix
   ]
   ++ lib.optionals isDarwin [
     (import ./spaceman.nix { inherit nixosConfigLocation; })
@@ -46,7 +47,6 @@ in
   ++ lib.optionals devEnabled [
     ./codex.nix
     ./direnv.nix
-    (import ./neovim.nix { inherit nixosConfigLocation; })
   ];
   home.stateVersion = "24.11";
 

@@ -100,7 +100,6 @@ let
   # Dev packages - programming languages, build tools
   devPackages = with pkgs; [
     agenix
-    neovim
     rustup
     go
     tflint
