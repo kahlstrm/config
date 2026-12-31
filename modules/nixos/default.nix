@@ -40,6 +40,7 @@
       "docker"
       "wheel"
     ];
+    openssh.authorizedKeys.keys = (import ../../lib/ssh-keys.nix).administrators;
     shell = pkgs.zsh;
   };
   environment.shells = with pkgs; [

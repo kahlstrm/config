@@ -65,6 +65,8 @@ let
   '';
 in
 assert nixos.environment.etc ? "t3code/policy.json";
+assert
+  nixos.users.users.test.openssh.authorizedKeys.keys == (import ../lib/ssh-keys.nix).administrators;
 assert !nixos.documentation.nixos.enable;
 assert !nixos.documentation.doc.enable;
 assert !nixos.documentation.info.enable;

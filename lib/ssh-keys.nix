@@ -2,6 +2,8 @@
   administrators = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPp11x78hP1TOHinNlmZhPpVxBczbxjygYeTZB5pwOq+"
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2hL8oTIrptaIITRohmNGAU+BQspIjf+eB5x+IJPF9v"
+    # kiuas
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMNlXhXM9SNYuRJL05fFxkfI/DEp8paf6uGaxVh37Wf"
   ];
   # Offline recovery key: a recipient of every encrypted file instead of the administrator
   # keys, held only offline. infra/local-kubernetes/apps/backup/recovery-recipient holds a copy.
