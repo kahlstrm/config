@@ -70,8 +70,6 @@
   # Virtualization settings
   virtualisation.docker = {
     enable = true;
-    # The current stable nixpkgs defaults to Docker 28, which it also marks as insecure.
-    package = pkgs.docker_29;
   };
 
   i18n = {

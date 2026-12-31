@@ -27,7 +27,6 @@ in
     ./hardware/pannu.nix
     ../modules/remote-builder.nix
     ../modules/agents
-    ../modules/amp-runner.nix
     ../modules/t3-host.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix

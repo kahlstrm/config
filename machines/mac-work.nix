@@ -21,7 +21,6 @@ in
   homebrew = {
     # TODO: migrate all these apps to casks
     casks = [
-      "session-manager-plugin"
       #"discord"
       #"zoom"
       #"google-chrome"

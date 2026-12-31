@@ -39,7 +39,7 @@ in
       type = lib.types.listOf lib.types.str;
       # The deploy test imports this module without the full agent environment.
       default = [ (config.local.agentEnvironment.user or "agent") ];
-      description = "The users that may queue agent-deploy.service, such as ops-deploy and amp while both exist.";
+      description = "The users that may queue agent-deploy.service.";
     };
     hostCompatibility = lib.mkOption {
       type = lib.types.attrs;

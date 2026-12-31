@@ -49,7 +49,7 @@ let
 
   # Core packages - always installed on all systems
   corePackages = with pkgs; [
-    nixos-rebuild-ng
+    nixos-rebuild
     dix
     coreutils
     gnused
@@ -134,7 +134,6 @@ let
 
   devLinuxPackages = with pkgs; [
     bubblewrap
-    amp-cli
   ];
 
   # Cloud packages - cloud SDKs and Kubernetes tools
@@ -167,7 +166,6 @@ let
     wl-clipboard
     ghostty
     t3code.desktop
-    amp-desktop
   ];
 
   guiLinuxAmd64Packages = with pkgs; [

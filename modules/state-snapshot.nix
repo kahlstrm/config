@@ -2,8 +2,7 @@
 # upgrade. `state-snapshot.service` stops the services, snapshots each state subvolume into
 # `directory` as `<name>-<UTC time>-<subvolume name>`, and starts the services again.
 # `state-snapshot-expire.timer` deletes these snapshots once they are `expireAfterDays` old,
-# and `state-snapshot-prune.service` deletes all of them at once. An Amp runner starts the
-# snapshot and prune units through its unit rules (./amp-runner.nix), behind a prompt.
+# and `state-snapshot-prune.service` deletes all of them at once.
 #
 # Expiry and pruning delete only this unit's snapshots: entries in `directory` named
 # `<name>-*` that are read-only subvolumes snapshotted from one of the current state

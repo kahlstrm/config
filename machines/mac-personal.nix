@@ -40,6 +40,5 @@
     beamPackages.erlang
     gleam
     azure-cli
-    amp-cli
   ];
 }

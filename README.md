@@ -459,28 +459,6 @@ With `username` being the user you have set in your configuration.
 
 After this, rebooting the system should boot you into the system.
 
-#### Installing a configuration (VM)
-
-After this you can install the flake directly by running the command:
-
-NOTE: `vm-amd` is the configuration that is intended for systems with AMD CPUs,
-for Intel systems you'd need to use a different configuration.
-
-```sh
-sudo nixos-install --no-root-passwd --flake github:kahlstrm/config#vm-amd
-```
-
-This will install the configuration to `/mnt`, but it will not set a password for
-your user. Let's set it with the following command:
-
-```sh
-sudo nixos-enter -c 'passwd <username>'
-```
-
-With `username` being the user you have set in your configuration.
-
-After this, rebooting the system should boot you into the system.
-
 ## Setup (Cloud VM / Infected VPS)
 
 For Cloud VMs provisioned via `nixos-infect` or similar tools (where the SSH key for root is propagated), the bootstrap process involves:

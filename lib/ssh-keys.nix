@@ -20,14 +20,8 @@
   # (modules/backup.nix); its private half is the `backup-drop` Secret in
   # infra/local-kubernetes/apps/backup.
   backupDrop = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtuOK6i4ateNOBbeVi+2ylSbl/HJjYP9yyCuow1zafB backup-drop";
-  # Ops' deploy key, generated on ops; see modules/agent-ops/default.nix.
-  deployers.ops = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICI7ZuQMRv7nG3uUsjJfk8npXZCmxNQ8QEtSSwTVJOCU ops-deploy"
-  ];
   hosts = {
     "pannu-agents" = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILjupE0ttR9L7iIY8pT/jUgQUa9AAH6kNjSd9zClKMeX";
-    # ops' host key, which sops-nix on ops decrypts its secrets with; see modules/agent-ops.
-    "pannu-ops" = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZLXJ4bR4wEtAY2bzbEg2e9QGd7lM1bM7XlsLs4rAZx";
     "jet.kalski.xyz" =
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJuFoL+bSI5l0VM9kkl6Fj5g2yMor9osv2rnTNLz3KKR";
     "p.kalski.xyz" = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFk8+06RzXtg+i6G8YZBB4YPHB55FyhtpgjELqU5bYMF";

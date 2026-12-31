@@ -16,7 +16,7 @@ daily, 5 weekly and 12 monthly snapshots of each host. `modules/backup.nix` impl
 
 | From | What | How |
 | --- | --- | --- |
-| poenttoe | `/var/lib/headscale` (database, noise and DERP keys), SSH host keys | `backup.service`, 02:00 UTC |
+| poenttoe | `/var/lib/headscale` (database, noise and DERP keys), `/var/lib/netbird-server`, `/var/lib/wireguard`, SSH host keys | `backup.service`, 02:00 UTC |
 | zima | nixarr state (Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, Transmission) without caches, logs and downloaded metadata; `/data/.secret` (VPN and DNS credentials); SSH host keys | `backup.service`, 02:00 UTC |
 | pannu | Bambuddy (`/var/lib/private/bambuddy`), `/var/lib/secrets` (DNS credentials), SSH host keys | `backup.service`, 02:00 UTC |
 | klusse | Pocket ID's export: users, passkeys, OIDC clients, signing keys | CronJob `backup` in `pocket-id`, 01:30 UTC. `pocket-id export` takes a consistent copy while it runs. |

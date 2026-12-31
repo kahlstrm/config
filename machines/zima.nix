@@ -22,7 +22,6 @@ in
   imports = [
     # Include the results of the hardware scan.
     ./hardware/zima.nix
-    ../modules/amp-runner.nix
     ../modules/state-snapshot.nix
     ../modules/backup.nix
     ../modules/backup-credentials.nix

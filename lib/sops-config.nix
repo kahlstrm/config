@@ -16,17 +16,5 @@ in
         }
       ];
     }
-  ]
-  # ops' Bambuddy key, encrypted to ops alone; see modules/agent-ops/default.nix.
-  ++ (
-    if keys.hosts ? "pannu-ops" then
-      [
-        {
-          path_regex = "modules/agent-ops/bambuddy\\.sops\\.yaml$";
-          key_groups = [ { age = [ keys.hosts."pannu-ops" ]; } ];
-        }
-      ]
-    else
-      [ ]
-  );
+  ];
 }

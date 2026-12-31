@@ -10,7 +10,7 @@
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs-unstable-nixos";
     };
-    # ops decrypts its secrets with its own host key; see modules/agent-ops/default.nix.
+    # Hosts decrypt backup and ACME secrets with their host keys via sops-nix.
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable-nixos";
@@ -123,22 +123,6 @@
         system: nixpkgs: nixpkgs.legacyPackages.${system}.nixfmt-tree
       ) formatterNixpkgs;
 
-      # The klusse runner's image, from the same nixpkgs as the NixOS hosts so it runs their
-      # amp-cli.
-      packages.x86_64-linux.amp-runner-image =
-        let
-          pkgs = import inputs.nixpkgs-unstable-nixos {
-            system = "x86_64-linux";
-            config.allowUnfreePredicate =
-              package: inputs.nixpkgs-unstable-nixos.lib.getName package == "amp-cli";
-          };
-        in
-        pkgs.callPackage ./pkgs/amp-runner-image.nix { };
-
-      # The standalone compute runner disk image.
-      packages.x86_64-linux.klusse-w1-vm =
-        inputs.self.nixosConfigurations.klusse-w1.config.system.build.containerDisk;
-
       checks.x86_64-linux =
         let
           pkgs = inputs.nixpkgs-unstable-nixos.legacyPackages.x86_64-linux;
@@ -155,18 +139,7 @@
           agent-platforms = import ./tests/agent-platforms.nix { inherit pkgs inputs; };
           t3-host = import ./tests/t3-host.nix { inherit pkgs inputs; };
           t3-link-cap = import ./tests/t3-link-cap.nix { inherit pkgs inputs; };
-          agent-ops = import ./tests/agent-ops.nix { inherit pkgs inputs; };
-          agent-ops-providers = import ./tests/agent-ops-providers.nix { inherit pkgs inputs; };
-          agent-ops-credentials = import ./tests/agent-ops-credentials.nix { inherit pkgs; };
-          agent-ops-deploy = import ./tests/agent-ops-deploy.nix { inherit pkgs; };
-          agent-amp-runner = import ./tests/agent-amp-runner.nix { inherit pkgs; };
-          klusse-runner = import ./tests/klusse-runner.nix { inherit pkgs; };
           agent-sops-recipients = import ./tests/agent-sops-recipients.nix { inherit pkgs; };
-          alert-intake = pkgs.runCommand "alert-intake-tests" { nativeBuildInputs = [ pkgs.bun ]; } ''
-            cp ${./tools/alert-intake}/*.ts .
-            HOME=$TMPDIR bun test
-            touch "$out"
-          '';
           # The deployment runner's unit tests run in its Go build.
           agent-deploy-worker = pkgs.callPackage ./modules/agents/environment/deploy-runner.nix { };
           skills-readme = pkgs.callPackage ./tools/skills-readme/package.nix { };
@@ -248,16 +221,6 @@
         modules = [ ./machines/agents.nix ];
       };
 
-      nixosConfigurations.klusse-w1 = inputs.nixpkgs-unstable-nixos.lib.nixosSystem {
-        modules = [ ./machines/klusse-w1.nix ];
-      };
-
-      nixosConfigurations.ops = inputs.nixpkgs-unstable-nixos.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = { inherit inputs; };
-        modules = [ ./machines/ops.nix ];
-      };
-
       nixosConfigurations.poenttoe = mkSystem "poenttoe" {
         system = "x86_64-linux";
         user = "kahlstrm";
@@ -296,27 +259,6 @@
         user = "kahlstrm";
         email = personalEmail;
         secureBoot = true;
-      };
-
-      nixosConfigurations.vm-amd = mkSystem "vm-amd" {
-        system = "x86_64-linux";
-        user = "kahlstrm";
-        email = workEmail;
-        useOutOfStoreSymlink = false;
-      };
-
-      nixosConfigurations.vm-utm-aarch64 = mkSystem "vm-utm-aarch64" {
-        system = "aarch64-linux";
-        user = "kahlstrm";
-        email = workEmail;
-        useOutOfStoreSymlink = false;
-      };
-
-      nixosConfigurations.vm-utm-x86_64 = mkSystem "vm-utm-x86_64" {
-        system = "x86_64-linux";
-        user = "kahlstrm";
-        email = workEmail;
-        useOutOfStoreSymlink = false;
       };
     };
 }

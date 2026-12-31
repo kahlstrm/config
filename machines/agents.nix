@@ -5,7 +5,6 @@
     ../modules/agent-kubernetes
     ../modules/agent-talos
     ../modules/agents/vm/guest.nix
-    ../modules/amp-runner.nix
     inputs.microvm.nixosModules.microvm
     inputs.agenix.nixosModules.default
   ];
