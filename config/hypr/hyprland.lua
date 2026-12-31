@@ -9,7 +9,7 @@ package.path = hyprDir .. "/?.lua;" .. package.path
 -- Fallback for any additional or hotplugged displays.
 hl.monitor({
     output   = "",
-    mode     = "highrr",
+    mode     = "highres",
     position = "auto",
     scale    = "auto",
 })
