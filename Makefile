@@ -66,6 +66,12 @@ deploy-pannu deploy-poenttoe deploy-zima: deploy-%:
 build-pannu build-poenttoe build-zima: build-%:
 	nh os build -H $* --build-host $* --target-host $* .
 
+diff-pannu diff-poenttoe diff-zima: diff-%:
+	@base=$$(git rev-parse "$${BASE:-HEAD~1}"); \
+	dix diff \
+		"$$(nix eval --raw "git+file://$$PWD?rev=$$base&shallow=1#nixosConfigurations.$*.config.system.build.toplevel.drvPath")" \
+		"$$(nix eval --raw ".#nixosConfigurations.$*.config.system.build.toplevel.drvPath")"
+
 bootstrap-poenttoe:
 	# Create user kahlstrm if not exists, set password, copy root keys
 	ssh -t root@$(POENTTOE_IP) "id -u kahlstrm &>/dev/null || useradd -m -G wheel kahlstrm; echo 'Please set password for kahlstrm:'; passwd kahlstrm"
@@ -73,9 +79,6 @@ bootstrap-poenttoe:
 
 fmt:
 	fd '\.nix$$'| xargs nixfmt
-
-diff-servers:
-	./tools/diff-servers.sh $(BASE) $(TARGET)
 # This builds the given NixOS configuration and pushes the results to the
 # cache. This does not alter the current running system. This requires
 # cachix authentication to be configured out of band.
@@ -97,7 +100,9 @@ diff-servers:
 	deploy-pannu \
 	deploy-poenttoe \
 	deploy-zima \
-	diff-servers \
+	diff-pannu \
+	diff-poenttoe \
+	diff-zima \
 	fmt \
 	repl \
 	switch \

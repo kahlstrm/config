@@ -142,7 +142,7 @@ mkSystem "machine-name" {
 - **Standalone modules**: Feature modules like `gnome.nix`, `steam-machine.nix`, `headscale/` that machines can import
 
 ### Single Rolling Channel
-All hosts follow rolling unstable (`nixpkgs-unstable-nixos` on Linux, `nixpkgs-unstable-darwin` on macOS). Run `make diff-servers` (also printed in `flake-check.yml`) after updating `flake.lock` to review stateful server package changes before deploying `poenttoe`, `zima`, or `pannu`.
+All hosts follow rolling unstable (`nixpkgs-unstable-nixos` on Linux, `nixpkgs-unstable-darwin` on macOS). After updating `flake.lock`, run `make diff-poenttoe`, `make diff-zima`, or `make diff-pannu` (with optional `BASE=<ref>`) to inspect derivation diffs ahead of `make deploy-*`.
 
 ## Key Patterns
 
