@@ -13,7 +13,6 @@ let
   };
 
   noctaliaAllowedPlugins = [
-    "wallhaven"
     "screen_recorder"
     "world_clock"
     "timer"
@@ -26,6 +25,132 @@ let
       inherit name;
       path = "${noctaliaOfficialPlugins}/${name}";
     }) noctaliaAllowedPlugins
+  );
+
+  wallpaperCycle = pkgs.callPackage ../tools/wallpaper-cycle/package.nix { };
+
+  # Curated Omarchy wallpapers grouped by Noctalia palette preset (sparse checkout,
+  # evaluated only on Hyprland hosts).
+  omarchyWallpaperGroups = {
+    tokyo-night = {
+      favorite = {
+        palette_source = "builtin";
+        builtin_palette = "Tokyo-Night";
+      };
+      files = [
+        "0-liftoff.webp"
+        "1-winding-road.webp"
+        "3-swirl-buck.webp"
+        "4-sunset-lake.webp"
+        "5-omakub.webp"
+        "6-oma-cityscape.jpg"
+      ];
+    };
+    catppuccin = {
+      favorite = {
+        palette_source = "builtin";
+        builtin_palette = "Catppuccin";
+      };
+      files = [
+        "1-totoro.webp"
+        "2-waves.webp"
+        "3-blue-eye.webp"
+      ];
+    };
+    nord = {
+      favorite = {
+        palette_source = "builtin";
+        builtin_palette = "Nord";
+      };
+      files = [
+        "0-city-view.webp"
+        "1-rooftop-view.webp"
+        "2-station-platform.webp"
+      ];
+    };
+    gruvbox = {
+      favorite = {
+        palette_source = "builtin";
+        builtin_palette = "Gruvbox";
+      };
+      files = [
+        "1-the-backwater.jpg"
+        "2-rain-in-an-oak-forest.webp"
+        "3-ordrup-krat.webp"
+        "4-february-fill-dyke.webp"
+        "5-november-morning.webp"
+      ];
+    };
+    kanagawa = {
+      favorite = {
+        palette_source = "builtin";
+        builtin_palette = "Kanagawa";
+      };
+      files = [
+        "1-kanagawa.jpg"
+        "2-red-fuji.webp"
+      ];
+    };
+    rose-pine = {
+      favorite = {
+        palette_source = "builtin";
+        builtin_palette = "Rosé Pine";
+      };
+      files = [
+        "1-misty-mountain-valley.webp"
+        "2-pine-rose-canopy.webp"
+        "3-dawn-lake-boats.webp"
+        "4-morning-cranes.webp"
+        "5-koi-lotus-pond.webp"
+      ];
+    };
+    matte-black = {
+      favorite = {
+        palette_source = "wallpaper";
+        wallpaper_scheme = "m3-monochrome";
+      };
+      files = [
+        "0-ship-at-sea.jpg"
+        "2-cliffside-lighthouse.webp"
+        "3-abyssal-leviathan.webp"
+      ];
+    };
+    vantablack = {
+      favorite = {
+        palette_source = "wallpaper";
+        wallpaper_scheme = "m3-monochrome";
+      };
+      files = [
+        "0-dot-hands.webp"
+        "1-twisted-stairs.webp"
+        "2-layers-deep.webp"
+        "3-layers-stacked.webp"
+      ];
+    };
+  };
+
+  omarchyWallpapersSrc = pkgs.fetchFromGitHub {
+    owner = "omacom";
+    repo = "omarchy-themes-backgrounds";
+    rev = "adcd8a03c90679fbceb816d90cb67e7e7a579583";
+    sparseCheckout = builtins.attrNames omarchyWallpaperGroups;
+    hash = "sha256-t4MUQEbA3ZlHoJkhtHxeeTxdlIEqTPgySDTqaWodMDw=";
+  };
+
+  # Verify at build time that every declared wallpaper exists in the sparse checkout.
+  omarchyWallpapersDir = pkgs.runCommand "omarchy-wallpapers" { } (
+    lib.concatStringsSep "\n" (
+      lib.concatLists (
+        lib.mapAttrsToList (
+          dir: group:
+          [ ''mkdir -p "$out/${dir}"'' ]
+          ++ map (file: ''
+            test -f "${omarchyWallpapersSrc}/${dir}/${file}"
+            ln -s "${omarchyWallpapersSrc}/${dir}/${file}" "$out/${dir}/${file}"
+          '') group.files
+        ) omarchyWallpaperGroups
+      )
+    )
   );
 in
 {
@@ -90,10 +215,9 @@ in
     adwaita-icon-theme
     adwaita-fonts
     glib
-    imagemagick
     nautilus
-    python3
     slurp
+    wallpaperCycle
   ];
 
   xdg.portal.config.hyprland = {
@@ -124,9 +248,8 @@ in
 
       programs.btop.settings.color_theme = "noctalia";
 
-      systemd.user.tmpfiles.rules = [
-        "d ${config.home.homeDirectory}/Pictures/Wallpapers 0755 - - -"
-      ];
+      # Stable symlink into /nix/store so saved wallpaper paths survive GC.
+      xdg.dataFile."wallpapers".source = omarchyWallpapersDir;
 
       dconf.settings."org/gnome/desktop/interface" = {
         color-scheme = "prefer-dark";
@@ -170,9 +293,23 @@ in
           # so reload Hyprland explicitly after palette renders to update border colors.
           hooks.colors_changed = [ "hyprctl reload" ];
           wallpaper = {
-            directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
+            directory = "${config.xdg.dataHome}/wallpapers";
             transition_duration = 500;
             transition_on_startup = false;
+            automation.recursive = true;
+            favorite = lib.concatLists (
+              lib.mapAttrsToList (
+                dir: group:
+                map (
+                  file:
+                  {
+                    path = "${config.xdg.dataHome}/wallpapers/${dir}/${file}";
+                    theme_mode = "dark";
+                  }
+                  // group.favorite
+                ) group.files
+              ) omarchyWallpaperGroups
+            );
           };
           bar = {
             order = [ "default" ];
