@@ -147,9 +147,9 @@ let
       lua = ''hl.bind(mod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"))'';
     }
     {
-      display = "Super + Ctrl + L";
+      display = "Super + Ctrl + Q";
       desc = "Lock session";
-      lua = ''hl.bind(mod .. " + CTRL + L", hl.dsp.exec_cmd(ipc .. "session lock"))'';
+      lua = ''hl.bind(mod .. " + CTRL + Q", hl.dsp.exec_cmd(ipc .. "session lock"))'';
     }
     {
       display = "Print / Super + Shift + S";
