@@ -46,137 +46,30 @@ live in the root `.github/workflows/` directory.
 
 For how agents work on these machines, see the [coding agent guide](docs/agents.md).
 
-## Using an existing configuration
-
-For Google login setup, see the [Headscale OIDC guide](modules/headscale/README.md).
-
-By using existing configurations you can replicate entire setups across machines,
-while with separate configurations you can add device/use-case specific configurations
-such as different username, git email, and/or packages. As the system hostname is
-set to the configuration name, it is usually recommended to create new configurations
-for each system simultaneously in use to avoid overlap.
-
-If you are installing this to a device that previously was using other package management
-solutions such as `homebrew`, creating a new configuration is recommended.
-
-Existing configurations can be found in `flake.nix`:
-
-```nix
-{
-    # ...
- outputs =
-    {
-      ...
-    }@inputs:
-let
-    # ....
-in
-    {
-      # configuration name
-      #                    |                        |
-      #                    v                        v
-      darwinConfigurations.mac-personal = mkSystem "mac-personal" {
-        system = "aarch64-darwin";
-        user = "kalski";
-        # ...
-      };
-    # ...
-    };
-}
-```
-
-In the snippet the configuration is named `mac-personal`, it expects the
-username for the OS user to be `kalski` and it targets Apple Silicon Macs,
-denoted by the `system`-attribute being `aarch64-darwin`.
-In this instance, the configuration name needed in the next section would be `mac-personal`.
-
-## Creating a new configuration
-
-Creating a new configuration involves two steps:
-
-1. Adding a new system entry to `flake.nix`
-   - This can be done with copy-paste from existing configuration,
-     just involves changing the configuration name, and username, email,
-     or architecture depending on your system.
-   - **Note:** make sure to change the configuration name in both places,
-     as there are 2, one for the actual configuration name,
-     and one as function argument for `mkSystem`.
-2. Creating a machine-specific configuration under `machines`-directory
-   with the name `<configuration-name>.nix`
-   - Easiest is to copy-paste an existing configuration
-     (e.g. `machines/mac-personal.nix`) and editing that to your needs.
-   - For NixOS installations, you need to also generate some hardware configuration
-     during the installation phase. More on that in
-
-After these two steps, you have a new configuration ready to be switched to.
-
 ## Switching to a configuration
 
-Once you have the configuration that matches your machine, you can run the following,
-replacing `<configuration-name>` with the correct configuration name:
+Configurations are defined in `flake.nix` (`darwinConfigurations.*` and
+`nixosConfigurations.*`). Switch to a configuration with:
 
 ```shell
-NIXNAME=<configuration-name> make
+NIXNAME=<configuration-name> make switch
 ```
 
-This should setup the system for this configuration and switch to it.
-For new systems on macOS that aren't logged in to App Store, some errors might come
-up that need manual configuration/setup. After configuring these, repeat the previous
-command again until it succeeds.
-
-The configuration sets the system hostname to match the configuration name,
-so running `make` again works without specifying `NIXNAME` explicitly.
-
-You can verify this by spawning a new shell and running:
-
-```shell
-~/config (main*) » hostname
-<configuration-name>
-```
-
-If the name of the configuration you specified is returned,
-it means that everything worked.
+Once applied, the system hostname matches `<configuration-name>`, so plain
+`make switch` works without setting `NIXNAME`. On a fresh macOS install without
+an App Store sign-in, `masApps` may error until you sign in and re-run.
 
 ## Setup (macOS/Darwin)
 
-To utilize the Mac setup, first install upstream Nix with the
-[official installer](https://nixos.org/download/#nix-install-macos).
-nix-darwin manages that installation; it refuses to activate alongside
+Install upstream Nix with the [official installer](https://nixos.org/download/#nix-install-macos).
+nix-darwin manages that installation and refuses to activate alongside
 Determinate Nix, which the Determinate Systems installer now installs by default.
 
 ```shell
 curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh
 ```
 
-Once that is installed, clone this repo and run `make`.
-You should be met with an error message that looks something like:
-
-```shell
-~/config (main*) » make
-error: flake 'git+file:///Users/kahlstrm/config' does not provide attribute 'packages.aarch64-darwin.darwinConfigurations.foo.system', 'legacyPackages.aarch64-darwin.darwinConfigurations.foo.system' or 'darwinConfigurations.foo.system'
-```
-
-This is expected and means everything is going great :).
-
-Depending on the machine you are installing this on, you can either use
-an existing configuration or you can create a new configuration for this new machine.
-
-## `nh`
-
-The configuration sets up [`nh`](https://github.com/viperML/nh), a helper
-that comes with some niceties over using plain Nix commands.
-The main commands that are useful are:
-
-- `nh <darwin|os> switch`: switches to a new with tree of builds, diff and confirmation.
-  Can be invoked from anywhere on the system.
-- `nh <darwin|os> repl`: Loads the configuration in a Nix REPL, useful for debugging.
-- `nh search`: a nixpkgs search tool.
-
-For MacOS systems use the `darwin` subcommand and `os` for NixOS.
-
-> [!IMPORTANT]
-> The repository must be cloned to `~/config` for `nh` to work from everywhere on
-> the system.
+Clone this repository to `~/config` and run `NIXNAME=<config-name> make switch`.
 
 ## On-demand remote builds with `pannu`
 
@@ -198,16 +91,7 @@ sudo cat /root/.ssh/pannu-builder.pub
 
 On macOS, use `/var/root/.ssh` instead of `/root/.ssh`.
 
-Add it to `machines/pannu.nix` and redeploy:
-
-```nix
-local.remoteBuilder = {
-  enable = true;
-  authorizedKeys = [
-    "ssh-ed25519 AAAA... machine-name-pannu-builder"
-  ];
-};
-```
+Add the public key to `builders.pannu` in `lib/ssh-keys.nix` and redeploy:
 
 ```shell
 make deploy-pannu
@@ -313,66 +197,26 @@ btrfs subvolume create /mnt/@media
 umount /mnt
 ```
 
-## Setup (NixOS/VM)
+## Setup (NixOS)
 
-You can download the Minimal NixOS ISO from the
-[official NixOS download page](https://nixos.org/download.html#nixos-iso).
-
-### VM configuration preparation
-
-Create a VM with the following settings. My configurations
-are tested with `virt-manager` on Linux, `UTM` on MacOS, and `Hyper-V` on Windows
-so you might face issues on other virtualization solutions without minor changes.
-
-NOTE: for virt-manager remember to check `Customize configuration before install`,
-as that is needed to have UEFI booting working.
-
-#### Installation setup (virt-manager)
-
-- ISO: NixOS 24.11 or later.
-- CPU/Memory: I give at least half my cores and at least 8GB RAM.
-- Disk: 25 GB+
-
-##### Configuration customization
-
-- Overview: Hypervisor Firmware needs to be set to UEFI (Important! Otherwise the
-  installed system won't boot).
-- Video QXL: Model Virtio with 3D acceleration enabled (needed for OpenGL).
-- Display: Listen type as None, OpenGL checked.
-
-After this, click `Begin installation` and boot into the Nixos Installer.
-
-#### Installation setup (Hyper-V Manager)
-
-The default options with `Quick Create` should work apart from increasing the memory
-to at least 8GB.
-
-#### Installation setup (UTM)
-
-Following defaults with increasing memory to at least 8GB is recommended.
-Remember to choose virtualize instead of emulate for best performance.
-Virtualiziation gives better performance but you are limited to host system
-architecture.
+Download the Minimal NixOS ISO from the
+[official NixOS download page](https://nixos.org/download.html#nixos-iso) and
+boot into the tty-shell as user `nixos`.
 
 ### Installation
 
-After booting the minimal ISO, you should be spawned into a tty-shell as user `nixos`.
+Recommended setup over SSH from another machine:
 
-If you are setting a new machine (i.e. real, physical hardware), a recommended setup is the following:
+- Add a password to `nixos` with `passwd` to enable SSH access
+- Get the IP address with `ip addr`
+- `ssh` from another machine and run the remaining steps from there.
 
-- Add a password to `nixos` with `passwd` to enable SSH-access
-- Get IP address from `ifconfig`
-- `ssh` from another machine into the system and run commands from there.
-
-For disk partitioning, follow [NixOS Partitiong and Formatting Guide](https://nixos.org/manual/nixos/stable/#sec-installation-manual-partitioning).
-Note: creating swap for VM is not necessary and not configured in current config.
-Follow the installation steps as well until you have mounted `nixos` to `/mnt` and
-`boot` to `/mnt/boot`.
+For disk partitioning, follow the [NixOS Partitioning and Formatting Guide](https://nixos.org/manual/nixos/stable/#sec-installation-manual-partitioning)
+until `nixos` is mounted at `/mnt` and `boot` at `/mnt/boot`.
 
 #### Creating and installing a new hardware configuration
 
-For new non-VM machine, you need to [add a new configuration](#creating-a-new-configuration)
-to `flake.nix` and create a new configuration file to `machines/<host-name-here>.nix`.
+Add a new configuration to `flake.nix` and create `machines/<host-name-here>.nix`.
 
 ##### Generating hardware configuration
 
@@ -472,11 +316,9 @@ For Cloud VMs provisioned via `nixos-infect` or similar tools (where the SSH key
     - SSH as root.
     - Create your user (`kahlstrm`) if missing.
     - Ask you to set a password for `kahlstrm` interactively.
-    - Copy the root authorized_keys to `kahlstrm`.
-    - Deploy the NixOS configuration using the server itself as the builder.
+    - Copy the root `authorized_keys` to `kahlstrm`.
 
-3.  **Deploy Updates:**
-    For subsequent updates, deploy as your user:
+3.  **Deploy:**
     ```bash
     make deploy-poenttoe
     ```

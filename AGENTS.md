@@ -47,7 +47,7 @@ needs; everything else goes to private notes that a maintainer keeps.
 
 ## Repository Overview
 
-This is a multi-machine NixOS/Darwin configuration repository that manages system configurations across different platforms (macOS, NixOS, VMs). Based on Mitchell Hashimoto's nixos-config, it uses a modular flake-based architecture.
+Multi-machine NixOS/Darwin flake configuration (`flake.nix`, `machines/`, `modules/`, `lib/`, `config/`), built via `lib/mksystem.nix` and `lib/resolve-inputs.nix`.
 
 **Critical requirement**: The repository must be cloned to `~/config` for `nh` and out-of-store symlinks (such as Spaceman on macOS) to work properly.
 
@@ -71,102 +71,22 @@ from `~/config`. GitHub Actions workflows for both areas live at the root in
 
 ## Development Commands
 
-### Building and Switching
-- `make switch` - Apply configuration changes (auto-detects platform and uses nh if available)
-- `make build` - Build configuration without switching
-- `make test` - Test configuration temporarily
-- `make repl` - Load configuration in Nix REPL for debugging (requires nh)
-- `NIXNAME=<config-name> make switch` - Use specific configuration by name
+- `make switch` / `make build` / `make test` / `make repl` — local build/switch/test/REPL (auto-detects platform, uses `nh` when available; pass `NIXNAME=<host>` to target another host).
+- `make fmt` — format Nix files with `nixfmt`.
+- `make bootloader` — reinstall bootloader (NixOS only).
+- `make diff-pannu`, `make diff-zima`, `make diff-poenttoe` — inspect `dix` derivation diffs against `BASE` (default `HEAD~1`) ahead of deploy.
+- `make deploy-pannu`, `make deploy-zima`, `make deploy-poenttoe` — maintainer deploys working tree to remote hosts (`make build-*` builds without switching; `make bootstrap-poenttoe` creates `kahlstrm` on a fresh VPS).
 
-### Platform-specific Commands
-- `nh darwin switch` - Switch on macOS (preferred method)
-- `nh os switch` - Switch on NixOS (preferred method)
-- `nh <darwin|os> repl` - Load configuration in Nix REPL for debugging
-- `nh search` - Search nixpkgs
-
-### Remote Deployment
-A maintainer deploys `main` from their machine using the targets below. These targets deploy the working tree.
-- `make deploy-pannu` - Deploy to pannu machine
-- `make deploy-zima` - Deploy to zima machine
-- `make deploy-poenttoe` - Deploy to poenttoe cloud VM
-- `make bootstrap-poenttoe` - Bootstrap new poenttoe VM (creates user, copies SSH keys)
-- `make build-pannu` - Build for pannu without deploying
-
-### Other Operations
-- `make fmt` - Format Nix files using nixfmt
-- `make bootloader` - Install bootloader (NixOS only)
-
-## Architecture
-
-### Core System Builder (`lib/mksystem.nix`)
-Central function that creates unified system configurations:
-- Auto-detects platform (Darwin vs NixOS) via `lib/resolve-inputs.nix`
-- Provides unified `specialArgs` to all modules
-- Assembles module stack: nix-config → packages → OS modules → home-manager → machine config
-
-**mkSystem parameters:**
-```nix
-mkSystem "machine-name" {
-  system = "aarch64-darwin";  # or x86_64-linux, aarch64-linux
-  user = "username";
-  email = "user@example.com";
-  gui = true;                 # Enable GUI packages (default: true)
-  secureBoot = false;         # Enable lanzaboote (default: false)
-  useOutOfStoreSymlink = true; # Live-edit mutable app configs like Spaceman (default: true)
-  packages = {                # Package categories to include
-    admin = true;             # System admin tools
-    dev = true;               # Development tools
-    cloud = true;             # Cloud SDKs, kubectl, helm
-    databases = true;         # Database clients
-  };
-}
-```
-
-### Configuration Structure
-- **flake.nix**: Entry point defining machine configurations
-- **machines/**: Machine-specific configurations (one file per system)
-- **modules/**: Reusable components organized by platform and function
-- **lib/**: System building utilities and input resolution
-- **config/**: Raw application configuration files (symlinked via home-manager)
-
-### Module System
-- **modules/shared.nix**: Cross-platform shared configuration
-- **modules/packages.nix**: System packages with category-based conditionals (admin, dev, cloud, databases, gui)
-- **modules/darwin/**: macOS-specific (Homebrew, system preferences, dock)
-- **modules/nixos/**: NixOS-specific system configuration
-- **modules/home-manager/**: User environment (dotfiles, shell, development tools)
-- **modules/nix-config/**: Nix daemon settings (garbage collection, caches, distributed builds)
-- **Standalone modules**: Feature modules like `gnome.nix`, `steam-machine.nix`, `headscale/` that machines can import
+## Key Patterns
 
 ### Single Rolling Channel
 All hosts follow rolling unstable (`nixpkgs-unstable-nixos` on Linux, `nixpkgs-unstable-darwin` on macOS). After updating `flake.lock`, run `make diff-poenttoe`, `make diff-zima`, or `make diff-pannu` (with optional `BASE=<ref>`) to inspect derivation diffs ahead of `make deploy-*`.
 
-## Key Patterns
-
-### Conditional Module Loading
-Uses `lib.optionals` and `lib.optionalAttrs` for:
-- Platform-specific modules (`isDarwin`, `isLinux`)
-- Feature flags (`guiEnabled`, steam machine)
-- Architecture-specific packages
-
 ### Out-of-Store Symlinks
-Mutable app configs that write back through their config file (such as Spaceman on macOS) use `useOutOfStoreSymlink`. Neovim is store-managed (`programs.neovim.plugins` + `flakeRoot + /config/nvim`).
+Mutable app configs that write back through their config file (such as Spaceman on macOS) use `useOutOfStoreSymlink`. Neovim and Hyprland are store-managed (`flakeRoot + /config/...`).
 
 ### Tools
 Write programs that this repository packages and runs, such as services, deploy runners and helpers, in Go, not Python. Use the standard library only, build them with `buildGoModule` and `vendorHash = null`, and run their unit tests with `go test` in the build (`doCheck = true`). `modules/agent-github/package.nix` and `modules/agents/environment/deploy-runner.nix` are the pattern. NixOS VM test scripts stay Python, because the test driver requires it.
 
 ### VM Tests
 Exercise production NixOS modules and IaC directly in VM tests instead of duplicating their configuration in test fixtures, and design modules so test nodes can import them cleanly (stubbing only secret inputs or external endpoints). After each state change in a NixOS test script (boot, service restart, reload), wait for the changed service to answer with one `wait_until_succeeds`, then assert with single-shot `succeed`/`fail`. Negative checks stay single-shot, and run after a positive readiness check so they cannot pass because the network is still down.
-
-### Machine Configuration Template
-New machines need:
-1. Entry in `flake.nix` outputs with `mkSystem "machine-name" { ... }`
-2. File at `machines/machine-name.nix` 
-3. For NixOS: hardware config at `machines/hardware/machine-name.nix`
-
-### Special Arguments Available in All Modules
-- `currentSystemUser`, `currentSystemEmail`: User details
-- `isDarwin`, `isLinux`: Platform detection
-- `guiEnabled`: GUI vs headless flag
-- `flakeRoot`: Path for symlink creation
-- `resolvedModules`: Pre-resolved external modules (`nixarr`, `jovian`, `mdatp`, `nixos-hardware`)

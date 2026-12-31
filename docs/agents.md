@@ -7,7 +7,7 @@ and operational decisions behind this setup, see
 ## Running agents
 
 The agents VM runs T3. The host and cluster Amp runners are retired.
-Keep their existing state on disk. A maintainer runs administrative tasks
+Keep existing host storage for recovery. A maintainer runs administrative tasks
 from their machine following [the infrastructure guide](../infra/AGENTS.md).
 
 ## The agents VM
@@ -152,5 +152,5 @@ the full stop timeout before systemd kills QEMU.
 ### Guest resources
 
 Pannu runs the agents VM with 12 vCPUs and 24 GiB of RAM. The host allows
-another 2 GiB for QEMU overhead. The 240 GiB disk budget covers the active
-guest only.
+another 2 GiB for QEMU overhead. The 300 GiB disk budget (`home` 260, `var` 8,
+`nix` 32) covers the active guest only.
