@@ -23,7 +23,6 @@ on:
       - tests/agent-*
       - tests/t3-link-cap*
       - infra/local-kubernetes/apps/agent-debug/**
-      - infra/local-kubernetes/apps/compute-runners/**
       - infra/local-kubernetes/apps/kustomization.yaml
       - .github/workflows/agents.yml
       - .github/actions/secrets-repo/**
@@ -49,7 +48,6 @@ on:
       - tests/agent-*
       - tests/t3-link-cap*
       - infra/local-kubernetes/apps/agent-debug/**
-      - infra/local-kubernetes/apps/compute-runners/**
       - infra/local-kubernetes/apps/kustomization.yaml
       - .github/workflows/agents.yml
       - .github/actions/secrets-repo/**

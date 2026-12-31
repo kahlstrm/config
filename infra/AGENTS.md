@@ -60,8 +60,7 @@ their policy applies, about two seconds after they start
 Pannu runs no infrastructure applier. A maintainer runs from merged `main` on
 their machine: `terraform` plan and apply for every layer, admin `talosctl`,
 `gcloud`, and imperative Kubernetes operations that Flux can't do (cordons,
-maintenance pods, reads of what read-only access hides). Nothing is delegated to
-the ops VM's T3.
+maintenance pods, reads of what read-only access hides).
 
 Management addresses, the routes between the sites and to the WAN, the WAN's IPv6
 client and the routers' REST and API services have `prevent_destroy`; a PR that
@@ -123,18 +122,6 @@ nix develop .#talos --command just talos run netpol-baseline
 
 Keep scenarios under `experiments/talos/scenarios/`; see the
 [lab README](experiments/talos/README.md).
-
-## T3 mobile lab
-
-Test the T3 Code Android app's connection behaviour on a headless emulator,
-built from a pinned upstream revision with optional patches (Linux with
-`/dev/kvm`):
-
-```sh
-nix develop .#t3-mobile --command just t3-mobile run blocked-resume
-```
-
-See the [lab README](experiments/t3-mobile/README.md).
 
 ## Secret Management
 

@@ -11,8 +11,7 @@ let
   obicoRevision = "49c0bc7001a3fd8d56297fc3032ba287bfe1d50b";
   obicoMlImageDigest = "sha256:bf43e7c6b7c1eece29290a24d07a66c1be173bddcba6a6ffed494e5b0cdce0e6";
   slicerImageDigests = {
-    "0.2.4.8" = "sha256:1a694a3d834619b463db195881c03c920193e1c9882bc79139785ea0b03746b7";
-    "1.2.5.1" = "sha256:2f480062f79c0a4d39d58f9e992165c625cb75a31b955bc8f088a5191c822863";
+    "1.3.2" = "sha256:c28c16d9e11e5d7c326e05f4fb30838e2d918e6a3c301feedbb321b56bcbf647";
   };
   slicerImageDigest =
     slicerImageDigests.${bambuddyVersion}

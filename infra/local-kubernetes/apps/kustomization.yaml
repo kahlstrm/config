@@ -3,7 +3,6 @@ kind: Kustomization
 resources:
   - agent-debug
   - backup
-  - compute-runners
   - docsight
   - kata-bench
   - mktxp

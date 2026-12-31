@@ -2,13 +2,9 @@
   currentSystemUser,
   pkgs,
   os-short,
-  currentSystemName,
   lib,
   ...
 }:
-let
-  isNotPannu = currentSystemName != "pannu";
-in
 {
   imports = [
     ./${os-short}.nix

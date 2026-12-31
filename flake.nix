@@ -24,13 +24,6 @@
 
     nixpkgs-unstable-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     nixpkgs-unstable-nixos.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs-bambuddy.url = "github:NixOS/nixpkgs/b6ec51384c7827a48d6d5570f008201c25d603f4";
-    bambuddy-src = {
-      url = "github:kahlstrm/bambuddy/feature/process-overrides";
-      flake = false;
-    };
-
-    nixpkgs-jdk24.url = "github:nixos/nixpkgs/0d05e707532d25996bd90d98a5eb467d1da9388f";
 
     mdatp = {
       url = "github:NitorCreations/nix-mdatp";
@@ -92,14 +85,6 @@
       # Overlays is the list of overlays we want to apply from flake inputs.
       inputOverlays = [
         inputs.agenix.overlays.default
-        (final: _: {
-          bambuddy =
-            inputs.nixpkgs-bambuddy.legacyPackages.${final.stdenv.hostPlatform.system}.bambuddy.overrideAttrs
-              {
-                version = "1.2.5.1";
-                src = inputs.bambuddy-src;
-              };
-        })
       ];
       formatterNixpkgs = {
         aarch64-darwin = inputs.nixpkgs-unstable-darwin;

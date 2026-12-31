@@ -99,13 +99,10 @@ done | yq --output-format=json '.' | jq -se '
   check(
     all($all[];
       .metadata.namespace != "amp-runner" and
+      .metadata.namespace != "compute-runners" and
       (.metadata.name | startswith("break-glass-reader") | not) and
-      all(.subjects[]?; .namespace != "amp-runner" and .name != "break-glass-reader") and
-      (.metadata.namespace != "compute-runners" or (.kind != "VirtualMachine" and .kind != "ExternalSecret")));
+      all(.subjects[]?; .namespace != "amp-runner" and .name != "break-glass-reader"));
     "Retired runners and their access must stay removed.") and
-  check(
-    ([ $all[] | select(.metadata.namespace == "compute-runners" and .kind == "PersistentVolumeClaim") | .metadata.name ] | sort) == ["klusse-w1", "klusse-w1-orbs"];
-    "Keep both existing runner disks.") and
   check(
     $sandbox_images.spec.matchConstraints.namespaceSelector == {matchLabels: {"kubernetes.io/metadata.name": "agent-sandbox"}} and
     $sandbox_images.spec.failurePolicy == "Fail" and

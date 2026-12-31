@@ -1,16 +1,14 @@
 {
   pkgs,
   lib,
-  inputs,
   currentSystemUser,
   ...
 }:
 let
-  jdk24 = inputs.nixpkgs-jdk24.legacyPackages.${pkgs.stdenv.hostPlatform.system}.zulu24;
   toolchainJdks = [
     pkgs.jdk17
     pkgs.jdk21
-    jdk24
+    pkgs.jdk25
   ];
 in
 {

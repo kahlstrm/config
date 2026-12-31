@@ -134,7 +134,7 @@ spec:
       port: 9000
       targetPort: s3
 ---
-# Only the compute runners and local pods use this endpoint.
+# Only local pods use this endpoint.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -146,9 +146,6 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: compute-runners
         - podSelector: {}
       ports:
         - protocol: TCP

@@ -20,23 +20,6 @@
         "type": "github"
       }
     },
-    "bambuddy-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1785241360,
-        "narHash": "sha256-rDNneGnnQ6NC9416Fwl31bf3RM9tElkbfeqi+d8F/8U=",
-        "owner": "kahlstrm",
-        "repo": "bambuddy",
-        "rev": "f63c1363ef7651239988b2ec38e3e2c7d19efb42",
-        "type": "github"
-      },
-      "original": {
-        "owner": "kahlstrm",
-        "ref": "feature/process-overrides",
-        "repo": "bambuddy",
-        "type": "github"
-      }
-    },
     "brew-src": {
       "flake": false,
       "locked": {
@@ -384,38 +367,6 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
-    "nixpkgs-bambuddy": {
-      "locked": {
-        "lastModified": 1785012526,
-        "narHash": "sha256-wWSrblZtSgiD2rUj5F6214Q1E2xHwKSJd3aQtVXBXHc=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "b6ec51384c7827a48d6d5570f008201c25d603f4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "b6ec51384c7827a48d6d5570f008201c25d603f4",
-        "type": "github"
-      }
-    },
-    "nixpkgs-jdk24": {
-      "locked": {
-        "lastModified": 1759492641,
-        "narHash": "sha256-S76ElfBsJT152s7843RqeMIlm/p4aMbsLoz9ec4eaTY=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "0d05e707532d25996bd90d98a5eb467d1da9388f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "0d05e707532d25996bd90d98a5eb467d1da9388f",
-        "type": "github"
-      }
-    },
     "nixpkgs-unstable-darwin": {
       "locked": {
         "lastModified": 1797493581,
@@ -473,7 +424,6 @@
     "root": {
       "inputs": {
         "agenix": "agenix",
-        "bambuddy-src": "bambuddy-src",
         "darwin-unstable": "darwin-unstable",
         "home-manager-unstable-darwin": "home-manager-unstable-darwin",
         "home-manager-unstable-nixos": "home-manager-unstable-nixos",
@@ -486,8 +436,6 @@
         "nix-index-database-nixos": "nix-index-database-nixos",
         "nixarr": "nixarr",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs-bambuddy": "nixpkgs-bambuddy",
-        "nixpkgs-jdk24": "nixpkgs-jdk24",
         "nixpkgs-unstable-darwin": "nixpkgs-unstable-darwin",
         "nixpkgs-unstable-nixos": "nixpkgs-unstable-nixos",
         "secrets": "secrets",
