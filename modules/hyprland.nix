@@ -185,42 +185,10 @@ let
   );
 in
 {
-  programs.hyprland = {
-    enable = true;
-    withUWSM = true;
-  };
+  imports = [ ./hyprland-session.nix ];
 
   # Promptless Wayland screen recording and replay buffer for noctalia/screen_recorder.
   programs.gpu-screen-recorder.enable = true;
-
-  programs.noctalia = {
-    enable = true;
-    recommendedServices.enable = true;
-    # Managed by Home Manager below so config.toml changes trigger restarts
-    # and run build-time `noctalia config validate`.
-    systemd.enable = false;
-  };
-
-  services.displayManager.noctalia-greeter = {
-    enable = true;
-    passwordlessSyncUsers = [ currentSystemUser ];
-    cursorTheme = {
-      package = pkgs.adwaita-icon-theme;
-      name = "Adwaita";
-    };
-    settings = {
-      session.default = "hyprland-uwsm";
-      user.default = currentSystemUser;
-      appearance = {
-        theme_mode = "dark";
-        hide_logo = true;
-        scheme_selector_position = "hidden";
-      };
-      pointer.accel_profile = "flat";
-      keyboard.layout = "us,fi";
-      idle.timeout = 300;
-    };
-  };
 
   # Legible VT console font for emergency/TTY use on 4K displays.
   console = {
@@ -228,8 +196,6 @@ in
     font = lib.mkDefault "${pkgs.terminus_font}/share/consolefonts/ter-v32n.psf.gz";
   };
 
-  # Keyring, SSH agent (gcr-ssh-agent follows gnome-keyring), and filesystem integration.
-  services.gnome.gnome-keyring.enable = true;
   services.gvfs.enable = true;
   services.udisks2.enable = true;
   services.avahi = {
@@ -258,14 +224,6 @@ in
     wallpaperCycle
   ];
 
-  xdg.portal.config.hyprland = {
-    default = [
-      "hyprland"
-      "gtk"
-    ];
-    "org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
-  };
-
   home-manager.users.${currentSystemUser} =
     {
       config,
@@ -273,9 +231,6 @@ in
       ...
     }:
     {
-      xdg.configFile."hypr/hyprland.lua".source = flakeRoot + /config/hypr/hyprland.lua;
-      xdg.configFile."hypr/keybinds.lua".text = hyprlandKeybinds.lua;
-
       # Point Ghostty and btop at Noctalia's generated themes declaratively so
       # Noctalia's template hooks live-reload without trying to edit read-only
       # Nix store symlinks (macOS and GNOME hosts keep the shared defaults).
@@ -296,9 +251,6 @@ in
       };
 
       programs.noctalia = {
-        enable = true;
-        systemd.enable = true;
-        checkConfig = true;
         settings = {
           shell = {
             clipboard_enabled = false;

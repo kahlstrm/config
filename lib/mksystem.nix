@@ -11,6 +11,7 @@ name:
   user,
   email,
   gui ? true,
+  desktop ? null,
   useOutOfStoreSymlink ? true,
   allowUnfree ? true,
   # https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md
@@ -40,6 +41,10 @@ let
     nixarr
     ;
   guiEnabled = gui || isDarwin;
+  desktops = {
+    gnome = ../modules/gnome.nix;
+    hyprland = ../modules/hyprland.nix;
+  };
   devEnabled = packages.dev or true;
   # The config files for this system.
   nixConfig = ../modules/nix-config;
@@ -78,6 +83,9 @@ let
     flakeRoot = flakeRootPath;
   };
 in
+assert lib.assertMsg (
+  desktop == null || (isLinux && gui && builtins.hasAttr desktop desktops)
+) "mkSystem ${name}: desktop must be null or, on Linux with gui enabled, gnome or hyprland";
 systemFunc {
   inherit system specialArgs;
   # We expose some extra arguments so that our modules can parameterize
@@ -98,15 +106,13 @@ systemFunc {
     shared
     OSConfig
     # TODO: make user config & home-manager optional
-    home-manager.home-manager
+    (import ./home-manager.nix { inherit home-manager specialArgs; })
     {
-      home-manager.useGlobalPkgs = true;
-      home-manager.useUserPackages = true;
       home-manager.users.${user} = import HMConfig;
-      home-manager.extraSpecialArgs = specialArgs;
     }
     machineConfig
   ]
+  ++ lib.optional (desktop != null) desktops.${desktop}
   ++ (lib.optionals isLinux [
     inputs.agenix.nixosModules.default
   ])

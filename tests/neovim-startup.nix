@@ -2,47 +2,15 @@
 { pkgs, inputs }:
 let
   inherit (pkgs) lib;
-  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-
-  hmInput =
-    if isDarwin then inputs.home-manager-unstable-darwin else inputs.home-manager-unstable-nixos;
-  nixIndexInput =
-    if isDarwin then inputs.nix-index-database-darwin else inputs.nix-index-database-nixos;
-
-  mkHmConfig =
-    {
-      devEnabled,
-      jvmLsp ? false,
-    }:
-    (hmInput.lib.homeManagerConfiguration {
-      inherit pkgs;
-      extraSpecialArgs = {
-        inherit isDarwin devEnabled;
-        isLinux = !isDarwin;
-        guiEnabled = true;
-        currentSystemName = "test-${if isDarwin then "darwin" else "linux"}";
-        currentSystemUser = "tester";
-        currentSystemEmail = "test@example.com";
-        personalEmail = "test@example.com";
-        nix-index-database = nixIndexInput;
-        useOutOfStoreSymlink = false;
-        flakeRoot = ../.;
-      };
-      modules = [
-        ../modules/home-manager
-        {
-          home.username = "tester";
-          home.homeDirectory = if isDarwin then "/Users/tester" else "/home/tester";
-          local.neovim.jvmLsp.enable = jvmLsp;
-        }
-      ];
-    }).config;
-
-  devHm = mkHmConfig { devEnabled = true; };
-  baseHm = mkHmConfig { devEnabled = false; };
-  jvmHm = mkHmConfig {
-    devEnabled = true;
-    jvmLsp = true;
+  evalHome = import ./fixtures/home.nix { inherit inputs; };
+  devHm = evalHome { inherit pkgs; };
+  baseHm = evalHome {
+    inherit pkgs;
+    devEnabled = false;
+  };
+  jvmHm = evalHome {
+    inherit pkgs;
+    settings.local.neovim.jvmLsp.enable = true;
   };
 
   kiuas = inputs.self.nixosConfigurations.kiuas.config;

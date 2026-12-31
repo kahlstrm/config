@@ -5,69 +5,12 @@ let
   inherit (pkgs) lib;
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
-  darwin =
-    (inputs.darwin-unstable.lib.darwinSystem {
-      system = "aarch64-darwin";
-      specialArgs = {
-        inherit inputs;
-        currentSystemUser = "test";
-        currentSystemName = "test-darwin";
-      };
-      modules = [ ../modules/darwin ];
-    }).config;
-
-  nixos =
-    (inputs.nixpkgs-unstable-nixos.lib.nixosSystem {
-      system = "x86_64-linux";
-      specialArgs = {
-        inherit inputs;
-        currentSystemUser = "test";
-        currentSystemName = "test-nixos";
-        isLinux = true;
-        guiEnabled = true;
-      };
-      modules = [
-        ../modules/nixos
-        {
-          system.stateVersion = "26.05";
-          fileSystems."/" = {
-            device = "/dev/null";
-            fsType = "ext4";
-          };
-        }
-      ];
-    }).config;
-
-  hmInput =
-    if isDarwin then inputs.home-manager-unstable-darwin else inputs.home-manager-unstable-nixos;
-  nixIndexInput =
-    if isDarwin then inputs.nix-index-database-darwin else inputs.nix-index-database-nixos;
-
-  hmConfig =
-    (hmInput.lib.homeManagerConfiguration {
-      inherit pkgs;
-      extraSpecialArgs = {
-        inherit isDarwin;
-        isLinux = !isDarwin;
-        devEnabled = true;
-        guiEnabled = true;
-        currentSystemName = "test-${if isDarwin then "darwin" else "linux"}";
-        currentSystemUser = "tester";
-        currentSystemEmail = "test@example.com";
-        personalEmail = "test@example.com";
-        nix-index-database = nixIndexInput;
-        useOutOfStoreSymlink = false;
-        flakeRoot = ../.;
-      };
-      modules = [
-        ../modules/home-manager
-        {
-          home.username = "tester";
-          home.homeDirectory = if isDarwin then "/Users/tester" else "/home/tester";
-          programs.zsh.history.path = "$ZDOTDIR/.zsh_history";
-        }
-      ];
-    }).config;
+  inherit (import ./fixtures/systems.nix { inherit inputs; }) darwin nixos;
+  evalHome = import ./fixtures/home.nix { inherit inputs; };
+  hmConfig = evalHome {
+    inherit pkgs;
+    settings.programs.zsh.history.path = "$ZDOTDIR/.zsh_history";
+  };
 
   zshrcFile = pkgs.writeText "generated-zshrc" hmConfig.home.file.".config/zsh/.zshrc".text;
   darwinBrewInit = pkgs.writeText "darwin-brew-init.zsh" darwin.programs.zsh.interactiveShellInit;

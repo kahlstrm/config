@@ -102,6 +102,13 @@
         flakeRootPath = ./.;
         personalEmail = personalEmail;
       };
+      frameWork = {
+        desktop = "hyprland";
+        system = "x86_64-linux";
+        user = "kahlstrm";
+        email = workEmail;
+        secureBoot = true;
+      };
     in
     {
       formatter = builtins.mapAttrs (
@@ -142,6 +149,14 @@
               '';
           steam-session = import ./tests/steam-session.nix { inherit pkgs; };
           system-configs = import ./tests/system-configs.nix { inherit pkgs inputs; };
+          desktop-login = import ./tests/desktop-login.nix { inherit pkgs inputs; };
+          idle-suspend = import ./tests/idle-suspend.nix {
+            inherit pkgs;
+            # Keep testing the Hyprland policy even when the laptop runs GNOME.
+            home =
+              (mkSystem "frame-work" (frameWork // { desktop = "hyprland"; }))
+              .config.home-manager.users.${frameWork.user};
+          };
           nixarr-sso = import ./tests/nixarr-sso.nix { inherit pkgs; };
           backup = import ./tests/backup.nix { inherit pkgs; };
           vpn-layer1-relay = import ./tests/vpn-layer1-relay.nix { inherit pkgs; };
@@ -233,14 +248,10 @@
         };
       };
 
-      nixosConfigurations.frame-work = mkSystem "frame-work" {
-        system = "x86_64-linux";
-        user = "kahlstrm";
-        email = workEmail;
-        secureBoot = true;
-      };
+      nixosConfigurations.frame-work = mkSystem "frame-work" frameWork;
 
       nixosConfigurations.kiuas = mkSystem "kiuas" {
+        desktop = "hyprland";
         system = "x86_64-linux";
         user = "kahlstrm";
         email = personalEmail;

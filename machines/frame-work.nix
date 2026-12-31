@@ -1,29 +1,56 @@
 {
+  config,
+  lib,
   pkgs,
   currentSystemUser,
   resolvedModules,
   ...
 }:
-let
-  gib = 1024 * 1024 * 1024;
-in
 {
   imports = [
     resolvedModules.mdatp
     resolvedModules.nixos-hardware.framework-amd-ai-300-series
     # Include the results of the hardware scan.
     ./hardware/frame-work.nix
-    ../modules/keyd.nix
-    ../modules/gnome.nix
+    ../modules/nixos/workstation.nix
     # ../modules/binbash.nix
     ../modules/fingerprint.nix
     ../modules/intune.nix
     ../modules/linux-entra-sso
   ];
 
-  nix.settings = {
-    min-free = 20 * gib;
-    max-free = 60 * gib;
+  services.displayManager.noctalia-greeter.settings.output.scale =
+    lib.mkIf config.programs.hyprland.enable 2.0;
+  home-manager.users.${currentSystemUser} = lib.mkIf config.programs.hyprland.enable {
+    programs.noctalia.settings.idle = {
+      behavior_order = lib.mkAfter [ "battery-suspend" ];
+      behavior.battery-suspend = {
+        enabled = true;
+        timeout = 900;
+        action = "command";
+        command = "${pkgs.systemd}/bin/systemctl --user start idle-suspend.service";
+      };
+    };
+
+    systemd.user.services.idle-suspend = {
+      Unit = {
+        Description = "Lock and suspend after idle on battery";
+        ConditionACPower = false;
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.noctalia}/bin/noctalia msg session lock-and-suspend";
+      };
+    };
+
+    xdg.configFile."hypr/monitors.lua".text = ''
+      hl.monitor({
+          output   = "eDP-1",
+          mode     = "2880x1920@120",
+          position = "auto",
+          scale    = 2,
+      })
+    '';
   };
 
   # Bootloader.
@@ -60,65 +87,9 @@ in
   # networking.proxy.default = "http://user:password@proxy:port/";
   # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
 
-  # Enable networking
-  networking.networkmanager.enable = true;
-
   services.tailscale.enable = true;
 
-  # Select internationalisation properties.
-  i18n.defaultLocale = "en_US.UTF-8";
-
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "fi_FI.UTF-8";
-    LC_IDENTIFICATION = "fi_FI.UTF-8";
-    LC_MEASUREMENT = "fi_FI.UTF-8";
-    LC_MONETARY = "fi_FI.UTF-8";
-    LC_NAME = "fi_FI.UTF-8";
-    LC_NUMERIC = "fi_FI.UTF-8";
-    LC_PAPER = "fi_FI.UTF-8";
-    LC_TELEPHONE = "fi_FI.UTF-8";
-    LC_TIME = "fi_FI.UTF-8";
-  };
-
-  # firmware updater
-  services.fwupd.enable = true;
-
-  # Enable CUPS to print documents.
-  services.printing.enable = true;
-
-  # Enable sound with pipewire.
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    alsa.support32Bit = true;
-    pulse.enable = true;
-    # If you want to use JACK applications, uncomment this
-    #jack.enable = true;
-
-    # use the example session manager (no others are packaged yet so this is enabled by default,
-    # no need to redefine it in your config for now)
-    #media-session.enable = true;
-  };
-  hardware.graphics.enable = true;
-
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  users.users.${currentSystemUser} = {
-    isNormalUser = true;
-    description = "Kalle Ahlstrom";
-    extraGroups = [
-      "networkmanager"
-      "wheel"
-    ];
-    packages = with pkgs; [
-      telegram-desktop
-      signal-desktop
-      discord
-      google-chrome
-      btop-rocm
-      #  thunderbird
-    ];
-  };
+  users.users.${currentSystemUser}.packages = with pkgs; [ btop-rocm ];
   services.mdatp.enable = true;
 
   environment.systemPackages = with pkgs; [
@@ -137,10 +108,6 @@ in
     ))
     (pkgs.callPackage ../pkgs/amp-desktop.nix { })
   ];
-  services.netbird.enable = true;
-
-  # Install firefox.
-  programs.firefox.enable = true;
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.

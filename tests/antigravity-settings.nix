@@ -5,67 +5,14 @@ let
   mkScript = import ../lib/antigravity-settings.nix;
   jq = lib.getExe pkgs.jq;
 
-  evalHome =
-    {
-      hmInput,
-      pkgsInput,
-      nixIndexInput,
-      system,
-      username,
-      homeDirectory,
-      isDarwin,
-      guiEnabled,
-      devEnabled,
-    }:
-    let
-      hmPkgs = pkgsInput.legacyPackages.${system};
-    in
-    (hmInput.lib.homeManagerConfiguration {
-      pkgs = hmPkgs;
-      extraSpecialArgs = {
-        inherit
-          devEnabled
-          guiEnabled
-          isDarwin
-          ;
-        isLinux = !isDarwin;
-        currentSystemName = "test-${if isDarwin then "darwin" else "linux"}";
-        currentSystemUser = username;
-        currentSystemEmail = "test@example.com";
-        personalEmail = "test@example.com";
-        nix-index-database = nixIndexInput;
-        useOutOfStoreSymlink = false;
-        flakeRoot = ../.;
-      };
-      modules = [
-        ../modules/home-manager
-        {
-          home.username = username;
-          home.homeDirectory = homeDirectory;
-        }
-      ];
-    }).config;
-
+  evalHome = import ./fixtures/home.nix { inherit inputs; };
   darwinHome = evalHome {
-    hmInput = inputs.home-manager-unstable-darwin;
-    pkgsInput = inputs.nixpkgs-unstable-darwin;
-    nixIndexInput = inputs.nix-index-database-darwin;
-    system = "aarch64-darwin";
+    pkgs = inputs.nixpkgs-unstable-darwin.legacyPackages.aarch64-darwin;
     username = "kahlstrm";
-    homeDirectory = "/Users/kahlstrm";
-    isDarwin = true;
-    guiEnabled = true;
-    devEnabled = true;
   };
-
   linuxHeadlessHome = evalHome {
-    hmInput = inputs.home-manager-unstable-nixos;
-    pkgsInput = inputs.nixpkgs-unstable-nixos;
-    nixIndexInput = inputs.nix-index-database-nixos;
-    system = "x86_64-linux";
+    pkgs = inputs.nixpkgs-unstable-nixos.legacyPackages.x86_64-linux;
     username = "kahlstrm";
-    homeDirectory = "/home/kahlstrm";
-    isDarwin = false;
     guiEnabled = false;
     devEnabled = false;
   };

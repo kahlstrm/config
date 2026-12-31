@@ -13,7 +13,9 @@ on:
       - pkgs/t3code*
       - pkgs/t3code*/**
       - pkgs/zsh-custom/**
+      - tests/fixtures/*.nix
       - tests/neovim-startup.nix
+      - tests/idle-suspend.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
       - tools/screensaver/**
@@ -33,7 +35,9 @@ on:
       - pkgs/t3code*
       - pkgs/t3code*/**
       - pkgs/zsh-custom/**
+      - tests/fixtures/*.nix
       - tests/neovim-startup.nix
+      - tests/idle-suspend.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
       - tools/screensaver/**
@@ -65,8 +69,12 @@ jobs:
           purge-prefixes: nix-daemon-t3code-${{ runner.os }}-${{ runner.arch }}-
           purge-created: 0
           purge-primary-key: never
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
       - name: Check non-agent system configs
         run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.screensaver .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
+      - name: Check battery and AC idle behavior
+        run: nix build .#checks.x86_64-linux.idle-suspend --no-link -L
       - name: Keep T3 Code's build in the saved cache
         if: github.event_name == 'push'
         run: |

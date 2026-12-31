@@ -2,37 +2,7 @@
 { pkgs, inputs }:
 let
   inherit (pkgs) lib;
-  darwin =
-    (inputs.darwin-unstable.lib.darwinSystem {
-      system = "aarch64-darwin";
-      specialArgs = {
-        inherit inputs;
-        currentSystemUser = "test";
-        currentSystemName = "test-darwin";
-      };
-      modules = [ ../modules/darwin ];
-    }).config;
-  nixos =
-    (inputs.nixpkgs-unstable-nixos.lib.nixosSystem {
-      system = "x86_64-linux";
-      specialArgs = {
-        inherit inputs;
-        currentSystemUser = "test";
-        currentSystemName = "test-nixos";
-        isLinux = true;
-        guiEnabled = true;
-      };
-      modules = [
-        ../modules/nixos
-        {
-          system.stateVersion = "26.05";
-          fileSystems."/" = {
-            device = "/dev/null";
-            fsType = "ext4";
-          };
-        }
-      ];
-    }).config;
+  inherit (import ./fixtures/systems.nix { inherit inputs; }) darwin nixos;
   t3code = pkgs.callPackage ../pkgs/t3code.nix { };
   t3Server = pkgs.callPackage ../pkgs/t3code-server {
     t3code-unwrapped = t3code.unwrapped;
@@ -75,8 +45,12 @@ assert !nixos.documentation.doc.enable;
 assert !nixos.documentation.info.enable;
 assert nixos.documentation.man.enable;
 assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
-assert lib.any (lib.hasInfix "-X main.defaultTTFX=/nix/store/") kiuasScreensaver.ldflags;
-assert lib.any (lib.hasInfix "-X main.defaultBanner=/nix/store/") kiuasScreensaver.ldflags;
+assert
+  kiuas.programs.hyprland.enable
+  -> (
+    lib.any (lib.hasInfix "-X main.defaultTTFX=/nix/store/") kiuasScreensaver.ldflags
+    && lib.any (lib.hasInfix "-X main.defaultBanner=/nix/store/") kiuasScreensaver.ldflags
+  );
 assert !macPersonal.home-manager.users.kalski.manual.manpages.enable;
 # Darwin hosts must build agenix from their own Darwin pkgs, not inputs.agenix's NixOS nixpkgs.
 assert macPersonalSystem.pkgs ? agenix;
