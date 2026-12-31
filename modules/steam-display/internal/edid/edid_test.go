@@ -27,6 +27,7 @@ func TestBuildValidModes(t *testing.T) {
 		{name: "4k240-hdr", spec: Spec{Width: 3840, Height: 2160, FPS: 240, HDR: true}},
 		{name: "macbook-16-10-hdr", spec: Spec{Width: 3024, Height: 1964, FPS: 120, HDR: true}},
 		{name: "ultrawide-gt-4095", spec: Spec{Width: 5120, Height: 1440, FPS: 120, HDR: false}},
+		{name: "ultrawide-sub60", spec: Spec{Width: 5120, Height: 1440, FPS: 30, HDR: false}},
 	}
 
 	seenNames := map[string]Spec{}
@@ -69,6 +70,15 @@ func TestBuildValidModes(t *testing.T) {
 			}
 			if tc.spec.Width > 4095 && dtdWidth == tc.spec.Width&0xFFF {
 				t.Errorf("base DTD width %d looks truncated from %d", dtdWidth, tc.spec.Width)
+			}
+			// Base fallback DTD must never exceed requested FPS (otherwise a 60 Hz fallback
+			// outranks sub-60 Hz DisplayID modes in Gamescope's >=60 Hz mode comparator).
+			dtdHBlank := int(dtd[3]) | (int(dtd[4]&0x0F) << 8)
+			dtdHeight := int(dtd[5]) | (int(dtd[7]>>4) << 8)
+			dtdVBlank := int(dtd[6]) | (int(dtd[7]&0x0F) << 8)
+			dtdRefresh := float64(dtdClk10kHz*10000) / float64((dtdWidth+dtdHBlank)*(dtdHeight+dtdVBlank))
+			if dtdRefresh > float64(tc.spec.FPS)+0.5 {
+				t.Errorf("base DTD refresh %.2f Hz exceeds requested %d FPS", dtdRefresh, tc.spec.FPS)
 			}
 
 			// Product name must be unique across modes so Gamescope does not collide saved modes.

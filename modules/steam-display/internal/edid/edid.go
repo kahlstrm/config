@@ -90,9 +90,13 @@ func encodeDTD(t timing, mmw, mmh int) []byte {
 }
 
 func baseTiming(s Spec) timing {
+	fallbackFPS := 60
+	if s.FPS < fallbackFPS {
+		fallbackFPS = s.FPS
+	}
 	// EDID 1.4 DTD active dimensions are 12-bit (max 4095) and clock is 16-bit (max 655.35 MHz).
 	if s.Width > 4095 || s.Height > 4095 {
-		return rb2(1920, 1080, 60)
+		return rb2(1920, 1080, fallbackFPS)
 	}
 	base := rb2(s.Width, s.Height, s.FPS)
 	for r := s.FPS; r > MinFPS && (base.khz > 655350 || base.vfp > 63 || base.vsw > 63); {
@@ -100,7 +104,7 @@ func baseTiming(s Spec) timing {
 		base = rb2(s.Width, s.Height, r)
 	}
 	if base.khz > 655350 || base.vfp > 63 || base.vsw > 63 {
-		return rb2(1920, 1080, 60)
+		return rb2(1920, 1080, fallbackFPS)
 	}
 	return base
 }
