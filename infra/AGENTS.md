@@ -45,33 +45,34 @@ changes, including temporary resources and experiments.
 
 ## Applying Changes
 
-Frictionless first, guardrails second: when told to ship, an agent merges its own
-PR once automated review and CI pass, without waiting for a person's
-approval. Before adding a guardrail or an approval prompt, test it against
+Frictionless first, guardrails second: follow
+[the repo shipping rule](../AGENTS.md#shipping) — keep changes local until
+asked to ship, then prove them and push directly to `main` without waiting for
+PR approval. Before adding a guardrail or an approval prompt, test it against
 [the agents design doc](../docs/design/agents.md).
 
-Agents open PRs and verify results through Git and read-only access: `kubectl`
+Agents ship to `main` and verify results through Git and read-only access: `kubectl`
 on the agents VM, which also has read-only `talosctl` (Talos `os:reader`). The agents
 VM may also delete or evict pods so their controllers recreate them, and run test
 pods in the `agent-sandbox` namespace, which reach only the pod network once
 their policy applies, about two seconds after they start
 ([kubernetes design](../docs/design/kubernetes.md)).
 
-Pannu runs no infrastructure applier. A maintainer runs from merged `main` on
+Pannu runs no infrastructure applier. A maintainer runs from `main` on
 their machine: `terraform` plan and apply for every layer, admin `talosctl`,
 `gcloud`, and imperative Kubernetes operations that Flux can't do (cordons,
 maintenance pods, reads of what read-only access hides).
 
 Management addresses, the routes between the sites and to the WAN, the WAN's IPv6
-client and the routers' REST and API services have `prevent_destroy`; a PR that
-removes one lifts it in the same PR. A maintainer edits Secret Manager secrets
+client and the routers' REST and API services have `prevent_destroy`; a change
+that removes one lifts it in the same change. A maintainer edits Secret Manager secrets
 with `just edit` on their machine; `local-kubernetes` holds `sops_age_key`. That
 path is temporary: each layer drops it when it moves to the private secrets
 repository
 ([secrets design](../docs/design/secrets.md)).
 
-A PR that needs an apply sends its rollout to the requesting thread, not the PR
-description: the layers in order, what each plan should show, and the checks
+A change that needs an apply sends its rollout to the requesting thread, not the
+commit message: the layers in order, what each plan should show, and the checks
 afterwards. An apply handed to a maintainer names the requesting thread's URL,
 where the result is reported. When applying:
 
@@ -218,5 +219,5 @@ Bootstrap script changes regenerate `bootstrap/generated/*.rsc` - review with `g
 - Follow existing hostname patterns (e.g., `kuberack-rb5009`, `c1.k8s.kalski.xyz`)
 - Commits: short imperative summaries, lowercase (e.g., "add dhcp static lease for pannu")
 - Design docs: record and update architectural and operational decisions in
-  [`../docs/design/`](../docs/design/README.md) in the same PR; do not add
+  [`../docs/design/`](../docs/design/README.md) in the same change; do not add
   dated ADRs or tuck decisions into `README.md` files.

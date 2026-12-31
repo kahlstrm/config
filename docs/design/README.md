@@ -13,7 +13,7 @@ One living document per scope, stating the decisions that apply **now** and why.
 1. **Title and short summary:** what the scope covers.
 2. **`## Decisions`:** one bullet per decision with a **bold topic**, the decision, and why.
 
-Start a new scope doc only when a decision fits none of the existing ones. Update the relevant scope doc (and [glossary.md](glossary.md) when introducing or renaming a term) in the same PR that changes how a scope works.
+Start a new scope doc only when a decision fits none of the existing ones. Update the relevant scope doc (and [glossary.md](glossary.md) when introducing or renaming a term) in the same change that alters how a scope works.
 
 ## Scopes
 

@@ -2,33 +2,30 @@
 
 This file provides guidance to coding agents working in this repository.
 
-## PR communication
+## Shipping
 
-This is a personal repository. An authorized coding task includes creating and
-updating PR titles and descriptions for that work without separate text approval.
-Keep them concise, factual and within the requested scope.
+Keep changes local until the user asks to ship, push, or land them (for example
+`"ship it"`). When shipping, push all changes directly to `main` and prove they
+work — no pull requests unless the user asks for one.
 
-This overrides the global PR text approval requirement for this repository.
-Other external messages retain their existing authorization requirements.
+1. **Prove before pushing:** Verify locally with `prove-it` (direct evidence
+   from builds, tests, VM/lab checks, or live runs, plus its risk-gated
+   counter-review; use `3-way` for high-risk or complex changes when stronger
+   cross-family verification is warranted). Do not push on a `Not yet` verdict.
+2. **Push to `main`:** Rebase onto `origin/main` and push directly to `main`
+   (never force-push `main`).
+3. **Prove after pushing:** Watch all matching `push` workflows in
+   `.github/workflows/` until green (one background `gh run watch`, never
+   polling loops), and verify the live or deployed result where reachable. For
+   changes that require a maintainer apply or remote deploy (`make deploy-*`,
+   `terraform apply`, admin `talosctl`), report the exact apply and verification
+   steps in the requesting thread.
 
-## Landing changes
-
-Changes reach `main` through a pull request that the agent squash-merges itself
-once automated review and CI pass; never push directly to `main` unless the user
-asks. If automated review cannot run or ends stuck, open the PR anyway, say why
-in its description, and leave it unmerged for the user.
-
-## When remote CI cannot run
-
-If GitHub Actions cannot run at all, for example because GitHub is down or the
-account's billing blocks jobs, run the checks locally instead and proceed without
-remote CI. For each workflow in `.github/workflows/` whose `pull_request` paths
-the change touches, run the steps a pull request would run, with the same
-commands and working directories, and fix every failure. Skip jobs that only run
-outside pull requests, such as publishing. Record in the PR
-description that remote CI was unavailable, why, and which checks passed locally.
-This replaces the remote checks only when CI is inherently broken; a job that
-runs and fails is still a failure to fix.
+If GitHub Actions cannot run at all (outage or billing block), run the matching
+workflow steps from `.github/workflows/` locally instead, fix any failure, and
+report what ran. If the user asks for a PR, writing and updating its title and
+description is included without separate text approval (overriding the global
+PR text approval rule).
 
 ## Public and private documentation
 
@@ -43,7 +40,7 @@ needs; everything else goes to private notes that a maintainer keeps.
   reviews and incident write-ups; private repositories' internals; and exact
   operational commands against internal addresses. Runbooks use placeholders
   such as `NODE_IP`.
-- **PRs and commit messages:** one or two lines on what changes. No IP
+- **Commit messages (and any PRs):** one or two lines on what changes. No IP
   addresses, design rationale or rollout commands; send rollout steps to the
   requesting thread instead. In-file comments about private systems are one
   short pointer line.
@@ -61,7 +58,7 @@ Architectural and operational decisions live as living scope docs in
 [`docs/design/glossary.md`](docs/design/glossary.md)). Before changing how a
 scope works, read its doc. When a change alters a decision—including an
 operational rule an agent might otherwise revert—update the scope doc in place
-(and `glossary.md` if terms change) in the same PR. Do not add dated or
+(and `glossary.md` if terms change) in the same change. Do not add dated or
 numbered ADRs, and do not tuck decisions into `README.md` files.
 
 ## Infrastructure
@@ -88,7 +85,7 @@ from `~/config`. GitHub Actions workflows for both areas live at the root in
 - `nh search` - Search nixpkgs
 
 ### Remote Deployment
-A maintainer deploys merged `main` from their machine using the targets below. These targets deploy the working tree.
+A maintainer deploys `main` from their machine using the targets below. These targets deploy the working tree.
 - `make deploy-pannu` - Deploy to pannu machine
 - `make deploy-zima` - Deploy to zima machine
 - `make deploy-poenttoe` - Deploy to poenttoe cloud VM
