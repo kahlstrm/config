@@ -70,7 +70,7 @@ in
 
   xdg.configFile = {
     "opencode/AGENTS.md".source = configPath + /agents/instructions.md;
-    "ghostty/config".source = configPath + /ghostty/config;
+    "ghostty/config".source = lib.mkDefault (configPath + /ghostty/config);
   }
   // (lib.optionalAttrs isDarwin {
     "linearmouse".source = configPath + /linearmouse;

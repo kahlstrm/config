@@ -1,5 +1,11 @@
 -- Hyprland 0.57+ Lua configuration, mirrored to Spaceman on macOS.
 
+-- Hyprland resolves symlinks before setting package.path, so explicitly include
+-- ~/.config/hypr/ for sibling modules (monitors.lua, noctalia.lua) when this file lives in /nix/store.
+local xdgConfig = os.getenv("XDG_CONFIG_HOME")
+local hyprDir = ((xdgConfig and xdgConfig ~= "") and xdgConfig or (os.getenv("HOME") .. "/.config")) .. "/hypr"
+package.path = hyprDir .. "/?.lua;" .. package.path
+
 -- Fallback for any additional or hotplugged displays.
 hl.monitor({
     output   = "",
@@ -77,6 +83,15 @@ hl.config({
         disable_hyprland_logo      = true,
     },
 })
+
+-- Apply Noctalia-generated border colors when present (~/.config/hypr/noctalia.lua).
+-- Keeping literal require("noctalia") prevents Noctalia's apply hook from appending to this file.
+local ok, noctaliaTheme = pcall(function()
+    return require("noctalia")
+end)
+if ok and noctaliaTheme and noctaliaTheme.apply_theme then
+    noctaliaTheme.apply_theme()
+end
 
 -- Snappy animations (Omarchy-style: ~20% faster windows, instant workspaces).
 hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
@@ -189,6 +204,11 @@ hl.bind(mod .. " + Q",            hl.dsp.window.close())
 hl.bind(mod .. " + Space",        hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
 hl.bind(mod .. " + CTRL + Space", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 hl.bind(mod .. " + S",            hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))
+hl.bind(mod .. " + W",            hl.dsp.exec_cmd(ipc .. "panel-toggle wallpaper"))
+hl.bind(mod .. " + SHIFT + W",    hl.dsp.exec_cmd(ipc .. "panel-toggle noctalia/wallhaven:browser"))
+hl.bind(mod .. " + SHIFT + R",    hl.dsp.exec_cmd(ipc .. "plugin noctalia/screen_recorder:service all toggle"))
+hl.bind(mod .. " + T",            hl.dsp.exec_cmd(ipc .. "panel-toggle noctalia/timer:panel"))
+hl.bind(mod .. " + C",            hl.dsp.exec_cmd(ipc .. "panel-toggle noctalia/world_clock:panel"))
 hl.bind(mod .. " + comma",        hl.dsp.exec_cmd(ipc .. "settings-toggle"))
 hl.bind(mod .. " + CTRL + L",     hl.dsp.exec_cmd(ipc .. "session lock"))
 hl.bind("Print",                  hl.dsp.exec_cmd(ipc .. "screenshot-region"))
