@@ -57,10 +57,6 @@ in
       hostname = "sunshine.p.kalski.xyz";
       acmeHost = "p.kalski.xyz";
     })
-    (import ../modules/lact.nix {
-      hasAmdGPU = true;
-      adminUser = "steam-machine";
-    })
   ];
 
   # Use the systemd-boot EFI boot loader.
