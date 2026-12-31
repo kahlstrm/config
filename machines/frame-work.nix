@@ -126,6 +126,16 @@ in
     rocmPackages.rocm-smi
     winbox4
     azure-cli
+    (amp-cli.overrideAttrs (
+      finalAttrs: _: {
+        version = "0.0.1798704040-gbe0e13";
+        src = pkgs.fetchurl {
+          url = "https://static.ampcode.com/cli/${finalAttrs.version}/amp-linux-x64-baseline.gz";
+          hash = "sha256-E1AHiGCfCE3rqrBxNIgLQObk33padS4G6TjNZ2x0jcY=";
+        };
+      }
+    ))
+    (pkgs.callPackage ../pkgs/amp-desktop.nix { })
   ];
   services.netbird.enable = true;
 
