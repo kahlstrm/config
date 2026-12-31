@@ -134,7 +134,6 @@ in
     isNormalUser = true;
     description = "Kalle Ahlstrom";
     extraGroups = [
-      "docker"
       "networkmanager"
       "wheel"
     ];

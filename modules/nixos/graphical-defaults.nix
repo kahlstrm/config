@@ -2,6 +2,8 @@
 lib.mkIf guiEnabled {
   hardware.graphics.enable = true;
 
+  # Use the prebuilt archive while keeping regional preferences independent.
+  i18n.extraLocales = "all";
   i18n.extraLocaleSettings = {
     LC_ADDRESS = "fi_FI.UTF-8";
     LC_IDENTIFICATION = "fi_FI.UTF-8";

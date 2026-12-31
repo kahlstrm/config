@@ -86,7 +86,6 @@ let
     openssl
     dust
     dive
-    ffmpeg
   ];
 
   adminLinuxPackages = with pkgs; [
@@ -185,6 +184,7 @@ in
     corePackages
     # Admin - system administration tools
     ++ lib.optionals cfg.admin adminPackages
+    ++ lib.optional cfg.dev pkgs.ffmpeg
     ++ lib.optionals (cfg.admin && isLinux) adminLinuxPackages
     # Dev - development tools
     ++ lib.optionals cfg.dev devPackages
@@ -203,10 +203,12 @@ in
     ++ lib.optionals (currentSystem == "x86_64-linux") linuxAmd64Packages;
 
   # workaround to allow global npm package installs
-  environment.etc.npmrc.text = ''
-    prefix = ''${HOME}/.npm
-  '';
-  environment.variables.NPM_CONFIG_GLOBALCONFIG = "/etc/npmrc";
+  environment.etc = lib.optionalAttrs cfg.dev {
+    npmrc.text = ''
+      prefix = ''${HOME}/.npm
+    '';
+  };
+  environment.variables.NPM_CONFIG_GLOBALCONFIG = lib.mkIf cfg.dev "/etc/npmrc";
 
   environment.variables.EDITOR = "vim";
   environment.variables.TENV_AUTO_INSTALL = "true";

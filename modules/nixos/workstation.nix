@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   currentSystemUser,
@@ -33,13 +34,14 @@ in
   services.netbird.enable = true;
   services.fwupd.enable = true;
   services.printing.enable = true;
+  virtualisation.docker.enable = true;
 
   # Sound with PipeWire.
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
     alsa.enable = true;
-    alsa.support32Bit = true;
+    alsa.support32Bit = config.hardware.graphics.enable32Bit;
     pulse.enable = true;
   };
 }

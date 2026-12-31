@@ -208,6 +208,7 @@
         user = "kahlstrm";
         email = personalEmail;
         gui = false;
+        packages.cloud = false;
         useOutOfStoreSymlink = false;
       };
 

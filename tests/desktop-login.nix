@@ -42,7 +42,8 @@ pkgs.testers.runNixOSTest {
 
     user = "runuser -u alice -- env XDG_RUNTIME_DIR=/run/user/1000 "
     machine.wait_until_succeeds(user + "systemctl --user is-active noctalia.service", timeout=35)
-    machine.succeed("journalctl -b -u greetd --grep='unlocked keyring' --quiet")
+    # PAM can log under the newly opened session instead of greetd.service.
+    machine.succeed("journalctl -b --grep='[g]kr-pam: .*unlocked keyring' --quiet")
     # An application must be able to use the keyring without another prompt.
     machine.succeed("echo sample | " + user + "timeout 10 secret-tool store --label=probe fixture bench")
     assert machine.succeed(user + "timeout 10 secret-tool lookup fixture bench").strip() == "sample"

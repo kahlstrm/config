@@ -19,6 +19,9 @@
     ../modules/linux-entra-sso
   ];
 
+  # Override the AMD hardware module's 32-bit graphics default.
+  hardware.graphics.enable32Bit = false;
+
   services.displayManager.noctalia-greeter.settings.output.scale =
     lib.mkIf config.programs.hyprland.enable 2.0;
   home-manager.users.${currentSystemUser} = lib.mkIf config.programs.hyprland.enable {

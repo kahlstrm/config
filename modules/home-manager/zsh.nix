@@ -8,7 +8,7 @@
   flakeRoot,
   pkgs,
   ...
-}:
+}@args:
 let
   omz = "${pkgs.oh-my-zsh}/share/oh-my-zsh";
   zsh-custom = import (flakeRoot + /pkgs/zsh-custom) { inherit pkgs; };
@@ -89,7 +89,6 @@ in
       dotfiles = "git --git-dir ${nixosConfigLocation}/.git --work-tree ${nixosConfigLocation}";
       aliasrg = "alias | rg";
       pollama = "OLLAMA_HOST=https://ollama.p.kalski.xyz ollama";
-      nix-ld-enable = "export LD_LIBRARY_PATH=$NIX_LD_LIBRARY_PATH";
       claudec = "claude --continue";
       clauder = "claude --resume";
       claudew = "claude --worktree";
@@ -97,6 +96,9 @@ in
       geminic = "gemini resume latest";
       geminir = "gemini resume";
       oc = "opencode";
+    }
+    // lib.optionalAttrs (args.osConfig.programs.nix-ld.enable or false) {
+      nix-ld-enable = "export LD_LIBRARY_PATH=$NIX_LD_LIBRARY_PATH";
     }
     // lib.optionalAttrs (isLinux && guiEnabled) {
       pbcopy = "wl-copy";

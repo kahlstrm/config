@@ -146,6 +146,7 @@ in
     min-free = 20 * 1024 * 1024 * 1024;
     max-free = 60 * 1024 * 1024 * 1024;
   };
+  virtualisation.docker.enable = true;
   systemd.services.docker-image-prune = {
     description = "Prune dangling Docker images created over 30 days ago";
     requires = [ "docker.service" ];

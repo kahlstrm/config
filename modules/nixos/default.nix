@@ -1,8 +1,11 @@
 {
+  config,
+  lib,
   pkgs,
   currentSystemUser,
   currentSystemName,
   isLinux,
+  devEnabled,
   guiEnabled,
   ...
 }:
@@ -16,17 +19,14 @@
   # Add ~/.local/bin to PATH
   environment.localBinInPath = true;
   programs.firefox.enable = isLinux && guiEnabled;
-  programs.npm.enable = true;
+  programs.npm.enable = lib.mkDefault devEnabled;
 
   networking.hostName = currentSystemName;
 
   users.users.${currentSystemUser} = {
     isNormalUser = true;
     home = "/home/${currentSystemUser}";
-    extraGroups = [
-      "docker"
-      "wheel"
-    ];
+    extraGroups = lib.optional config.virtualisation.docker.enable "docker" ++ [ "wheel" ];
     openssh.authorizedKeys.keys = (import ../../lib/ssh-keys.nix).administrators;
     shell = pkgs.zsh;
   };
@@ -41,6 +41,4 @@
     enableGlobalCompInit = false;
     promptInit = "";
   };
-  programs.nix-ld.enable = true;
-  virtualisation.docker.enable = true;
 }
