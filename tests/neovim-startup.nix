@@ -46,8 +46,6 @@ let
   };
 
   kiuas = inputs.self.nixosConfigurations.kiuas.config;
-  poenttoe = inputs.self.nixosConfigurations.poenttoe.config;
-  zima = inputs.self.nixosConfigurations.zima.config;
   macWork = inputs.self.darwinConfigurations.mac-work.config;
   macPersonal = inputs.self.darwinConfigurations.mac-personal.config;
 
@@ -73,8 +71,6 @@ assert hasPkgName "nixd" devHm.programs.neovim.extraPackages;
 assert !(hasPkgName "jdt-language-server" devHm.programs.neovim.extraPackages);
 assert hasPkgName "jdt-language-server" jvmHm.programs.neovim.extraPackages;
 assert hasPkgName "kotlin-language-server" jvmHm.programs.neovim.extraPackages;
-assert poenttoe.home-manager.users.kahlstrm.programs.neovim.enable;
-assert zima.home-manager.users.kahlstrm.programs.neovim.enable;
 assert macWork.home-manager.users.kahlstrm.local.neovim.jvmLsp.enable;
 assert !macPersonal.home-manager.users.kalski.local.neovim.jvmLsp.enable;
 assert !kiuas.home-manager.users.kahlstrm.local.neovim.jvmLsp.enable;
