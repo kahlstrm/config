@@ -44,6 +44,9 @@ let
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
   kiuasSystem = inputs.self.nixosConfigurations.kiuas;
   kiuas = kiuasSystem.config;
+  kiuasScreensaver = lib.findFirst (
+    p: (p.pname or "") == "screensaver"
+  ) (throw "kiuas installs no screensaver package") kiuas.environment.systemPackages;
   macPersonalSystem = inputs.self.darwinConfigurations.mac-personal;
   macPersonal = macPersonalSystem.config;
   macPersonalAgenix = lib.findFirst (
@@ -72,6 +75,8 @@ assert !nixos.documentation.doc.enable;
 assert !nixos.documentation.info.enable;
 assert nixos.documentation.man.enable;
 assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
+assert lib.any (lib.hasInfix "-X main.defaultTTFX=/nix/store/") kiuasScreensaver.ldflags;
+assert lib.any (lib.hasInfix "-X main.defaultBanner=/nix/store/") kiuasScreensaver.ldflags;
 assert !macPersonal.home-manager.users.kalski.manual.manpages.enable;
 # Darwin hosts must build agenix from their own Darwin pkgs, not inputs.agenix's NixOS nixpkgs.
 assert macPersonalSystem.pkgs ? agenix;

@@ -166,6 +166,15 @@ hl.window_rule({
     float = true,
 })
 
+hl.window_rule({
+    name        = "screensaver",
+    match       = { class = "^local\\.screensaver$" },
+    fullscreen  = true,
+    border_size = 0,
+    rounding    = 0,
+    no_anim     = true,
+})
+
 -- Keybindings generated from modules/hyprland-keybinds.nix (~/.config/hypr/keybinds.lua)
 -- so Hyprland bindings and Noctalia's `/keys` launcher guide share one source of truth.
 require("keybinds")

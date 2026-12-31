@@ -16,6 +16,7 @@ on:
       - tests/neovim-startup.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
+      - tools/screensaver/**
       - tools/wallpaper-cycle/**
       - .github/workflows/system-configs.yml
   push:
@@ -35,6 +36,7 @@ on:
       - tests/neovim-startup.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
+      - tools/screensaver/**
       - tools/wallpaper-cycle/**
       - .github/workflows/system-configs.yml
 permissions:
@@ -64,7 +66,7 @@ jobs:
           purge-created: 0
           purge-primary-key: never
       - name: Check non-agent system configs
-        run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
+        run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.screensaver .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
       - name: Keep T3 Code's build in the saved cache
         if: github.event_name == 'push'
         run: |

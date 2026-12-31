@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   currentSystemUser,
@@ -28,6 +29,33 @@ let
   );
 
   wallpaperCycle = pkgs.callPackage ../tools/wallpaper-cycle/package.nix { };
+
+  # Omarchy's Rust port of terminaltexteffects (LTO disabled for ~14s build).
+  ttfx = pkgs.rustPlatform.buildRustPackage rec {
+    pname = "ttfx";
+    version = "0.5.1";
+    src = pkgs.fetchFromGitHub {
+      owner = "omacom";
+      repo = "ttfx";
+      rev = "v${version}";
+      hash = "sha256-/cECljrthspJsg6fgWMm4QIv8V3FJLuP/pbZoRKFVAc=";
+    };
+    cargoHash = "sha256-xSv2a0Q1biE20cOHkSOADxFfRNYKH/1MNCA03hQX9pE=";
+    CARGO_PROFILE_RELEASE_LTO = "false";
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
+    doCheck = false;
+  };
+
+  screensaverBanner = pkgs.runCommand "screensaver-banner.txt" { } ''
+    ${pkgs.toilet}/bin/toilet -f mono12 ${lib.escapeShellArg (lib.toUpper config.networking.hostName)} \
+      | awk 'NF { found=1 } found { lines[n++]=$0; last=NF ? n : last } END { for (i=0; i<last; i++) print lines[i] }' \
+      > "$out"
+  '';
+
+  screensaver = pkgs.callPackage ../tools/screensaver/package.nix {
+    ttfxBin = "${ttfx}/bin/ttfx";
+    bannerFile = "${screensaverBanner}";
+  };
 
   hyprlandKeybinds = import ./hyprland-keybinds.nix { inherit lib; };
   noctaliaKeybindsGuide = pkgs.writeText "noctalia-keybinds" hyprlandKeybinds.guide;
@@ -226,6 +254,7 @@ in
         "fin"
       ];
     })
+    screensaver
     wallpaperCycle
   ];
 
@@ -309,7 +338,10 @@ in
           };
           # Noctalia writes ~/.config/hypr/noctalia.lua atomically (replacing its inode),
           # so reload Hyprland explicitly after palette renders to update border colors.
-          hooks.colors_changed = [ "hyprctl reload" ];
+          hooks = {
+            colors_changed = [ "hyprctl reload" ];
+            session_locked = [ "systemd-cat -t screensaver screensaver stop" ];
+          };
           wallpaper = {
             directory = "${config.xdg.dataHome}/wallpapers";
             transition_duration = 500;
@@ -376,17 +408,31 @@ in
             transition = [ ];
             transition_duration = 0;
           };
-          idle.behavior = {
-            lock = {
-              enabled = true;
-              timeout = 300;
-              action = "lock";
-            };
-            "screen-off" = {
-              enabled = true;
-              timeout = 330;
-              locked_timeout = 30;
-              action = "screen_off";
+          idle = {
+            behavior_order = [
+              "screensaver"
+              "lock"
+              "screen-off"
+            ];
+            behavior = {
+              screensaver = {
+                enabled = true;
+                timeout = 180;
+                action = "command";
+                command = "systemd-cat -t screensaver screensaver start";
+                resume_command = "systemd-cat -t screensaver screensaver stop";
+              };
+              lock = {
+                enabled = true;
+                timeout = 300;
+                action = "lock";
+              };
+              "screen-off" = {
+                enabled = true;
+                timeout = 330;
+                locked_timeout = 30;
+                action = "screen_off";
+              };
             };
           };
         };
