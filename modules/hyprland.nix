@@ -29,6 +29,9 @@ let
 
   wallpaperCycle = pkgs.callPackage ../tools/wallpaper-cycle/package.nix { };
 
+  hyprlandKeybinds = import ./hyprland-keybinds.nix { inherit lib; };
+  noctaliaKeybindsGuide = pkgs.writeText "noctalia-keybinds" hyprlandKeybinds.guide;
+
   # Curated Omarchy wallpapers grouped by Noctalia palette preset (sparse checkout,
   # evaluated only on Hyprland hosts).
   omarchyWallpaperGroups = {
@@ -236,6 +239,7 @@ in
     }:
     {
       xdg.configFile."hypr/hyprland.lua".source = flakeRoot + /config/hypr/hyprland.lua;
+      xdg.configFile."hypr/keybinds.lua".text = hyprlandKeybinds.lua;
 
       # Point Ghostty and btop at Noctalia's generated themes declaratively so
       # Noctalia's template hooks live-reload without trying to edit read-only
@@ -269,6 +273,14 @@ in
             animation = {
               enabled = true;
               speed = 2.5;
+            };
+            launcher.dmenu.entry.keys = {
+              label = "Keybinds";
+              prefix = "keys";
+              glyph = "keyboard";
+              global = false;
+              command = "cat ${noctaliaKeybindsGuide}";
+              exec = "true";
             };
           };
           theme = {

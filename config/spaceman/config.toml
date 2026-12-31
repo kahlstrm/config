@@ -17,3 +17,15 @@ outer = 8
 [shortcuts]
 defaults = true
 modifier = "alt"
+
+[shortcuts.bindings]
+"alt+shift+1" = "move 1 --follow"
+"alt+shift+2" = "move 2 --follow"
+"alt+shift+3" = "move 3 --follow"
+"alt+shift+4" = "move 4 --follow"
+"alt+shift+5" = "move 5 --follow"
+"alt+shift+6" = "move 6 --follow"
+"alt+shift+7" = "move 7 --follow"
+"alt+shift+8" = "move 8 --follow"
+"alt+shift+9" = "move 9 --follow"
+"alt+shift+0" = "move 10 --follow"
