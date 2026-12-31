@@ -1,66 +1,34 @@
-return {
-  -- https://github.com/nvim-treesitter/nvim-treesitter
-  { -- Highlight, edit, and navigate code
-    'nvim-treesitter/nvim-treesitter',
-    branch = 'main',
-    build = ':TSUpdate',
-    main = 'nvim-treesitter',
-    init = function()
-      local ensure_installed = {
-        'bash',
-        'c',
-        'diff',
-        'html',
-        'lua',
-        'luadoc',
-        'markdown',
-        'markdown_inline',
-        'query',
-        'vim',
-        'vimdoc',
-        'nix',
-        'rust',
-        'go',
-        'javascript',
-        'typescript',
-        'tsx',
-        'terraform',
-        'yaml',
-        'toml',
-        'json',
-        'groovy',
-        'kotlin',
-        'java',
-        'thrift',
-        'proto',
-      }
+-- Grammars and queries are provided by Nix via nvim-treesitter.withPlugins.
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('kahlstrm-treesitter', { clear = true }),
+  callback = function(args)
+    local max_filesize = 100 * 1024 -- 100 KiB
+    local name = vim.api.nvim_buf_get_name(args.buf)
+    if name ~= '' then
+      local ok, stats = pcall(vim.uv.fs_stat, name)
+      if ok and stats and stats.size > max_filesize then
+        pcall(vim.treesitter.stop, args.buf)
+        vim.notify('File larger than 100KB; treesitter disabled for performance', vim.log.levels.WARN, { title = 'Treesitter' })
+        return
+      end
+    end
 
-      vim.api.nvim_create_autocmd('FileType', {
-        callback = function(args)
-          local max_filesize = 100 * 1024 -- 100 KB
-          local ok, stats = pcall(vim.uv.fs_stat, vim.api.nvim_buf_get_name(args.buf))
-          if ok and stats and stats.size > max_filesize then
-            vim.notify('File larger than 100KB treesitter disabled for performance', vim.log.levels.WARN, { title = 'Treesitter' })
-            return
-          end
-          pcall(vim.treesitter.start)
-          vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-        end,
-      })
+    if pcall(vim.treesitter.start, args.buf) then
+      local lang = vim.treesitter.language.get_lang(vim.bo[args.buf].filetype)
+      if lang and vim.treesitter.query.get(lang, 'indents') ~= nil then
+        vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+      end
+    end
+  end,
+})
 
-      require('nvim-treesitter').install(ensure_installed)
-    end,
-  },
-  -- https://github.com/nvim-treesitter/nvim-treesitter-context
-  {
-    'nvim-treesitter/nvim-treesitter-context',
-    opts = {
-      multiline_threshold = 1,
-      max_lines = 5,
-      trim_scope = 'inner',
-      on_attach = function()
-        vim.cmd 'hi TreesitterContextBottom gui=underline guisp=Grey'
-      end,
-    },
-  },
+require('treesitter-context').setup {
+  multiline_threshold = 1,
+  max_lines = 5,
+  trim_scope = 'inner',
+  on_attach = function()
+    vim.cmd 'hi TreesitterContextBottom gui=underline guisp=Grey'
+  end,
 }
+
+require('nvim-ts-autotag').setup {}

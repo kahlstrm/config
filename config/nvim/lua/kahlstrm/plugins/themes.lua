@@ -1,27 +1,32 @@
-return {
-  { -- You can easily change to a different colorscheme.
-    -- Change the name of the colorscheme plugin below, and then
-    -- change the command in the config to whatever the name of that colorscheme is.
-    --
-    -- If you want to see what colorschemes are already installed, you can use `:Telescope colorscheme`.
-    'ellisonleao/gruvbox.nvim',
-    priority = 1000, -- Make sure to load this before all the other start plugins.
-    init = function()
-      -- Load the colorscheme here.
-      -- Like many other themes, this one has different styles, and you could load
-      vim.o.background = 'dark'
-      vim.cmd.colorscheme 'gruvbox'
-    end,
-    opts = {
-      transparent_mode = true,
-    },
-  },
-  {
-    'folke/tokyonight.nvim',
-    priority = 1000,
-    opts = { transparent = true, styles = {
-      sidebars = 'transparent',
-      floats = 'transparent',
-    } },
-  },
+-- Built-in retrobox (gruvbox8-derived) with transparent backgrounds.
+vim.o.background = 'dark'
+
+local transparent_groups = {
+  'Normal',
+  'NormalNC',
+  'NormalFloat',
+  'FloatBorder',
+  'SignColumn',
+  'FoldColumn',
+  'WinSeparator',
+  'EndOfBuffer',
 }
+
+local function apply_transparency()
+  for _, group in ipairs(transparent_groups) do
+    local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = group, link = false })
+    if ok then
+      hl.bg = nil
+      hl.ctermbg = nil
+      vim.api.nvim_set_hl(0, group, hl)
+    end
+  end
+end
+
+vim.api.nvim_create_autocmd('ColorScheme', {
+  group = vim.api.nvim_create_augroup('kahlstrm-transparent-bg', { clear = true }),
+  pattern = 'retrobox',
+  callback = apply_transparency,
+})
+
+vim.cmd.colorscheme 'retrobox'
