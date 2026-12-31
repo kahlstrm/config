@@ -160,6 +160,11 @@ let
       '';
     }
     {
+      display = "Super + Shift + O";
+      desc = "Region OCR to clipboard (eng+fin)";
+      lua = ''hl.bind(mod .. " + SHIFT + O", hl.dsp.exec_cmd(ipc .. [[screenshot-region --no-save-to-file --no-copy-to-clipboard --no-annotate --pipe-to-command --pipe-command 'text=$(tesseract stdin stdout -l eng+fin) && [ -n "$text" ] && printf %s "$text" | wl-copy --type text/plain']]))'';
+    }
+    {
       display = "Alt + Tab / Shift + Tab";
       desc = "Window switcher";
       lua = ''

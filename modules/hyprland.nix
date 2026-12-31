@@ -220,6 +220,12 @@ in
     glib
     nautilus
     slurp
+    (tesseract.override {
+      enableLanguages = [
+        "eng"
+        "fin"
+      ];
+    })
     wallpaperCycle
   ];
 
