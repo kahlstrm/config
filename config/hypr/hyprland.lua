@@ -17,9 +17,6 @@ hl.monitor({
 -- Optional per-host monitor rules (e.g. ~/.config/hypr/monitors.lua) override the fallback above.
 pcall(require, "monitors")
 
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
-
 hl.config({
     general = {
         layout           = "dwindle",

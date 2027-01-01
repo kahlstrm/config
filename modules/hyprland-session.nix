@@ -5,6 +5,10 @@
   ...
 }:
 let
+  cursorTheme = {
+    package = pkgs.adwaita-icon-theme;
+    name = "Adwaita";
+  };
   hyprlandKeybinds = import ./hyprland-keybinds.nix { inherit lib; };
 in
 {
@@ -24,10 +28,7 @@ in
   services.displayManager.noctalia-greeter = {
     enable = true;
     passwordlessSyncUsers = [ currentSystemUser ];
-    cursorTheme = {
-      package = pkgs.adwaita-icon-theme;
-      name = "Adwaita";
-    };
+    inherit cursorTheme;
     settings = {
       session.default = "hyprland-uwsm";
       user.default = currentSystemUser;
@@ -53,8 +54,14 @@ in
   };
 
   home-manager.users.${currentSystemUser} =
-    { flakeRoot, ... }:
+    { config, flakeRoot, ... }:
     {
+      home.pointerCursor = cursorTheme // {
+        enable = true;
+        size = 24;
+      };
+      home.sessionVariables.HYPRCURSOR_SIZE = config.home.pointerCursor.size;
+
       xdg.configFile."hypr/hyprland.lua".source = flakeRoot + /config/hypr/hyprland.lua;
       xdg.configFile."hypr/keybinds.lua".text = hyprlandKeybinds.lua;
 
