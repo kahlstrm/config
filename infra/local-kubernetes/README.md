@@ -157,6 +157,8 @@ and runs `promtool test rules` on the test files, which load rules from there.
 
 ## Operations
 
+Enter the default shell with `nix develop` from `infra/` for Flux and kubectl.
+
 ```bash
 flux get kustomizations
 flux get helmreleases --all-namespaces

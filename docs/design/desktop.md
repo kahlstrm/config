@@ -4,6 +4,7 @@ Tiling desktop architecture, cross-platform window-management parity, and config
 
 ## Decisions
 
+- **Keep Chrome and Slack host-specific on Linux.** Install both on `frame-work` only.
 - **Use the cached locale archive on graphical NixOS hosts.** `i18n.extraLocales = "all"` reuses the prebuilt archive without changing the English interface or Finnish regional settings. This also keeps local locale compilation out of the graphical login VM.
 - **Match workstation audio compatibility to graphics support.** PipeWire provides 32-bit ALSA support on `kiuas` for local games. The Framework uses 64-bit graphics and audio only. The Steam module manages `pannu` separately.
 - **Leave printing disabled on NixOS workstations.** Neither workstation needs a local print queue or automatic printer discovery. Enable CUPS per host if needed.

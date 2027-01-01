@@ -10,15 +10,19 @@ let
     pkgs = inputs.nixpkgs-unstable-darwin.legacyPackages.aarch64-darwin;
     username = "kahlstrm";
   };
-  linuxHeadlessHome = evalHome {
-    pkgs = inputs.nixpkgs-unstable-nixos.legacyPackages.x86_64-linux;
-    username = "kahlstrm";
-    guiEnabled = false;
-    devEnabled = false;
-  };
+  linuxHeadlessHome =
+    devEnabled:
+    evalHome {
+      pkgs = inputs.nixpkgs-unstable-nixos.legacyPackages.x86_64-linux;
+      username = "kahlstrm";
+      guiEnabled = false;
+      inherit devEnabled;
+    };
 
   darwinActivation = darwinHome.home.activation.antigravitySettings;
-  linuxActivation = linuxHeadlessHome.home.activation.antigravitySettings;
+  linuxDev = linuxHeadlessHome true;
+  server = linuxHeadlessHome false;
+  linuxActivation = linuxDev.home.activation.antigravitySettings;
 
   sampleAllow = [
     "read_file(/etc/profiles/per-user/tester)"
@@ -61,6 +65,11 @@ assert lib.hasInfix "read_file(/nix/store)" darwinActivation.data;
 assert lib.hasInfix "read_file(/run/current-system/sw)" darwinActivation.data;
 assert lib.hasInfix "/Users/kahlstrm/.gemini/antigravity-cli/settings.json" darwinActivation.data;
 
+assert !(server.home.activation ? antigravitySettings);
+assert !(server.home.file ? ".claude/CLAUDE.md");
+assert !(server.xdg.configFile ? "opencode/AGENTS.md");
+assert linuxDev.home.file ? ".claude/CLAUDE.md";
+assert linuxDev.xdg.configFile ? "opencode/AGENTS.md";
 assert linuxActivation.after == [ "writeBoundary" ];
 assert lib.hasInfix "read_file(/etc/profiles/per-user/kahlstrm)" linuxActivation.data;
 assert !(lib.hasInfix "read_file(/private/etc/profiles/per-user/" linuxActivation.data);

@@ -20,7 +20,6 @@ in
         telegram-desktop
         signal-desktop
         discord
-        google-chrome
       ]
     );
   };

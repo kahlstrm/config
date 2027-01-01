@@ -14,6 +14,7 @@
 let
   nixosConfigLocation = "${config.home.homeDirectory}/config";
   configPath = flakeRoot + /config;
+  agentInstructions = configPath + /agents/instructions.md;
   agentSkillsPath = configPath + /agents/skills;
 in
 {
@@ -27,7 +28,6 @@ in
     }
     (import ./zsh.nix { inherit nixosConfigLocation; })
     (import ./nh.nix { inherit nixosConfigLocation; })
-    ./antigravity.nix
     ./git.nix
     ./gh.nix
     ./ssh.nix
@@ -45,6 +45,7 @@ in
     })
   ]
   ++ lib.optionals devEnabled [
+    ./antigravity.nix
     ./codex.nix
     ./direnv.nix
   ];
@@ -58,18 +59,17 @@ in
   # dotfiles
   #---------------------------------------------------------------------
 
-  home.file = {
-    ".claude/CLAUDE.md".source = configPath + /agents/instructions.md;
+  home.file = lib.mkIf devEnabled {
+    ".claude/CLAUDE.md".source = agentInstructions;
     ".claude/skills".source = agentSkillsPath;
     ".agents/skills".source = agentSkillsPath;
-    ".gemini/GEMINI.md".source = configPath + /agents/instructions.md;
+    ".gemini/GEMINI.md".source = agentInstructions;
     ".gemini/config/skills".source = agentSkillsPath;
-    ".codex/AGENTS.md".source = configPath + /agents/instructions.md;
-  }
-  // (lib.optionalAttrs isDarwin { } // (lib.optionalAttrs isLinux { }));
+    ".codex/AGENTS.md".source = agentInstructions;
+  };
 
   xdg.configFile = {
-    "opencode/AGENTS.md".source = configPath + /agents/instructions.md;
+    "opencode/AGENTS.md" = lib.mkIf devEnabled { source = agentInstructions; };
     "ghostty/config".source = lib.mkDefault (configPath + /ghostty/config);
   }
   // (lib.optionalAttrs isDarwin {
@@ -84,31 +84,5 @@ in
     "ghostty/linux-keybinds".source = configPath + /ghostty/linux-keybinds;
   });
 
-  programs = {
-
-    fzf.enable = true;
-
-    # TODO: find out how to tmux
-    # tmux = {
-    #   enable = true;
-    #   terminal = "xterm-256color";
-    #   shortcut = "l";
-    #   secureSocket = false;
-    #   mouse = true;
-    #
-    #   extraConfig = ''
-    #     set -ga terminal-overrides ",*256col*:Tc"
-    #
-    #     set -g @dracula-show-battery false
-    #     set -g @dracula-show-network false
-    #     set -g @dracula-show-weather false
-    #
-    #     bind -n C-k send-keys "clear"\; send-keys "Enter"
-    #
-    #     run-shell ${sources.tmux-pain-control}/pain_control.tmux
-    #     run-shell ${sources.tmux-dracula}/dracula.tmux
-    #   '';
-    # };
-  };
-
+  programs.fzf.enable = true;
 }

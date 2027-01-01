@@ -35,6 +35,7 @@ in
   };
 
   environment.systemPackages = with pkgs; [
+    awscurl
     jdk
     (maven.override { jdk_headless = jdk; })
     swagger-codegen3

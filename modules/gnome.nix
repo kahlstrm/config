@@ -73,7 +73,6 @@ in
                 "com.mitchellh.ghostty.desktop"
                 "brave-browser.desktop"
                 "t3code.desktop"
-                "slack.desktop"
                 "bitwarden.desktop"
               ];
               enabled-extensions = (lib.map (ext: ext.extensionUuid) gnomeExtensions);

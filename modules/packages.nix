@@ -45,7 +45,6 @@ let
     git
     gh
     btop
-    fastfetch
     wget
     bat
     jq
@@ -119,13 +118,9 @@ let
   # Cloud packages - cloud SDKs and Kubernetes tools
   cloudPackages = with pkgs; [
     awscli2
-    awscurl
     google-cloud-sdk
     ssm-session-manager-plugin
     kubectl
-    kustomize
-    talosctl
-    fluxcd
     kubernetes-helm
     tenv
   ];
@@ -146,7 +141,6 @@ let
 
   guiLinuxAmd64Packages = with pkgs; [
     spotify
-    slack
   ];
 
 in

@@ -92,7 +92,11 @@
 
   services.tailscale.enable = true;
 
-  users.users.${currentSystemUser}.packages = with pkgs; [ btop-rocm ];
+  users.users.${currentSystemUser}.packages = with pkgs; [
+    btop-rocm
+    google-chrome
+    slack
+  ];
   services.mdatp.enable = true;
 
   environment.systemPackages = with pkgs; [
