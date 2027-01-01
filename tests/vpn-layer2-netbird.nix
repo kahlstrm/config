@@ -6,7 +6,10 @@
 # - Real NetBird peer enrollment (zima + pannu routers, admin, media) + kernel WireGuard/ACL packet verification
 # - media split DNS, pannu game ports, homelab-exit opt-in, and zima -> pannu HA failover/failback
 #   for both admin LAN routes; media forwarding blocked on both routers
-{ pkgs }:
+{
+  pkgs,
+  proxyLab ? false,
+}:
 let
   netbirdProvider = pkgs.fetchzip {
     url = "https://github.com/netbirdio/terraform-provider-netbird/releases/download/v0.0.11/terraform-provider-netbird_0.0.11_linux_amd64.zip";
@@ -249,8 +252,12 @@ let
     };
 in
 pkgs.testers.runNixOSTest {
-  name = "vpn-layer2-netbird";
+  name = if proxyLab then "vpn-netbird-proxy" else "vpn-layer2-netbird";
 
+  imports = pkgs.lib.optional proxyLab {
+    nodes = import ./netbird-proxy-nodes.nix { inherit pkgs httpService; };
+    testScript = pkgs.lib.mkAfter (builtins.readFile ./netbird-proxy.py);
+  };
   nodes = {
     fake_poenttoe =
       { pkgs, lib, ... }:

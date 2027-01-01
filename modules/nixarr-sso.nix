@@ -15,43 +15,38 @@ let
 in
 {
   # Without their own login, the apps must be reachable only through nginx.
-  services =
-    lib.genAttrs apps (_: {
-      settings.auth.method = "External";
-      settings.server.bindaddress = "127.0.0.1";
-    })
-    // {
-      oauth2-proxy = {
-        enable = true;
-        provider = "oidc";
-        clientID = "zima";
-        approvalPrompt = "auto";
-        oidcIssuerUrl = issuer;
-        # Pinned endpoints let oauth2-proxy start while the cluster is down; only logins need it.
-        loginURL = "${issuer}/authorize";
-        redeemURL = "${issuer}/api/oidc/token";
-        redirectURL = "https://${authHost}/oauth2/callback";
-        cookie.secretFile = cookieSecret;
-        cookie.domain = ".${domain}";
-        email.domains = [ "*" ];
-        reverseProxy = true;
-        trustedProxyIP = [ "127.0.0.1" ];
-        setXauthrequest = true;
-        extraConfig = {
-          allowed-group = "admins";
-          # Required by oauth2-proxy but ignored for the public client; not a secret.
-          client-secret = "public";
-          code-challenge-method = "S256";
-          oidc-jwks-url = "${issuer}/.well-known/jwks.json";
-          skip-oidc-discovery = true;
-          whitelist-domain = ".${domain}";
-        };
-        nginx = {
-          domain = authHost;
-          virtualHosts = lib.genAttrs (map (app: "${app}.${domain}") apps) (_: { });
-        };
+  services = lib.genAttrs apps (_: import ./servarr-external.nix) // {
+    oauth2-proxy = {
+      enable = true;
+      provider = "oidc";
+      clientID = "zima";
+      approvalPrompt = "auto";
+      oidcIssuerUrl = issuer;
+      # Pinned endpoints let oauth2-proxy start while the cluster is down; only logins need it.
+      loginURL = "${issuer}/authorize";
+      redeemURL = "${issuer}/api/oidc/token";
+      redirectURL = "https://${authHost}/oauth2/callback";
+      cookie.secretFile = cookieSecret;
+      cookie.domain = ".${domain}";
+      email.domains = [ "*" ];
+      reverseProxy = true;
+      trustedProxyIP = [ "127.0.0.1" ];
+      setXauthrequest = true;
+      extraConfig = {
+        allowed-group = "admins";
+        # Required by oauth2-proxy but ignored for the public client; not a secret.
+        client-secret = "public";
+        code-challenge-method = "S256";
+        oidc-jwks-url = "${issuer}/.well-known/jwks.json";
+        skip-oidc-discovery = true;
+        whitelist-domain = ".${domain}";
+      };
+      nginx = {
+        domain = authHost;
+        virtualHosts = lib.genAttrs (map (app: "${app}.${domain}") apps) (_: { });
       };
     };
+  };
 
   systemd.services.oauth2-proxy-cookie-secret = {
     requiredBy = [ "oauth2-proxy.service" ];

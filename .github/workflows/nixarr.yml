@@ -7,6 +7,7 @@ on:
       - machines/zima.nix
       - modules/nixarr.nix
       - modules/nixarr-sso.nix
+      - modules/servarr-external.nix
       - tests/nixarr-sso.nix
       - .github/workflows/nixarr.yml
       - .github/actions/secrets-repo/**
@@ -18,6 +19,7 @@ on:
       - machines/zima.nix
       - modules/nixarr.nix
       - modules/nixarr-sso.nix
+      - modules/servarr-external.nix
       - tests/nixarr-sso.nix
       - .github/workflows/nixarr.yml
       - .github/actions/secrets-repo/**

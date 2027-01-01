@@ -161,6 +161,10 @@
           backup = import ./tests/backup.nix { inherit pkgs; };
           vpn-layer1-relay = import ./tests/vpn-layer1-relay.nix { inherit pkgs; };
           vpn-layer2-netbird = import ./tests/vpn-layer2-netbird.nix { inherit pkgs; };
+          vpn-netbird-proxy = import ./tests/vpn-layer2-netbird.nix {
+            inherit pkgs;
+            proxyLab = true;
+          };
           btrfs-ready-retrigger = import ./tests/btrfs-ready-retrigger.nix { inherit pkgs; };
           agent-store = import ./tests/agent-store.nix { inherit pkgs; };
           antigravity-settings = import ./tests/antigravity-settings.nix { inherit pkgs inputs; };
