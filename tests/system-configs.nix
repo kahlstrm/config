@@ -12,6 +12,13 @@ let
   t3Desktop =
     lib.findFirst (p: lib.hasPrefix "t3code" (p.name or "")) (throw "frame-work installs no T3 package")
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
+  host = name: inputs.self.nixosConfigurations.${name}.config;
+  dockerEnabled =
+    cfg:
+    cfg.virtualisation.docker.enable && builtins.elem "docker" cfg.users.users.kahlstrm.extraGroups;
+  dockerDisabled =
+    cfg:
+    !cfg.virtualisation.docker.enable && !(builtins.elem "docker" cfg.users.users.kahlstrm.extraGroups);
   kiuasSystem = inputs.self.nixosConfigurations.kiuas;
   kiuas = kiuasSystem.config;
   kiuasScreensaver = lib.findFirst (
@@ -44,6 +51,33 @@ assert !nixos.documentation.nixos.enable;
 assert !nixos.documentation.doc.enable;
 assert !nixos.documentation.info.enable;
 assert nixos.documentation.man.enable;
+assert lib.all (
+  pkg:
+  !(builtins.elem (pkg.pname or "") [
+    "ffmpeg"
+    "dive"
+  ])
+) kiuas.environment.systemPackages;
+assert dockerDisabled kiuas;
+assert dockerDisabled (host "frame-work");
+assert dockerEnabled (host "pannu");
+assert kiuas.programs.npm.enable && kiuas.environment.etc ? npmrc;
+assert lib.all
+  (
+    name:
+    let
+      cfg = host name;
+    in
+    dockerDisabled cfg
+    && !cfg.programs.npm.enable
+    && !cfg.programs.nix-ld.enable
+    && !(cfg.environment.etc ? npmrc)
+    && !(cfg.environment.variables ? NPM_CONFIG_GLOBALCONFIG)
+  )
+  [
+    "poenttoe"
+    "zima"
+  ];
 assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
 assert
   kiuas.programs.hyprland.enable

@@ -308,7 +308,7 @@ U-Boot on a control plane first with the fork's JetKVM launcher image (see its
 `jetkvm/README.md`), which leaves the node's disks untouched, then update the
 pin and the hashes in the same commit.
 
-Build it locally with:
+Run the local build on a host with the Docker CLI and a running Docker daemon.
 
 ```bash
 nix shell --inputs-from .. nixpkgs#crane nixpkgs#jq --command rpi5-installer/build.sh _out

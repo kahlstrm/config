@@ -85,7 +85,6 @@ let
     wireguard-tools
     openssl
     dust
-    dive
   ];
 
   adminLinuxPackages = with pkgs; [
@@ -184,7 +183,6 @@ in
     corePackages
     # Admin - system administration tools
     ++ lib.optionals cfg.admin adminPackages
-    ++ lib.optional cfg.dev pkgs.ffmpeg
     ++ lib.optionals (cfg.admin && isLinux) adminLinuxPackages
     # Dev - development tools
     ++ lib.optionals cfg.dev devPackages
