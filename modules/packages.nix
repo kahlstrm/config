@@ -22,6 +22,7 @@ in
   isDarwin,
   isLinux,
   currentSystem,
+  currentSystemName,
   ...
 }:
 
@@ -44,7 +45,7 @@ let
     vim
     git
     gh
-    btop
+    (if currentSystemName == "frame-work" || currentSystemName == "pannu" then btop-rocm else btop)
     wget
     bat
     jq
@@ -98,7 +99,6 @@ let
     nixfmt
     tlrc
     actionlint
-    fnox
   ];
 
   devDarwinPackages = with pkgs; [
@@ -121,7 +121,6 @@ let
     google-cloud-sdk
     ssm-session-manager-plugin
     kubectl
-    kubernetes-helm
     tenv
   ];
 

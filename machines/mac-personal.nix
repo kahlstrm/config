@@ -14,7 +14,6 @@
       #"discord"
       #"zoom"
       #"google-chrome"
-      "firefox"
       "sidequest"
       "winbox"
       "bambu-studio"

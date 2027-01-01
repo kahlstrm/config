@@ -22,7 +22,6 @@ in
       #"discord"
       #"zoom"
       #"google-chrome"
-      #"firefox"
       #"brave"
     ];
     brews = [

@@ -75,8 +75,51 @@ assert lib.all
     kiuas
     inputs.self.nixosConfigurations.frame-work.config
   ];
+assert !kiuas.programs.firefox.enable;
+assert !inputs.self.nixosConfigurations.frame-work.config.programs.firefox.enable;
+assert lib.all
+  (
+    c:
+    let
+      user = c.users.users.kahlstrm;
+      home = c.home-manager.users.kahlstrm;
+      isBtop = p: (p.pname or "") == "btop";
+      expected = if c.networking.hostName == "kiuas" then pkgs.btop else pkgs.btop-rocm;
+    in
+    map toString (builtins.filter isBtop c.environment.systemPackages) == [ (toString expected) ]
+    && !lib.any isBtop (user.packages ++ home.home.packages)
+    && home.programs.btop.enable
+  )
+  [
+    kiuas
+    inputs.self.nixosConfigurations.frame-work.config
+    pannu
+  ];
+assert lib.all
+  (
+    c:
+    let
+      home = c.home-manager.users.kahlstrm;
+    in
+    home.programs.git.enable
+    && !(home.programs.git.settings ? diff.external)
+    && !home.programs.mergiraf.enable
+    && !(home.xdg.configFile ? "ghostty/config")
+  )
+  [
+    (server "zima")
+    (server "poenttoe")
+  ];
 assert dockerDisabled kiuas;
 assert dockerDisabled inputs.self.nixosConfigurations.frame-work.config;
+assert
+  let
+    home = pannu.home-manager.users.kahlstrm;
+  in
+  home.programs.git.settings ? diff.external
+  && home.programs.mergiraf.enable
+  && !(home.xdg.configFile ? "ghostty/config")
+  && !(home.xdg.configFile ? "ghostty/linux-keybinds");
 assert dockerEnabled pannu;
 assert pannu.jovian.steam.enable && pannu.services.sunshine.enable;
 assert !(pannu.systemd.services ? inputplumber);

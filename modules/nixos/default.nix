@@ -4,8 +4,6 @@
   pkgs,
   currentSystemUser,
   currentSystemName,
-  isLinux,
-  guiEnabled,
   ...
 }:
 
@@ -17,7 +15,6 @@
 
   # Add ~/.local/bin to PATH
   environment.localBinInPath = true;
-  programs.firefox.enable = isLinux && guiEnabled;
 
   networking.hostName = currentSystemName;
 

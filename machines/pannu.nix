@@ -194,9 +194,6 @@ in
       "wheel"
       "dialout"
     ];
-    packages = with pkgs; [
-      btop-rocm
-    ];
   };
 
   environment.systemPackages = with pkgs; [

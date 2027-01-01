@@ -1,5 +1,6 @@
 {
   lib,
+  devEnabled,
   pkgs,
   currentSystemEmail,
   personalEmail,
@@ -62,10 +63,10 @@ in
     ]);
   };
 
-  programs.difftastic.enable = true;
-  programs.git.settings.diff.external = toString difft-wrapper;
+  programs.difftastic.enable = devEnabled;
+  programs.git.settings.diff.external = lib.mkIf devEnabled (toString difft-wrapper);
 
-  programs.mergiraf = {
+  programs.mergiraf = lib.mkIf devEnabled {
     enable = true;
     enableGitIntegration = true;
   };

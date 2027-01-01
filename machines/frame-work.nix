@@ -93,7 +93,6 @@
   services.tailscale.enable = true;
 
   users.users.${currentSystemUser}.packages = with pkgs; [
-    btop-rocm
     google-chrome
     slack
   ];

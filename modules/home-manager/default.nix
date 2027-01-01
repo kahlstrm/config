@@ -70,8 +70,10 @@ in
 
   xdg.configFile = {
     "opencode/AGENTS.md" = lib.mkIf devEnabled { source = agentInstructions; };
-    "ghostty/config".source = lib.mkDefault (configPath + /ghostty/config);
   }
+  // (lib.optionalAttrs guiEnabled {
+    "ghostty/config".source = lib.mkDefault (configPath + /ghostty/config);
+  })
   // (lib.optionalAttrs isDarwin {
     "linearmouse".source = configPath + /linearmouse;
     "mise".source = configPath + /mise;
@@ -80,7 +82,7 @@ in
     # https://github.com/nix-community/home-manager/issues/3090
     "linearmouse".force = true;
   })
-  // (lib.optionalAttrs isLinux {
+  // (lib.optionalAttrs (guiEnabled && isLinux) {
     "ghostty/linux-keybinds".source = configPath + /ghostty/linux-keybinds;
   });
 
