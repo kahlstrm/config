@@ -56,7 +56,6 @@ let
     vim
     git
     gh
-    htop
     btop
     fastfetch
     wget
@@ -106,15 +105,12 @@ let
     pnpm
     # corepack
     python3
-    jdk
     uv
     gnumake
     just
     nixfmt
     tlrc
     actionlint
-    # Share jdk instead of maven's own headless copy of the same JDK.
-    (maven.override { jdk_headless = jdk; })
     fnox
   ];
 
@@ -143,7 +139,6 @@ let
     kubectl
     kustomize
     talosctl
-    k9s
     fluxcd
     kubernetes-helm
     tenv
@@ -155,9 +150,6 @@ let
   ];
 
   # GUI packages
-  guiPackages = with pkgs; [
-  ];
-
   guiLinuxPackages = with pkgs; [
     brave
     bitwarden-desktop
@@ -169,11 +161,6 @@ let
   guiLinuxAmd64Packages = with pkgs; [
     spotify
     slack
-  ];
-
-  # Non-GUI linux amd64 packages
-  linuxAmd64Packages = with pkgs; [
-    linuxPackages.turbostat
   ];
 
 in
@@ -194,11 +181,8 @@ in
     # Databases - database clients
     ++ lib.optionals cfg.databases databasePackages
     # GUI packages
-    ++ lib.optionals cfg.gui guiPackages
     ++ lib.optionals (cfg.gui && isLinux) guiLinuxPackages
-    ++ lib.optionals (cfg.gui && currentSystem == "x86_64-linux") guiLinuxAmd64Packages
-    # Platform-specific (not category-gated)
-    ++ lib.optionals (currentSystem == "x86_64-linux") linuxAmd64Packages;
+    ++ lib.optionals (cfg.gui && currentSystem == "x86_64-linux") guiLinuxAmd64Packages;
 
   environment.variables.EDITOR = "vim";
   environment.variables.TENV_AUTO_INSTALL = "true";

@@ -33,7 +33,6 @@ in
   networking.networkmanager.enable = true;
   services.netbird.enable = true;
   services.fwupd.enable = true;
-  services.printing.enable = true;
 
   # Sound with PipeWire.
   security.rtkit.enable = true;

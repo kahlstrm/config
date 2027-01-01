@@ -60,6 +60,20 @@ assert lib.all (
     "dive"
   ])
 ) kiuas.environment.systemPackages;
+assert lib.all
+  (
+    cfg:
+    !cfg.services.printing.enable
+    && cfg.services.avahi.enable
+    && cfg.services.avahi.nssmdns4
+    && !(cfg.systemd.services ? cups)
+    && !(cfg.systemd.sockets ? cups)
+    && !(cfg.systemd.services ? cups-browsed)
+  )
+  [
+    kiuas
+    inputs.self.nixosConfigurations.frame-work.config
+  ];
 assert dockerDisabled kiuas;
 assert dockerDisabled inputs.self.nixosConfigurations.frame-work.config;
 assert dockerEnabled (server "pannu");

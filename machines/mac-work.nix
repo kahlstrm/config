@@ -35,6 +35,8 @@ in
   };
 
   environment.systemPackages = with pkgs; [
+    jdk
+    (maven.override { jdk_headless = jdk; })
     swagger-codegen3
     xcodes
     android-tools
