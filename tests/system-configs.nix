@@ -12,7 +12,9 @@ let
   t3Desktop =
     lib.findFirst (p: lib.hasPrefix "t3code" (p.name or "")) (throw "frame-work installs no T3 package")
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
-  host = name: inputs.self.nixosConfigurations.${name}.config;
+  # Exercise server roles without requiring private inputs on public CI runners.
+  serverSystems = (import ../flake.nix).outputs (inputs // { secrets = ./fixtures; });
+  server = name: serverSystems.nixosConfigurations.${name}.config;
   dockerEnabled =
     cfg:
     cfg.virtualisation.docker.enable && builtins.elem "docker" cfg.users.users.kahlstrm.extraGroups;
@@ -59,14 +61,14 @@ assert lib.all (
   ])
 ) kiuas.environment.systemPackages;
 assert dockerDisabled kiuas;
-assert dockerDisabled (host "frame-work");
-assert dockerEnabled (host "pannu");
+assert dockerDisabled inputs.self.nixosConfigurations.frame-work.config;
+assert dockerEnabled (server "pannu");
 assert kiuas.programs.npm.enable && kiuas.environment.etc ? npmrc;
 assert lib.all
   (
     name:
     let
-      cfg = host name;
+      cfg = server name;
     in
     dockerDisabled cfg
     && !cfg.programs.npm.enable
