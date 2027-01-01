@@ -26,26 +26,14 @@ in
 }:
 
 let
-  # Override clang on Darwin to add libiconv for Rust linking
-  clangWithLibiconv =
-    if isDarwin then
-      pkgs.clang.override {
-        extraBuildCommands = ''
-          echo " -L${pkgs.libiconv}/lib" >> $out/nix-support/cc-ldflags
-        '';
-      }
-    else
-      pkgs.clang;
-
-  gccWithLibiconv =
-    if isDarwin then
-      pkgs.gcc.override {
-        extraBuildCommands = ''
-          echo " -L${pkgs.libiconv}/lib" >> $out/nix-support/cc-ldflags
-        '';
-      }
-    else
-      pkgs.gcc;
+  # Darwin Rust builds need libiconv on the linker search path.
+  withLibiconv =
+    compiler:
+    compiler.override {
+      extraBuildCommands = ''
+        echo " -L${pkgs.libiconv}/lib" >> $out/nix-support/cc-ldflags
+      '';
+    };
 
   # Core packages - always installed on all systems
   corePackages = with pkgs; [
@@ -114,12 +102,9 @@ let
     fnox
   ];
 
-  devCompilers = [
-    clangWithLibiconv
-    (lib.lowPrio gccWithLibiconv)
-  ];
-
   devDarwinPackages = with pkgs; [
+    (withLibiconv clang)
+    (lib.lowPrio (withLibiconv gcc))
     dockutil
     cocoapods
     llvmPackages.bintools-unwrapped
@@ -127,6 +112,7 @@ let
   ];
 
   devLinuxPackages = with pkgs; [
+    gcc
     bubblewrap
   ];
 
@@ -173,7 +159,6 @@ in
     ++ lib.optionals (cfg.admin && isLinux) adminLinuxPackages
     # Dev - development tools
     ++ lib.optionals cfg.dev devPackages
-    ++ lib.optionals cfg.dev devCompilers
     ++ lib.optionals (cfg.dev && isDarwin) devDarwinPackages
     ++ lib.optionals (cfg.dev && isLinux) devLinuxPackages
     # Cloud - cloud and k8s tools
