@@ -1,8 +1,23 @@
-# Single source of truth for Hyprland keybindings and Noctalia's `/keys` launcher guide.
-# Returns `{ lua, guide }` so generated `~/.config/hypr/keybinds.lua` and the searchable
-# cheat sheet cannot drift.
+# Generate bindings, the /keys reference and an executable /actions palette.
 { lib }:
 let
+  action =
+    desc: shortcuts: command:
+    let
+      display = lib.concatStringsSep " / " shortcuts;
+      chord =
+        builtins.replaceStrings
+          [ "Super" "Shift" "Ctrl" "Alt" "," ]
+          [ "SUPER" "SHIFT" "CTRL" "ALT" "comma" ];
+    in
+    {
+      inherit desc display command;
+      lua = lib.concatMapStringsSep "\n" (
+        shortcut:
+        "hl.bind(${builtins.toJSON (chord shortcut)}, hl.dsp.exec_cmd(${builtins.toJSON command}))"
+      ) shortcuts;
+    };
+
   entries = [
     {
       display = "Super + 1..0";
@@ -87,9 +102,9 @@ let
       '';
     }
     {
-      display = "Super + Shift + Space";
+      display = "Super + Alt + Space";
       desc = "Toggle floating window";
-      lua = ''hl.bind(mod .. " + SHIFT + Space", hl.dsp.window.float({ action = "toggle" }))'';
+      lua = ''hl.bind(mod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))'';
     }
     {
       display = "Super + Q";
@@ -102,68 +117,30 @@ let
       lua = ''hl.bind(mod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))'';
     }
     {
+      display = "Super + Shift + Space";
+      desc = "Open action palette (/actions)";
+      lua = ''hl.bind(mod .. " + SHIFT + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher /actions"))'';
+    }
+    {
       display = "Super + Ctrl + Space";
       desc = "Switch keyboard layout (US / FI)";
       lua = ''hl.bind(mod .. " + CTRL + Space", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))'';
     }
-    {
-      display = "Super + S";
-      desc = "Toggle Control Center";
-      lua = ''hl.bind(mod .. " + S", hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))'';
-    }
-    {
-      display = "Super + W";
-      desc = "Open wallpaper picker";
-      lua = ''hl.bind(mod .. " + W", hl.dsp.exec_cmd(ipc .. "panel-toggle wallpaper"))'';
-    }
-    {
-      display = "Super + Shift + W";
-      desc = "Next wallpaper in current theme";
-      lua = ''hl.bind(mod .. " + SHIFT + W", hl.dsp.exec_cmd("wallpaper-cycle same-theme"))'';
-    }
-    {
-      display = "Super + Alt + W";
-      desc = "Switch to next wallpaper theme";
-      lua = ''hl.bind(mod .. " + ALT + W", hl.dsp.exec_cmd("wallpaper-cycle next-theme"))'';
-    }
-    {
-      display = "Super + Shift + R";
-      desc = "Toggle screen recording";
-      lua = ''hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd(ipc .. "plugin noctalia/screen_recorder:service all toggle"))'';
-    }
-    {
-      display = "Super + T";
-      desc = "Toggle Timer / Pomodoro panel";
-      lua = ''hl.bind(mod .. " + T", hl.dsp.exec_cmd(ipc .. "panel-toggle noctalia/timer:panel"))'';
-    }
-    {
-      display = "Super + C";
-      desc = "Toggle World Clock panel";
-      lua = ''hl.bind(mod .. " + C", hl.dsp.exec_cmd(ipc .. "panel-toggle noctalia/world_clock:panel"))'';
-    }
-    {
-      display = "Super + ,";
-      desc = "Toggle Noctalia Settings";
-      lua = ''hl.bind(mod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"))'';
-    }
-    {
-      display = "Super + Ctrl + Q";
-      desc = "Lock session";
-      lua = ''hl.bind(mod .. " + CTRL + Q", hl.dsp.exec_cmd(ipc .. "session lock"))'';
-    }
-    {
-      display = "Print / Super + Shift + S";
-      desc = "Region screenshot";
-      lua = ''
-        hl.bind("Print",               hl.dsp.exec_cmd(ipc .. "screenshot-region"))
-        hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd(ipc .. "screenshot-region"))
-      '';
-    }
-    {
-      display = "Super + Shift + O";
-      desc = "Region OCR to clipboard (eng+fin)";
-      lua = ''hl.bind(mod .. " + SHIFT + O", hl.dsp.exec_cmd(ipc .. [[screenshot-region --no-save-to-file --no-copy-to-clipboard --no-annotate --pipe-to-command --pipe-command 'text=$(tesseract stdin stdout -l eng+fin) && [ -n "$text" ] && printf %s "$text" | wl-copy --type text/plain']]))'';
-    }
+    (action "Control center" [ "Super + S" ] "noctalia msg panel-toggle control-center")
+    (action "Choose wallpaper" [ "Super + W" ] "noctalia msg panel-toggle wallpaper")
+    (action "Next wallpaper in current theme" [ "Super + Shift + W" ] "wallpaper-cycle same-theme")
+    (action "Next wallpaper theme" [ "Super + Alt + W" ] "wallpaper-cycle next-theme")
+    (action "Record screen (start/stop)" [
+      "Super + Shift + R"
+    ] "noctalia msg plugin noctalia/screen_recorder:service all toggle")
+    (action "Timer / Pomodoro" [ "Super + T" ] "noctalia msg panel-toggle noctalia/timer:panel")
+    (action "World clock" [ "Super + C" ] "noctalia msg panel-toggle noctalia/world_clock:panel")
+    (action "Noctalia settings" [ "Super + ," ] "noctalia msg settings-toggle")
+    (action "Lock screen" [ "Super + Ctrl + Q" ] "noctalia msg session lock")
+    (action "Region screenshot" [ "Print" "Super + Shift + S" ] "noctalia msg screenshot-region")
+    (action "Extract text from screen (OCR, eng+fin)" [ "Super + Shift + O" ]
+      "noctalia msg screenshot-region --no-save-to-file --no-copy-to-clipboard --no-annotate --pipe-to-command --pipe-command 'text=$(tesseract stdin stdout -l eng+fin) && [ -n \"$text\" ] && printf %s \"$text\" | wl-copy --type text/plain'"
+    )
     {
       display = "Alt + Tab / Shift + Tab";
       desc = "Window switcher";
@@ -239,6 +216,8 @@ let
     }
   ];
 
+  actions = builtins.filter (e: e ? command) entries;
+  row = e: "${e.desc}\t${e.display}";
   luaBlocks = lib.filter (x: x != null) (map (e: e.lua) entries);
 in
 {
@@ -251,4 +230,14 @@ in
   '';
 
   guide = lib.concatMapStrings (e: "${e.display}\t${e.desc}\n") entries;
+
+  palette = lib.concatMapStrings (e: "${row e}\n") actions;
+
+  # Noctalia passes the full tab-separated row as a shell-quoted argument.
+  dispatch = ''
+    case "$1" in
+      ${lib.concatMapStringsSep "\n" (e: "${lib.escapeShellArg (row e)}) ${e.command} ;;") actions}
+      *) echo "Unknown launcher action" >&2; exit 1 ;;
+    esac
+  '';
 }

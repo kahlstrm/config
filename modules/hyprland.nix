@@ -187,6 +187,24 @@ in
 {
   imports = [ ./hyprland-session.nix ];
 
+  # Report in the switch terminal. Home Manager activation logs go to the journal.
+  system.preSwitchChecks.noctaliaOverrides =
+    let
+      home = config.home-manager.users.${currentSystemUser};
+      check = import ../lib/noctalia-overrides.nix {
+        inherit pkgs;
+        noctalia = home.programs.noctalia.package;
+      };
+    in
+    ''
+      if [[ "$2" == switch ]] && ! ${lib.getExe' pkgs.util-linux "runuser"} -u ${lib.escapeShellArg currentSystemUser} -- \
+        ${pkgs.runtimeShell} -o pipefail ${pkgs.writeText "noctalia-overrides" check} \
+        ${home.xdg.configFile."noctalia/config.toml".source} \
+        ${lib.escapeShellArg "${home.xdg.stateHome}/noctalia/settings.toml"}; then
+        echo "warning: Could not compare Noctalia preferences. Continuing switch." >&2
+      fi
+    '';
+
   # Promptless Wayland screen recording and replay buffer for noctalia/screen_recorder.
   programs.gpu-screen-recorder.enable = true;
 
@@ -260,6 +278,14 @@ in
             animation = {
               enabled = true;
               speed = 2.5;
+            };
+            launcher.dmenu.entry.actions = {
+              label = "Actions";
+              prefix = "actions";
+              glyph = "bolt";
+              global = false;
+              command = "cat ${pkgs.writeText "noctalia-actions" hyprlandKeybinds.palette}";
+              exec = "${pkgs.writeShellScript "noctalia-action" hyprlandKeybinds.dispatch} {selection}";
             };
             launcher.dmenu.entry.keys = {
               label = "Keybinds";

@@ -16,6 +16,7 @@ on:
       - tests/fixtures/*.nix
       - tests/neovim-startup.nix
       - tests/idle-suspend.nix
+      - tests/noctalia-overrides.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
       - tools/screensaver/**
@@ -38,6 +39,7 @@ on:
       - tests/fixtures/*.nix
       - tests/neovim-startup.nix
       - tests/idle-suspend.nix
+      - tests/noctalia-overrides.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
       - tools/screensaver/**
@@ -73,6 +75,8 @@ jobs:
         run: sudo chmod a+rw /dev/kvm
       - name: Check non-agent system configs
         run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.screensaver .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
+      - name: Check Noctalia override warnings
+        run: nix build .#checks.x86_64-linux.noctalia-overrides --no-link -L
       - name: Check battery and AC idle behavior
         run: nix build .#checks.x86_64-linux.idle-suspend --no-link -L
       - name: Keep T3 Code's build in the saved cache

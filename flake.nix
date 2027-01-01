@@ -149,6 +149,7 @@
               '';
           steam-session = import ./tests/steam-session.nix { inherit pkgs; };
           system-configs = import ./tests/system-configs.nix { inherit pkgs inputs; };
+          noctalia-overrides = import ./tests/noctalia-overrides.nix { inherit pkgs; };
           desktop-login = import ./tests/desktop-login.nix { inherit pkgs inputs; };
           idle-suspend = import ./tests/idle-suspend.nix {
             inherit pkgs;
