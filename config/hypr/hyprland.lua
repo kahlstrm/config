@@ -74,6 +74,7 @@ hl.config({
     },
 
     misc = {
+        focus_on_activate          = true,
         vrr                        = 0,
         middle_click_paste         = false,
         allow_session_lock_restore = true,
