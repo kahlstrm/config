@@ -13,7 +13,7 @@ let
     lib.findFirst (p: lib.hasPrefix "t3code" (p.name or "")) (throw "frame-work installs no T3 package")
       inputs.self.nixosConfigurations.frame-work.config.environment.systemPackages;
   # Exercise server roles without requiring private inputs on public CI runners.
-  serverSystems = (import ../flake.nix).outputs (inputs // { secrets = ./fixtures; });
+  serverSystems = (import ../flake.nix).outputs (inputs // { secrets = toString ./fixtures; });
   server = name: serverSystems.nixosConfigurations.${name}.config;
   dockerEnabled =
     cfg:
