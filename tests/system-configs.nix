@@ -24,9 +24,9 @@ let
     !cfg.virtualisation.docker.enable && !(builtins.elem "docker" cfg.users.users.kahlstrm.extraGroups);
   kiuasSystem = inputs.self.nixosConfigurations.kiuas;
   kiuas = kiuasSystem.config;
-  kiuasScreensaver = lib.findFirst (
-    p: (p.pname or "") == "screensaver"
-  ) (throw "kiuas installs no screensaver package") kiuas.environment.systemPackages;
+  idle = kiuas.home-manager.users.kahlstrm.programs.noctalia.settings.idle;
+  idleActions = map (name: idle.behavior.${name}) idle.behavior_order;
+
   macPersonalSystem = inputs.self.darwinConfigurations.mac-personal;
   macPersonal = macPersonalSystem.config;
   macPersonalAgenix = lib.findFirst (
@@ -100,13 +100,18 @@ assert lib.all
     "poenttoe"
     "zima"
   ];
-assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
+# The panel can wake without authentication before the independent lock deadline.
 assert
-  kiuas.programs.hyprland.enable
-  -> (
-    lib.any (lib.hasInfix "-X main.defaultTTFX=/nix/store/") kiuasScreensaver.ldflags
-    && lib.any (lib.hasInfix "-X main.defaultBanner=/nix/store/") kiuasScreensaver.ldflags
-  );
+  map (step: step.action) (lib.filter (step: step.enabled) idleActions) == [
+    "screen_off"
+    "lock"
+  ];
+assert !kiuas.home-manager.users.kahlstrm.manual.manpages.enable;
+assert idle.behavior.screen-off.timeout < idle.behavior.lock.timeout;
+assert
+  idle.behavior.screen-off.locked_timeout > 0
+  && idle.behavior.screen-off.locked_timeout < idle.behavior.screen-off.timeout;
+
 assert !macPersonal.home-manager.users.kalski.manual.manpages.enable;
 # Darwin hosts must build agenix from their own Darwin pkgs, not inputs.agenix's NixOS nixpkgs.
 assert macPersonalSystem.pkgs ? agenix;

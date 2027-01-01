@@ -19,7 +19,6 @@ on:
       - tests/noctalia-overrides.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
-      - tools/screensaver/**
       - tools/wallpaper-cycle/**
       - .github/workflows/system-configs.yml
   push:
@@ -42,7 +41,6 @@ on:
       - tests/noctalia-overrides.nix
       - tests/system-configs.nix
       - tests/zsh-startup.nix
-      - tools/screensaver/**
       - tools/wallpaper-cycle/**
       - .github/workflows/system-configs.yml
 permissions:
@@ -74,7 +72,7 @@ jobs:
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Check non-agent system configs
-        run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.screensaver .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
+        run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
       - name: Check Noctalia override warnings
         run: nix build .#checks.x86_64-linux.noctalia-overrides --no-link -L
       - name: Check battery and AC idle behavior

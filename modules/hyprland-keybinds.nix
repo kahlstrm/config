@@ -136,7 +136,7 @@ let
     (action "Timer / Pomodoro" [ "Super + T" ] "noctalia msg panel-toggle noctalia/timer:panel")
     (action "World clock" [ "Super + C" ] "noctalia msg panel-toggle noctalia/world_clock:panel")
     (action "Noctalia settings" [ "Super + ," ] "noctalia msg settings-toggle")
-    (action "Lock screen" [ "Super + Ctrl + Q" ] "noctalia msg session lock")
+    (action "Lock screen" [ "Ctrl + Alt + Q" ] "noctalia msg session lock")
     (action "Region screenshot" [ "Print" "Super + Shift + S" ] "noctalia msg screenshot-region")
     (action "Extract text from screen (OCR, eng+fin)" [ "Super + Shift + O" ]
       "noctalia msg screenshot-region --no-save-to-file --no-copy-to-clipboard --no-annotate --pipe-to-command --pipe-command 'text=$(tesseract stdin stdout -l eng+fin) && [ -n \"$text\" ] && printf %s \"$text\" | wl-copy --type text/plain'"

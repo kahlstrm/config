@@ -15,6 +15,52 @@
     lib.mkIf config.programs.hyprland.enable 1.5;
 
   home-manager.users.${currentSystemUser} = lib.mkIf config.programs.hyprland.enable {
+    programs.noctalia.settings = {
+      lockscreen = {
+        wallpaper = "";
+        tint_intensity = 0.0;
+        blur_intensity = 0.0;
+      };
+      lockscreen_widgets =
+        let
+          outputs = [
+            "DP-2"
+            "DP-3"
+          ];
+          loginId = output: "lockscreen-login-box@${output}";
+        in
+        {
+          enabled = true;
+          schema_version = 2;
+          widget_order = map loginId outputs;
+          widget = lib.listToAttrs (
+            map (
+              output:
+              lib.nameValuePair (loginId output) {
+                inherit output;
+                type = "login_box";
+                # Place the field 85% down the 2560 x 1440 logical desktop.
+                cx = 1280.0;
+                cy = 1224.0;
+                box_width = 400.0;
+                box_height = 64.0;
+                settings = {
+                  layout = "compact";
+                  background_opacity = 0.0;
+                  input_radius = 32.0;
+                  center_password_text = true;
+                  show_keyboard_layout = false;
+                  show_login_button = false;
+                  show_password_reveal = false;
+                  show_session_buttons = false;
+                  show_unlock_hint = false;
+                };
+              }
+            ) outputs
+          );
+        };
+    };
+
     # Match any connector because dual-GPU probe order can shift DP-2/DP-3 across boots.
     xdg.configFile."hypr/monitors.lua".text = ''
       hl.monitor({
