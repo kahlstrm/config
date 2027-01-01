@@ -200,14 +200,6 @@ in
     # Platform-specific (not category-gated)
     ++ lib.optionals (currentSystem == "x86_64-linux") linuxAmd64Packages;
 
-  # workaround to allow global npm package installs
-  environment.etc = lib.optionalAttrs cfg.dev {
-    npmrc.text = ''
-      prefix = ''${HOME}/.npm
-    '';
-  };
-  environment.variables.NPM_CONFIG_GLOBALCONFIG = lib.mkIf cfg.dev "/etc/npmrc";
-
   environment.variables.EDITOR = "vim";
   environment.variables.TENV_AUTO_INSTALL = "true";
 }

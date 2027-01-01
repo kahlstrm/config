@@ -233,6 +233,7 @@ pkgs.runCommand "zsh-startup-tests"
         fi
 
         # PATH checks: local bin, GOPATH/bin, plus Darwin mise shims and Homebrew.
+        [[ ":$PATH:" != *":$HOME/.npm/bin:"* ]] || { echo "Unexpected global npm bin in PATH" >&2; exit 1; }
         [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || { echo "Missing ~/.local/bin in PATH" >&2; exit 1; }
         [[ ":$PATH:" == *":$HOME/go/bin:"* ]] || { echo "Missing ~/go/bin in PATH" >&2; exit 1; }
         ${lib.optionalString isDarwin ''

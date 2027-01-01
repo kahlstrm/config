@@ -63,18 +63,21 @@ assert lib.all (
 assert dockerDisabled kiuas;
 assert dockerDisabled inputs.self.nixosConfigurations.frame-work.config;
 assert dockerEnabled (server "pannu");
-assert kiuas.programs.npm.enable && kiuas.environment.etc ? npmrc;
+assert lib.all
+  (cfg: !(cfg.environment.etc ? npmrc) && !(cfg.environment.variables ? NPM_CONFIG_GLOBALCONFIG))
+  [
+    kiuas
+    macPersonal
+    (server "poenttoe")
+    (server "zima")
+  ];
 assert lib.all
   (
     name:
     let
       cfg = server name;
     in
-    dockerDisabled cfg
-    && !cfg.programs.npm.enable
-    && !cfg.programs.nix-ld.enable
-    && !(cfg.environment.etc ? npmrc)
-    && !(cfg.environment.variables ? NPM_CONFIG_GLOBALCONFIG)
+    dockerDisabled cfg && !cfg.programs.npm.enable && !cfg.programs.nix-ld.enable
   )
   [
     "poenttoe"

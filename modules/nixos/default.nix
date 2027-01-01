@@ -5,7 +5,6 @@
   currentSystemUser,
   currentSystemName,
   isLinux,
-  devEnabled,
   guiEnabled,
   ...
 }:
@@ -19,7 +18,6 @@
   # Add ~/.local/bin to PATH
   environment.localBinInPath = true;
   programs.firefox.enable = isLinux && guiEnabled;
-  programs.npm.enable = lib.mkDefault devEnabled;
 
   networking.hostName = currentSystemName;
 

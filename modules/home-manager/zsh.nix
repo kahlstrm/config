@@ -200,7 +200,7 @@ in
     ''
     ''
       # Assumes GOPATH is exported or default ~/go (avoids spawning go on startup).
-      PATH="$PATH:$HOME/.local/bin:$HOME/.npm/bin:''${GOPATH:-$HOME/go}/bin"
+      PATH="$PATH:$HOME/.local/bin:''${GOPATH:-$HOME/go}/bin"
       # Fallback AWS completion (aws_completer uses bash-style completion).
       if command -v aws_completer >/dev/null 2>&1; then
         autoload -Uz bashcompinit && bashcompinit
