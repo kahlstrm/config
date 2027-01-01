@@ -199,11 +199,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798714244,
-        "narHash": "sha256-/eb48YReM7E5JhEJUvgDlB+Qp50BII3AyCdcWN9jrxk=",
+        "lastModified": 1798800875,
+        "narHash": "sha256-uQLIx2s7oy8FMPi5iokQho/TC7k4ixFAFtXrbcPmjfE=",
         "owner": "NitorCreations",
         "repo": "nix-mdatp",
-        "rev": "06e0422961bf26cd2b0734c548684366095f9879",
+        "rev": "69e11963e3248dbe4287bdfcf391903f9808aa56",
         "type": "github"
       },
       "original": {
