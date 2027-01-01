@@ -38,9 +38,7 @@ in
       "/.claude/worktrees/"
       ".direnv/"
     ];
-    lfs = {
-      enable = true;
-    };
+    lfs.enable = devEnabled;
     settings = {
       user = {
         name = "Kalle Ahlström";

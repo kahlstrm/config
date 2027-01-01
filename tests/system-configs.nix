@@ -103,6 +103,7 @@ assert lib.all
     in
     home.programs.git.enable
     && !(home.programs.git.settings ? diff.external)
+    && !home.programs.gh.enable
     && !home.programs.mergiraf.enable
     && !(home.xdg.configFile ? "ghostty/config")
   )
@@ -110,6 +111,60 @@ assert lib.all
     (server "zima")
     (server "poenttoe")
   ];
+assert
+  let
+    matchesRole =
+      c:
+      {
+        dev ? false,
+        cloud ? false,
+        docker ? false,
+      }:
+      let
+        home = builtins.head (builtins.attrValues c.home-manager.users);
+        aliases = home.programs.zsh.shellAliases;
+        rc = home.home.file.".config/zsh/.zshrc".text;
+        has = name: lib.any (p: (p.pname or "") == name) c.environment.systemPackages;
+      in
+      lib.all (name: has name == cloud) [
+        "kubectl"
+        "tflint"
+        "tenv"
+      ]
+      && (aliases ? k) == cloud
+      && (c.environment.variables ? TENV_AUTO_INSTALL) == cloud
+      && lib.hasInfix "terraform.plugin.zsh" rc == cloud
+      && has "gh" == dev
+      && (aliases ? ghco) == dev
+      && home.programs.git.lfs.enable == dev
+      && home.programs.gh.enable == dev
+      && (aliases ? dcup) == docker
+      && lib.hasInfix "docker-aliases.plugin.zsh" rc == docker;
+  in
+  matchesRole kiuas {
+    dev = true;
+    cloud = true;
+  }
+  && matchesRole inputs.self.nixosConfigurations.frame-work.config {
+    dev = true;
+    cloud = true;
+  }
+  && matchesRole pannu {
+    dev = true;
+    docker = true;
+  }
+  && matchesRole (server "zima") { }
+  && matchesRole (server "poenttoe") { }
+  && matchesRole macPersonal {
+    dev = true;
+    cloud = true;
+    docker = true;
+  }
+  && matchesRole inputs.self.darwinConfigurations.mac-work.config {
+    dev = true;
+    cloud = true;
+    docker = true;
+  };
 assert dockerDisabled kiuas;
 assert dockerDisabled inputs.self.nixosConfigurations.frame-work.config;
 assert

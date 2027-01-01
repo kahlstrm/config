@@ -9,6 +9,11 @@ let
   evalHome = import ./fixtures/home.nix { inherit inputs; };
   hmConfig = evalHome {
     inherit pkgs;
+    osConfig =
+      if isDarwin then
+        { homebrew.casks = [ { name = "orbstack"; } ]; }
+      else
+        { virtualisation.docker.enable = true; };
     settings.programs.zsh.history.path = "$ZDOTDIR/.zsh_history";
   };
 
@@ -100,6 +105,8 @@ pkgs.runCommand "zsh-startup-tests"
     # 3. Boot an interactive zsh with the real generated .zshrc in an isolated HOME/ZDOTDIR.
     mkdir -p "$TMPDIR/home" "$TMPDIR/zdot" "$TMPDIR/data" "$TMPDIR/cache" "$TMPDIR/repo"
     cp ${zshrcFile} "$TMPDIR/zdot/.zshrc"
+    mkdir -p "$TMPDIR/home/.local/bin"
+    ln -s ${pkgs.coreutils}/bin/true "$TMPDIR/home/.local/bin/aws_completer"
 
     # Create a real temp git repo for testing git_prompt_info and PS1 expansion.
     git -C "$TMPDIR/repo" init -q -b main
@@ -178,6 +185,7 @@ pkgs.runCommand "zsh-startup-tests"
         [[ "$options[autocd]" == on ]] || { echo "auto_cd not enabled" >&2; exit 1; }
         [[ "$options[autopushd]" == on ]] || { echo "auto_pushd not enabled" >&2; exit 1; }
         [[ "$(zstyle -L ":completion:*" menu)" == *"menu select"* ]] || { echo "completion menu select missing" >&2; exit 1; }
+        [[ "''${_comps[aws]:-}" == *bash_complete* ]] || { echo "user-local AWS completion missing" >&2; exit 1; }
         [[ "''${_comps[terraform]:-}" == "_terraform" ]] || { echo "terraform completion missing" >&2; exit 1; }
         [[ "''${_comps[docker]:-}" == "_docker" ]] || { echo "docker completion missing" >&2; exit 1; }
         autoload -Uz +X _docker

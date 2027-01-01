@@ -5,11 +5,17 @@
   isDarwin,
   isLinux,
   guiEnabled,
+  cloudEnabled,
   flakeRoot,
   pkgs,
   ...
 }@args:
 let
+  dockerEnabled =
+    (args.osConfig.virtualisation.docker.enable or false)
+    || (
+      isDarwin && lib.any (cask: (cask.name or cask) == "orbstack") (args.osConfig.homebrew.casks or [ ])
+    );
   omz = "${pkgs.oh-my-zsh}/share/oh-my-zsh";
   zsh-custom = import (flakeRoot + /pkgs/zsh-custom) { inherit pkgs; };
   brewSiteFunctions =
@@ -18,7 +24,8 @@ let
     else
       "/usr/local/share/zsh/site-functions";
   fpathPrefix = lib.concatStringsSep " " (
-    [ ''"${omz}/plugins/terraform"'' ] ++ lib.optional isDarwin ''"${brewSiteFunctions}"''
+    lib.optional cloudEnabled ''"${omz}/plugins/terraform"''
+    ++ lib.optional isDarwin ''"${brewSiteFunctions}"''
   );
   omzLibs = [
     "spectrum.zsh"
@@ -75,16 +82,9 @@ in
     };
 
     shellAliases = {
-      ghb = "gh browse";
-      ghco = "gh pr checkout";
-      ghprv = "gh pr view --web";
-      copilot = "gh copilot";
-      k = "kubectl";
       ls = "ls --color=auto";
       rg = "rg --hidden --glob '!.git'";
       cat = "bat --style plain --paging=never";
-      dcup = "docker compose up";
-      dcdown = "docker compose down";
       # used by git-extended oh-my-zsh plugin
       dotfiles = "git --git-dir ${nixosConfigLocation}/.git --work-tree ${nixosConfigLocation}";
       aliasrg = "alias | rg";
@@ -97,6 +97,11 @@ in
       geminir = "gemini resume";
       oc = "opencode";
     }
+    // lib.optionalAttrs dockerEnabled {
+      dcup = "docker compose up";
+      dcdown = "docker compose down";
+    }
+    // lib.optionalAttrs cloudEnabled { k = "kubectl"; }
     // lib.optionalAttrs (args.osConfig.programs.nix-ld.enable or false) {
       nix-ld-enable = "export LD_LIBRARY_PATH=$NIX_LD_LIBRARY_PATH";
     }
@@ -119,7 +124,7 @@ in
     (lib.mkOrder 550 ''
       # Also prepend Homebrew site-functions here so shells skipping /etc/zshrc (e.g. NOSYSZSHRC=1)
       # keep the exact same fpath and do not invalidate .zcompdump.
-      fpath=(${fpathPrefix} $fpath "${zsh-custom.out}/completions")
+      fpath=(${fpathPrefix} $fpath ${lib.optionalString dockerEnabled ''"${zsh-custom.out}/completions"''})
       # Nix zsh already includes its own /nix/store/.../share/zsh/$ZSH_VERSION/functions in fpath;
       # drop duplicate profile copies so compaudit does not scan the same built-ins 3x.
       if (( ''${fpath[(I)/nix/store/*-zsh-*/share/zsh/$ZSH_VERSION/functions]} )); then
@@ -135,8 +140,8 @@ in
       autoload -Uz colors && colors
       ${lib.concatMapStringsSep "\n" (f: ''source "${omz}/lib/${f}"'') omzLibs}
       source "${omz}/plugins/git/git.plugin.zsh"
-      source "${omz}/plugins/terraform/terraform.plugin.zsh"
-      source "${zsh-custom.out}/plugins/docker-aliases/docker-aliases.plugin.zsh"
+      ${lib.optionalString cloudEnabled ''source "${omz}/plugins/terraform/terraform.plugin.zsh"''}
+      ${lib.optionalString dockerEnabled ''source "${zsh-custom.out}/plugins/docker-aliases/docker-aliases.plugin.zsh"''}
       source "${zsh-custom.out}/plugins/git-extended/git-extended.plugin.zsh"
       source "${zsh-custom.out}/themes/${zsh-custom.theme}.zsh-theme"
     '')
@@ -167,6 +172,10 @@ in
         ''
     )
     ''
+      # Assumes GOPATH is exported or default ~/go (avoids spawning go on startup).
+      PATH="$PATH:$HOME/.local/bin:''${GOPATH:-$HOME/go}/bin"
+    ''
+    (lib.optionalString cloudEnabled ''
       ssm-ec2() {
         local instances id global_args=() ssm_args=()
 
@@ -197,26 +206,14 @@ in
 
         aws ssm start-session "''${global_args[@]}" --target "$id" "''${ssm_args[@]}"
       }
-    ''
-    ''
-      # Assumes GOPATH is exported or default ~/go (avoids spawning go on startup).
-      PATH="$PATH:$HOME/.local/bin:''${GOPATH:-$HOME/go}/bin"
+
       # Fallback AWS completion (aws_completer uses bash-style completion).
       if command -v aws_completer >/dev/null 2>&1; then
         autoload -Uz bashcompinit && bashcompinit
         complete -C aws_completer aws
       fi
-      ghrl(){
-        if [ -z "$1" ]; then
-          echo 'Please provide github username'
-          return
-        fi
-        if [ -z "$2" ] ; then
-          gh repo list $1 -L 9999 --json name -q '.[].name'
-          return
-        fi
-        gh repo list $1 -L 9999 --json name -q '.[].name' | grep $2
-      }
+    '')
+    ''
       if [ -f ~/.zshrc_external ]; then
         source ~/.zshrc_external
       fi

@@ -44,7 +44,6 @@ let
     gnused
     vim
     git
-    gh
     (if currentSystemName == "frame-work" || currentSystemName == "pannu" then btop-rocm else btop)
     wget
     bat
@@ -84,10 +83,10 @@ let
 
   # Dev packages - programming languages, build tools
   devPackages = with pkgs; [
+    gh
     agenix
     rustup
     go
-    tflint
     shellcheck
     nodejs_24
     pnpm
@@ -121,6 +120,7 @@ let
     google-cloud-sdk
     ssm-session-manager-plugin
     kubectl
+    tflint
     tenv
   ];
 
@@ -163,5 +163,6 @@ in
     ++ lib.optionals (cfg.gui && currentSystem == "x86_64-linux") guiLinuxAmd64Packages;
 
   environment.variables.EDITOR = "vim";
-  environment.variables.TENV_AUTO_INSTALL = "true";
+  home-manager.extraSpecialArgs.cloudEnabled = cfg.cloud;
+  environment.variables.TENV_AUTO_INSTALL = lib.mkIf cfg.cloud "true";
 }

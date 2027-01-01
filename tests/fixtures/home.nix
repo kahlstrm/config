@@ -5,6 +5,8 @@
   devEnabled ? true,
   guiEnabled ? true,
   settings ? { },
+  cloudEnabled ? true,
+  osConfig ? { },
 }:
 let
   inherit
@@ -26,6 +28,8 @@ in
       isDarwin
       isLinux
       devEnabled
+      cloudEnabled
+      osConfig
       guiEnabled
       nix-index-database
       ;
