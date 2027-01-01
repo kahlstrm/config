@@ -212,6 +212,7 @@ in
   time.timeZone = "UTC";
   # The Steam session's player is in Helsinki
   jovian.steam.environment.TZ = "Europe/Helsinki";
+  services.inputplumber.enable = lib.mkForce false;
 
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";

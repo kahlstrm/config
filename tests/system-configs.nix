@@ -15,6 +15,7 @@ let
   # Exercise server roles without requiring private inputs on public CI runners.
   serverSystems = (import ../flake.nix).outputs (inputs // { secrets = toString ./fixtures; });
   server = name: serverSystems.nixosConfigurations.${name}.config;
+  pannu = server "pannu";
   dockerEnabled =
     cfg:
     cfg.virtualisation.docker.enable && builtins.elem "docker" cfg.users.users.kahlstrm.extraGroups;
@@ -76,7 +77,9 @@ assert lib.all
   ];
 assert dockerDisabled kiuas;
 assert dockerDisabled inputs.self.nixosConfigurations.frame-work.config;
-assert dockerEnabled (server "pannu");
+assert dockerEnabled pannu;
+assert pannu.jovian.steam.enable && pannu.services.sunshine.enable;
+assert !(pannu.systemd.services ? inputplumber);
 assert lib.all
   (cfg: !(cfg.environment.etc ? npmrc) && !(cfg.environment.variables ? NPM_CONFIG_GLOBALCONFIG))
   [
