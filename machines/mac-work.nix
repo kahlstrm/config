@@ -15,15 +15,7 @@ in
   # Set in Sept 2024 as part of the macOS Sequoia release.
   system.stateVersion = 5;
 
-  # extra homebrew config for this machine specifically
   homebrew = {
-    # TODO: migrate all these apps to casks
-    casks = [
-      #"discord"
-      #"zoom"
-      #"google-chrome"
-      #"brave"
-    ];
     brews = [
       "opencode"
     ];

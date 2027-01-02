@@ -6,14 +6,9 @@
 {
   system.stateVersion = 5;
 
-  # extra homebrew config for this machine specifically
   homebrew = {
-    # TODO: migrate all these apps to casks
     casks = [
       "vlc"
-      #"discord"
-      #"zoom"
-      #"google-chrome"
       "sidequest"
       "winbox"
       "bambu-studio"
@@ -21,7 +16,6 @@
       "moonlight"
       "virtual-desktop-streamer"
       "amp-app"
-      #"brave"
     ];
     masApps = {
       "telegram" = 747648890;

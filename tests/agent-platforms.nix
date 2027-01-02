@@ -2,6 +2,14 @@
 let
   inherit (pkgs) lib;
   linux = inputs.self.nixosConfigurations.agents.config;
+  # Rebind self so the hosted guest also sees the alternate revision.
+  otherRevision =
+    inputs.self
+    // (import ../flake.nix).outputs (inputs // { self = otherRevision; })
+    // {
+      rev = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    };
+  storeDisk = host: host.microvm.vms.agents.evaluatedConfig.config.microvm.storeDisk.drvPath;
   mac = inputs.self.darwinConfigurations.agent-macos-example.config;
   relative =
     cfg:
@@ -56,6 +64,7 @@ let
     )
   );
 in
+assert storeDisk vmHost == storeDisk otherRevision.nixosConfigurations.pannu.config;
 assert relative linux == relative mac;
 assert toolDirectories linux == toolDirectories mac;
 assert lib.hasPrefix "/Users/agent/.local/bin:/Users/agent/.opencode/bin:"

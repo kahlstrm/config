@@ -24,6 +24,7 @@ in
 (hmInput.lib.homeManagerConfiguration {
   inherit pkgs;
   extraSpecialArgs = {
+    toolchainEnabled = devEnabled && guiEnabled;
     inherit
       isDarwin
       isLinux

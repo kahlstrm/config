@@ -175,6 +175,24 @@ assert
   && home.programs.mergiraf.enable
   && !(home.xdg.configFile ? "ghostty/config")
   && !(home.xdg.configFile ? "ghostty/linux-keybinds");
+assert
+  let
+    home = pannu.home-manager.users.kahlstrm;
+    packages = pannu.environment.systemPackages ++ home.programs.neovim.extraPackages;
+    has = name: lib.any (p: (p.pname or "") == name) packages;
+  in
+  home.programs.neovim.enable
+  && home.programs.direnv.enable
+  && has "pnpm"
+  && !(lib.any has [
+    "go"
+    "gcc-wrapper"
+    "rustup"
+    "uv"
+    "gopls"
+    "rust-analyzer"
+    "nixd"
+  ]);
 assert dockerEnabled pannu;
 assert pannu.jovian.steam.enable && pannu.services.sunshine.enable;
 assert !(pannu.systemd.services ? inputplumber);

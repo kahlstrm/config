@@ -103,7 +103,6 @@
         personalEmail = personalEmail;
       };
       frameWork = {
-        desktop = "hyprland";
         system = "x86_64-linux";
         user = "kahlstrm";
         email = workEmail;
@@ -152,10 +151,7 @@
           desktop-login = import ./tests/desktop-login.nix { inherit pkgs inputs; };
           idle-suspend = import ./tests/idle-suspend.nix {
             inherit pkgs;
-            # Keep testing the Hyprland policy even when the laptop runs GNOME.
-            home =
-              (mkSystem "frame-work" (frameWork // { desktop = "hyprland"; }))
-              .config.home-manager.users.${frameWork.user};
+            home = inputs.self.nixosConfigurations.frame-work.config.home-manager.users.${frameWork.user};
           };
           nixarr-sso = import ./tests/nixarr-sso.nix { inherit pkgs; };
           backup = import ./tests/backup.nix { inherit pkgs; };
@@ -256,7 +252,6 @@
       nixosConfigurations.frame-work = mkSystem "frame-work" frameWork;
 
       nixosConfigurations.kiuas = mkSystem "kiuas" {
-        desktop = "hyprland";
         system = "x86_64-linux";
         user = "kahlstrm";
         email = personalEmail;

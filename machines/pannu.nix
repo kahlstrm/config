@@ -200,62 +200,23 @@ in
     rocmPackages.rocm-smi
   ];
 
-  networking.networkmanager.enable = true; # Easiest to use and most distros use this by default.
+  networking.networkmanager.enable = true;
   # Keep resolvconf when networkd is enabled for the agent VM tap.
   services.resolved.enable = false;
   local.netbirdClient.enable = true;
 
-  # Set your time zone.
   time.timeZone = "UTC";
   # The Steam session's player is in Helsinki
   jovian.steam.environment.TZ = "Europe/Helsinki";
   services.inputplumber.enable = lib.mkForce false;
 
-  # Configure network proxy if necessary
-  # networking.proxy.default = "http://user:password@proxy:port/";
-  # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
-
-  # Select internationalisation properties.
-  # i18n.defaultLocale = "en_US.UTF-8";
-  # console = {
-  #   font = "Lat2-Terminus16";
-  #   keyMap = "us";
-  #   useXkbConfig = true; # use xkb.options in tty.
-  # };
-
   security.rtkit.enable = true;
-  # Enable sound.
   services.pipewire = {
     enable = true;
     pulse.enable = true;
   };
 
-  # Some programs need SUID wrappers, can be configured further or are
-  # started in user sessions.
-  # programs.mtr.enable = true;
-  # programs.gnupg.agent = {
-  #   enable = true;
-  #   enableSSHSupport = true;
-  # };
-
-  # List services that you want to enable:
-
-  # Enable the OpenSSH daemon.
   services.openssh.enable = true;
-
-  # need to wait for 6.4.0+ rocm packages
-  # services.ollama = {
-  #   enable = true;
-  #   host = "0.0.0.0";
-  #   openFirewall = true;
-  #   acceleration = "rocm";
-  #   environmentVariables = {
-  #     OLLAMA_FLASH_ATTENTION = "1";
-  #     # currently not working for Gemma3 https://github.com/ggml-org/llama.cpp/issues/12352#issuecomment-2727452955
-  #     # OLLAMA_KV_CACHE_TYPE = "q8_0";
-  #   };
-  #   home = "/var/lib/ollama";
-  # };
 
   sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
     sopsFile = cloudflareEnvPath;

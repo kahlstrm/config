@@ -2,7 +2,7 @@
   config,
   lib,
   pkgs,
-  devEnabled,
+  toolchainEnabled,
   flakeRoot,
   ...
 }:
@@ -39,7 +39,7 @@ in
       # Keep single directory symlink at ~/.config/nvim without clobbering existing hosts;
       # generated provider/runtime settings load via wrapper --cmd before init.lua.
       sideloadInitLua = true;
-      initLua = lib.optionalString devEnabled ''
+      initLua = lib.optionalString toolchainEnabled ''
         vim.g.nix_rust_analyzer = ${builtins.toJSON (lib.getExe pkgs.rust-analyzer)}
       '';
 
@@ -117,7 +117,7 @@ in
           ripgrep
           fd
         ]
-        ++ lib.optionals devEnabled [
+        ++ lib.optionals toolchainEnabled [
           nixd
           nixfmt
           typescript

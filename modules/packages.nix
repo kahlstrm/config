@@ -23,6 +23,7 @@ in
   isLinux,
   currentSystem,
   currentSystemName,
+  toolchainEnabled,
   ...
 }:
 
@@ -82,23 +83,30 @@ let
   ];
 
   # Dev packages - programming languages, build tools
-  devPackages = with pkgs; [
-    gh
-    agenix
-    rustup
-    go
-    shellcheck
-    nodejs_24
-    pnpm
-    # corepack
-    python3
-    uv
-    gnumake
-    just
-    nixfmt
-    tlrc
-    actionlint
-  ];
+  devPackages =
+    with pkgs;
+    [
+      gh
+      agenix
+    ]
+    ++ lib.optionals toolchainEnabled [
+      rustup
+      go
+    ]
+    ++ [
+      shellcheck
+      nodejs_24
+      pnpm
+      python3
+    ]
+    ++ lib.optional toolchainEnabled uv
+    ++ [
+      gnumake
+      just
+      nixfmt
+      tlrc
+      actionlint
+    ];
 
   devDarwinPackages = with pkgs; [
     (withLibiconv clang)
@@ -109,10 +117,7 @@ let
     mise
   ];
 
-  devLinuxPackages = with pkgs; [
-    gcc
-    bubblewrap
-  ];
+  devLinuxPackages = with pkgs; lib.optional toolchainEnabled gcc ++ [ bubblewrap ];
 
   # Cloud packages - cloud SDKs and Kubernetes tools
   cloudPackages = with pkgs; [

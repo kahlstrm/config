@@ -11,7 +11,6 @@ name:
   user,
   email,
   gui ? true,
-  desktop ? null,
   useOutOfStoreSymlink ? true,
   allowUnfree ? true,
   # https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md
@@ -41,10 +40,6 @@ let
     nixarr
     ;
   guiEnabled = gui || isDarwin;
-  desktops = {
-    gnome = ../modules/gnome.nix;
-    hyprland = ../modules/hyprland.nix;
-  };
   devEnabled = packages.dev or true;
   # The config files for this system.
   nixConfig = ../modules/nix-config;
@@ -59,6 +54,7 @@ let
     // packages;
   };
   specialArgs = {
+    toolchainEnabled = devEnabled && guiEnabled;
     inherit
       devEnabled
       inputs
@@ -83,9 +79,6 @@ let
     flakeRoot = flakeRootPath;
   };
 in
-assert lib.assertMsg (
-  desktop == null || (isLinux && gui && builtins.hasAttr desktop desktops)
-) "mkSystem ${name}: desktop must be null or, on Linux with gui enabled, gnome or hyprland";
 systemFunc {
   inherit system specialArgs;
   # We expose some extra arguments so that our modules can parameterize
@@ -112,7 +105,7 @@ systemFunc {
     }
     machineConfig
   ]
-  ++ lib.optional (desktop != null) desktops.${desktop}
+  ++ lib.optional (isLinux && guiEnabled) ../modules/hyprland.nix
   ++ (lib.optionals isLinux [
     inputs.agenix.nixosModules.default
   ])

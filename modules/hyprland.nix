@@ -223,7 +223,7 @@ in
     {
       # Point Ghostty and btop at Noctalia's generated themes declaratively so
       # Noctalia's template hooks live-reload without trying to edit read-only
-      # Nix store symlinks (macOS and GNOME hosts keep the shared defaults).
+      # Nix store symlinks (macOS hosts keep the shared defaults).
       xdg.configFile."ghostty/config".source = pkgs.writeText "ghostty-config" (
         builtins.replaceStrings [ "theme=Ayu" ] [ "theme = noctalia" ] (
           builtins.readFile (flakeRoot + /config/ghostty/config)

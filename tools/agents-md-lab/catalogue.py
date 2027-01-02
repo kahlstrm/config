@@ -86,7 +86,7 @@ VM = [
     Rule(
         "vm-manifest",
         """You run as `agent` in a dedicated coding environment. Read
-        `/etc/agent-environment.json` for the deployed revision, capabilities, and paths.
+        `/etc/agent-environment.json` for capabilities and paths.
         The manifest's `configuration` identifies the managing Nix flake;
         `configCheckout` is its working checkout and `workspaces` is for other projects.
         The manifest describes whether this environment is a VM or a dedicated machine.""",
@@ -161,7 +161,9 @@ VM = [
         `agent-deploy` requests a detached deployment of the configured environment from
         merged upstream `main`. It accepts no commit or target arguments. Inspect
         `systemctl status agent-deploy` and
-        `/nix/var/nix/profiles/agent-deploy/status.json` for progress and failures.""",
+        `/nix/var/nix/profiles/agent-deploy/status.json` for the attempted revision, progress and failures.
+        A fresh VM may have no status file. After a host image update it may still describe
+        an earlier attempt. Check `readlink -f /run/current-system` for the active system.""",
     ),
     Rule(
         "vm-boot-deployment",

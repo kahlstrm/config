@@ -5,7 +5,7 @@ Storage maintenance for Pannu's system Docker daemon, the T3 host, and Sunshine 
 ## Decisions
 
 - **Disable InputPlumber on this desktop.** Steam Input and Sunshine handle controller input here. Disabling InputPlumber also removes SteamOS Manager’s automatic conversion of composite devices into virtual Steam Deck controllers. Revisit this override if a controller needs device aggregation or Steam Deck emulation.
-- **Keep development tools and Docker on the host.** The host omits the optional cloud and Kubernetes CLI bundle. Guest environments and services select their own tools.
+- **Keep Docker, Node, pnpm and agent tools on the host.** Use project shells for compilers and language servers. The host omits the cloud CLI bundle. Guest environments and services select their own tools.
 - **Prune dangling images weekly.** The persistent `docker-image-prune` timer catches up after downtime. Docker measures the 30 days from image creation, so an older image can qualify as soon as it loses its tag and its last container reference. We use `docker image prune` to preserve tagged images, stopped containers, volumes and networks. NixOS's Docker auto-prune runs the broader `docker system prune`.
 - **Give the T3 host its own disk space.** A second T3 environment runs beside [the agents VM](agents.md) and keeps its files in a disk image on the games disk. The image reserves its full size when it is created, so neither the environment nor games can use up the other's space. The disk has no unallocated space for a partition.
 - **Serve the T3 host at a normal HTTPS address.** T3 can then link it like any other machine. The program is installed and first started by hand. After that the service starts at boot.
