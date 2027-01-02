@@ -247,6 +247,36 @@ in
             clipboard_keep_from_closed_apps = true;
             launch_apps_as_systemd_services = true;
             polkit_agent = true;
+            # An explicit list replaces Noctalia's default session actions.
+            session.actions = [
+              {
+                action = "lock";
+                shortcut = "1";
+              }
+              {
+                action = "logout";
+                shortcut = "2";
+              }
+              {
+                action = "lock_and_suspend";
+                shortcut = "3";
+              }
+              {
+                action = "reboot";
+                shortcut = "4";
+              }
+              {
+                action = "shutdown";
+                shortcut = "5";
+                variant = "destructive";
+              }
+              {
+                action = "command";
+                label = "Turn off displays";
+                command = "noctalia msg dpms-off";
+                lockscreen_shortcut = "Escape";
+              }
+            ];
             animation = {
               enabled = true;
               speed = 2.5;
