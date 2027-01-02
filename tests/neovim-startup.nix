@@ -6,7 +6,7 @@ let
   devHm = evalHome { inherit pkgs; };
   baseHm = evalHome {
     inherit pkgs;
-    devEnabled = false;
+    profiles = [ ];
   };
   jvmHm = evalHome {
     inherit pkgs;

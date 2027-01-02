@@ -12,6 +12,8 @@ let
   ];
 in
 {
+  imports = [ ../modules/profiles/workstation.nix ];
+
   # Set in Sept 2024 as part of the macOS Sequoia release.
   system.stateVersion = 5;
 

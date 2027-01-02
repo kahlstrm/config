@@ -18,8 +18,6 @@
         currentSystemUser = "test";
         currentSystemName = "test-nixos";
         isLinux = true;
-        devEnabled = true;
-        guiEnabled = true;
       };
       modules = [
         ../../modules/nixos

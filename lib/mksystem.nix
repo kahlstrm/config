@@ -10,13 +10,8 @@ name:
   system,
   user,
   email,
-  gui ? true,
-  useOutOfStoreSymlink ? true,
-  allowUnfree ? true,
   # https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md
   secureBoot ? false,
-  # Package categories - all default to true for backwards compatibility
-  packages ? { },
 }:
 
 let
@@ -39,31 +34,13 @@ let
     lanzaboote
     nixarr
     ;
-  guiEnabled = gui || isDarwin;
-  devEnabled = packages.dev or true;
-  # The config files for this system.
-  nixConfig = ../modules/nix-config;
-  machineConfig = ../machines/${name}.nix;
-  OSConfig = ../modules/${os-short};
-  HMConfig = ../modules/home-manager;
-  shared = ../modules/shared.nix;
-  systemPackages = import ../modules/packages.nix {
-    packages = {
-      gui = guiEnabled;
-    }
-    // packages;
-  };
   specialArgs = {
-    toolchainEnabled = devEnabled && guiEnabled;
     inherit
-      devEnabled
       inputs
-      guiEnabled
       isDarwin
       isLinux
       os-short
       nix-index-database
-      useOutOfStoreSymlink
       personalEmail
       ;
     resolvedModules = {
@@ -81,39 +58,22 @@ let
 in
 systemFunc {
   inherit system specialArgs;
-  # We expose some extra arguments so that our modules can parameterize
-  # better based on these values.
   modules = [
     {
-      # Apply our overlays. Overlays are keyed by system type so we have
-      # to go through and apply our system type. We do this first so
-      # the overlays are available globally.
       nixpkgs.overlays = overlays;
-
-      # Allow unfree packages.
-      nixpkgs.config.allowUnfree = allowUnfree;
+      nixpkgs.config.allowUnfree = true;
     }
-
-    nixConfig
-    systemPackages
-    shared
-    OSConfig
-    # TODO: make user config & home-manager optional
+    ../modules/nix-config
+    ../modules/profiles/base.nix
+    ../modules/shared.nix
+    ../modules/${os-short}
     (import ./home-manager.nix { inherit home-manager specialArgs; })
-    {
-      home-manager.users.${user} = import HMConfig;
-    }
-    machineConfig
+    { home-manager.users.${user} = import ../modules/home-manager; }
+    ../machines/${name}.nix
   ]
-  ++ lib.optional (isLinux && guiEnabled) ../modules/hyprland.nix
-  ++ (lib.optionals isLinux [
-    inputs.agenix.nixosModules.default
-  ])
-  ++ (lib.optionals devEnabled [
-    ../modules/codex.nix
-  ])
-  ++ (lib.optionals secureBoot [
+  ++ lib.optional isLinux inputs.agenix.nixosModules.default
+  ++ lib.optionals secureBoot [
     lanzaboote.nixosModules.lanzaboote
     ../modules/lanzaboote.nix
-  ]);
+  ];
 }

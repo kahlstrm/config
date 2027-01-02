@@ -209,9 +209,6 @@
         system = "x86_64-linux";
         user = "kahlstrm";
         email = personalEmail;
-        gui = false;
-        packages.cloud = false;
-        useOutOfStoreSymlink = false;
       };
 
       darwinConfigurations.agent-macos-example = inputs.darwin-unstable.lib.darwinSystem {
@@ -229,26 +226,12 @@
         system = "x86_64-linux";
         user = "kahlstrm";
         email = personalEmail;
-        gui = false;
-        useOutOfStoreSymlink = false;
-        packages = {
-          dev = false;
-          cloud = false;
-          databases = false;
-        };
       };
 
       nixosConfigurations.zima = mkSystem "zima" {
         system = "x86_64-linux";
         user = "kahlstrm";
         email = personalEmail;
-        gui = false;
-        useOutOfStoreSymlink = false;
-        packages = {
-          dev = false;
-          cloud = false;
-          databases = false;
-        };
       };
 
       nixosConfigurations.frame-work = mkSystem "frame-work" frameWork;

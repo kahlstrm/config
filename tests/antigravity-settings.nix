@@ -11,17 +11,16 @@ let
     username = "kahlstrm";
   };
   linuxHeadlessHome =
-    devEnabled:
+    profiles:
     evalHome {
       pkgs = inputs.nixpkgs-unstable-nixos.legacyPackages.x86_64-linux;
       username = "kahlstrm";
-      guiEnabled = false;
-      inherit devEnabled;
+      inherit profiles;
     };
 
   darwinActivation = darwinHome.home.activation.antigravitySettings;
-  linuxDev = linuxHeadlessHome true;
-  server = linuxHeadlessHome false;
+  linuxDev = linuxHeadlessHome [ ../modules/home-manager/development.nix ];
+  server = linuxHeadlessHome [ ];
   linuxActivation = linuxDev.home.activation.antigravitySettings;
 
   sampleAllow = [

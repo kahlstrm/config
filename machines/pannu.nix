@@ -23,6 +23,7 @@ let
 in
 {
   imports = [
+    ../modules/profiles/development.nix
     # Include the results of the hardware scan.
     ./hardware/pannu.nix
     ../modules/remote-builder.nix

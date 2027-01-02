@@ -139,8 +139,6 @@ in
     ];
   };
 
-  environment.systemPackages = with pkgs; [ btrfs-progs ];
-
   sops.secrets."cloudflare-env" = lib.mkIf hasCloudflareEnv {
     sopsFile = cloudflareEnvPath;
     format = "binary";

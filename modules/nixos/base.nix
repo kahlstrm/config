@@ -1,6 +1,5 @@
 { lib, options, ... }:
 {
-  imports = [ ./graphical-defaults.nix ];
   # Disable the graphical desktop's implicit speech service and voice data.
   services.speechd.enable = false;
 

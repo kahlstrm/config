@@ -2,10 +2,13 @@
 {
   pkgs,
   username ? "tester",
-  devEnabled ? true,
-  guiEnabled ? true,
+  profiles ? [
+    ../../modules/home-manager/development.nix
+    ../../modules/home-manager/toolchain.nix
+    ../../modules/home-manager/cloud.nix
+    ../../modules/home-manager/desktop.nix
+  ],
   settings ? { },
-  cloudEnabled ? true,
   osConfig ? { },
 }:
 let
@@ -24,24 +27,19 @@ in
 (hmInput.lib.homeManagerConfiguration {
   inherit pkgs;
   extraSpecialArgs = {
-    toolchainEnabled = devEnabled && guiEnabled;
     inherit
       isDarwin
       isLinux
-      devEnabled
-      cloudEnabled
       osConfig
-      guiEnabled
       nix-index-database
       ;
     currentSystemName = "test-${if isDarwin then "darwin" else "linux"}";
     currentSystemUser = username;
     currentSystemEmail = "test@example.com";
     personalEmail = "test@example.com";
-    useOutOfStoreSymlink = false;
     flakeRoot = ../../.;
   };
-  modules = [
+  modules = profiles ++ [
     ../../modules/home-manager
     {
       home.username = username;

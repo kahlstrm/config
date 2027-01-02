@@ -3,9 +3,6 @@
   config,
   lib,
   isDarwin,
-  isLinux,
-  guiEnabled,
-  cloudEnabled,
   flakeRoot,
   pkgs,
   ...
@@ -23,10 +20,6 @@ let
       "/opt/homebrew/share/zsh/site-functions"
     else
       "/usr/local/share/zsh/site-functions";
-  fpathPrefix = lib.concatStringsSep " " (
-    lib.optional cloudEnabled ''"${omz}/plugins/terraform"''
-    ++ lib.optional isDarwin ''"${brewSiteFunctions}"''
-  );
   omzLibs = [
     "spectrum.zsh"
     "functions.zsh"
@@ -101,13 +94,8 @@ in
       dcup = "docker compose up";
       dcdown = "docker compose down";
     }
-    // lib.optionalAttrs cloudEnabled { k = "kubectl"; }
     // lib.optionalAttrs (args.osConfig.programs.nix-ld.enable or false) {
       nix-ld-enable = "export LD_LIBRARY_PATH=$NIX_LD_LIBRARY_PATH";
-    }
-    // lib.optionalAttrs (isLinux && guiEnabled) {
-      pbcopy = "wl-copy";
-      pbpaste = "wl-paste";
     };
   };
 
@@ -124,7 +112,7 @@ in
     (lib.mkOrder 550 ''
       # Also prepend Homebrew site-functions here so shells skipping /etc/zshrc (e.g. NOSYSZSHRC=1)
       # keep the exact same fpath and do not invalidate .zcompdump.
-      fpath=(${fpathPrefix} $fpath ${lib.optionalString dockerEnabled ''"${zsh-custom.out}/completions"''})
+      fpath=(${lib.optionalString isDarwin ''"${brewSiteFunctions}"''} $fpath ${lib.optionalString dockerEnabled ''"${zsh-custom.out}/completions"''})
       # Nix zsh already includes its own /nix/store/.../share/zsh/$ZSH_VERSION/functions in fpath;
       # drop duplicate profile copies so compaudit does not scan the same built-ins 3x.
       if (( ''${fpath[(I)/nix/store/*-zsh-*/share/zsh/$ZSH_VERSION/functions]} )); then
@@ -140,14 +128,20 @@ in
       autoload -Uz colors && colors
       ${lib.concatMapStringsSep "\n" (f: ''source "${omz}/lib/${f}"'') omzLibs}
       source "${omz}/plugins/git/git.plugin.zsh"
-      ${lib.optionalString cloudEnabled ''source "${omz}/plugins/terraform/terraform.plugin.zsh"''}
       ${lib.optionalString dockerEnabled ''source "${zsh-custom.out}/plugins/docker-aliases/docker-aliases.plugin.zsh"''}
       source "${zsh-custom.out}/plugins/git-extended/git-extended.plugin.zsh"
       source "${zsh-custom.out}/themes/${zsh-custom.theme}.zsh-theme"
     '')
-    # Static equivalent of `mise activate --shims zsh` (checked in tests/zsh-startup.nix).
-    (lib.optionalString isDarwin ''
-      export PATH="''${MISE_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
+    # Set PATH before cloud completions (990) probe for user-installed tools.
+    (lib.mkOrder 950 (
+      # Static equivalent of `mise activate --shims zsh` (checked in tests/zsh-startup.nix).
+      lib.optionalString isDarwin ''
+        export PATH="''${MISE_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
+      ''
+    ))
+    (lib.mkOrder 960 ''
+      # Assumes GOPATH is exported or default ~/go (avoids spawning go on startup).
+      PATH="$PATH:$HOME/.local/bin:''${GOPATH:-$HOME/go}/bin"
     '')
     (
       if isDarwin then
@@ -171,48 +165,6 @@ in
           }
         ''
     )
-    ''
-      # Assumes GOPATH is exported or default ~/go (avoids spawning go on startup).
-      PATH="$PATH:$HOME/.local/bin:''${GOPATH:-$HOME/go}/bin"
-    ''
-    (lib.optionalString cloudEnabled ''
-      ssm-ec2() {
-        local instances id global_args=() ssm_args=()
-
-        while [[ $# -gt 0 ]]; do
-          case "$1" in
-            --profile)
-              [[ -z "''${2:-}" ]] && echo "Error: --profile requires a value." >&2 && return 1
-              global_args+=(--profile "$2"); shift 2 ;;
-            --region)
-              [[ -z "''${2:-}" ]] && echo "Error: --region requires a value." >&2 && return 1
-              global_args+=(--region "$2"); shift 2 ;;
-            *) ssm_args+=("$1"); shift ;;
-          esac
-        done
-
-        if ! instances=$(aws ec2 describe-instances \
-          "''${global_args[@]}" \
-          --query "Reservations[].Instances[?State.Name=='running'].[InstanceId, Tags[?Key=='Name'].Value|[0]]" \
-          --output text); then
-          echo "Failed to list EC2 instances (check AWS profile/credentials)." >&2
-          return 1
-        fi
-
-        [ -z "$instances" ] && echo "No running instances found." >&2 && return 1
-
-        id=$(printf '%s\n' "$instances" | fzf | awk '{print $1}')
-        [ -z "$id" ] && echo "No instance selected." >&2 && return 1
-
-        aws ssm start-session "''${global_args[@]}" --target "$id" "''${ssm_args[@]}"
-      }
-
-      # Fallback AWS completion (aws_completer uses bash-style completion).
-      if command -v aws_completer >/dev/null 2>&1; then
-        autoload -Uz bashcompinit && bashcompinit
-        complete -C aws_completer aws
-      fi
-    '')
     ''
       if [ -f ~/.zshrc_external ]; then
         source ~/.zshrc_external

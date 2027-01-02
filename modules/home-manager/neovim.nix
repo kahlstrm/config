@@ -2,20 +2,11 @@
   config,
   lib,
   pkgs,
-  toolchainEnabled,
   flakeRoot,
   ...
 }:
 let
   cfg = config.local.neovim;
-
-  # nvim-lspconfig's `tsc` probes `tsc` then `tsgo` for TypeScript >= 7.
-  # Exposing `tsgo -> pkgs.typescript/bin/tsc` keeps project-local TS 7+ first
-  # and avoids clobbering older TS 5 `tsc` on PATH while ensuring LSP fallback.
-  tsgoFallback = pkgs.runCommand "tsgo-fallback" { } ''
-    mkdir -p $out/bin
-    ln -s ${lib.getExe' pkgs.typescript "tsc"} $out/bin/tsgo
-  '';
 
   kotlinLanguageServer = pkgs.kotlin-language-server.override {
     maven = pkgs.maven.override { jdk_headless = pkgs.jdk; };
@@ -39,10 +30,6 @@ in
       # Keep single directory symlink at ~/.config/nvim without clobbering existing hosts;
       # generated provider/runtime settings load via wrapper --cmd before init.lua.
       sideloadInitLua = true;
-      initLua = lib.optionalString toolchainEnabled ''
-        vim.g.nix_rust_analyzer = ${builtins.toJSON (lib.getExe pkgs.rust-analyzer)}
-      '';
-
       plugins = with pkgs.vimPlugins; [
         # UI
         which-key-nvim
@@ -109,34 +96,22 @@ in
         conform-nvim
       ];
 
-      extraPackages =
-        with pkgs;
-        [
-          # Base tools (already in corePackages; listed for self-contained wrapper/tests)
-          git
-          ripgrep
-          fd
-        ]
-        ++ lib.optionals toolchainEnabled [
-          nixd
-          nixfmt
-          typescript
-          tsgoFallback
-          oxlint
-          tsgolint
-          oxfmt
-          gopls
-          terraform-ls
-          lua-language-server
-          stylua
-          ty
-          ruff
-          rust-analyzer
-        ]
-        ++ lib.optionals cfg.jvmLsp.enable [
-          jdt-language-server
-          kotlinLanguageServer
-        ];
+      extraPackages = lib.mkMerge [
+        (lib.mkBefore (
+          with pkgs;
+          [
+            git
+            ripgrep
+            fd
+          ]
+        ))
+        (lib.mkIf cfg.jvmLsp.enable (
+          lib.mkAfter [
+            pkgs.jdt-language-server
+            kotlinLanguageServer
+          ]
+        ))
+      ];
     };
   };
 }

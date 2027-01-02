@@ -291,6 +291,7 @@ in
       git
       gh
       jq
+      sqlite
       curl
       ripgrep
       tmux

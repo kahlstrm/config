@@ -8,6 +8,7 @@
 }:
 {
   imports = [
+    ../modules/profiles/workstation.nix
     resolvedModules.mdatp
     resolvedModules.nixos-hardware.framework-amd-ai-300-series
     # Include the results of the hardware scan.

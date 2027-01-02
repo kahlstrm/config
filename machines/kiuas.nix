@@ -7,6 +7,7 @@
 }:
 {
   imports = [
+    ../modules/profiles/workstation.nix
     ./hardware/kiuas.nix
     ../modules/nixos/workstation.nix
   ];

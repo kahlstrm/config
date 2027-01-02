@@ -1,5 +1,4 @@
-{ lib, guiEnabled, ... }:
-lib.mkIf guiEnabled {
+{
   hardware.graphics.enable = true;
 
   # Use the prebuilt archive while keeping regional preferences independent.

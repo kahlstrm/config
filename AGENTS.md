@@ -83,7 +83,7 @@ from `~/config`. GitHub Actions workflows for both areas live at the root in
 All hosts follow rolling unstable (`nixpkgs-unstable-nixos` on Linux, `nixpkgs-unstable-darwin` on macOS). After updating `flake.lock`, run `make diff-poenttoe`, `make diff-zima`, or `make diff-pannu` (with optional `BASE=<ref>`) to inspect derivation diffs ahead of `make deploy-*`.
 
 ### Out-of-Store Symlinks
-Mutable app configs that write back through their config file (such as Spaceman on macOS) use `useOutOfStoreSymlink`. Neovim and Hyprland are store-managed (`flakeRoot + /config/...`).
+Mutable app configs that write back through their config file (such as Spaceman on macOS) use `config.lib.file.mkOutOfStoreSymlink`. Neovim and Hyprland are store-managed (`flakeRoot + /config/...`).
 
 ### Tools
 Write programs that this repository packages and runs, such as services, deploy runners and helpers, in Go, not Python. Use the standard library only, build them with `buildGoModule` and `vendorHash = null`, and run their unit tests with `go test` in the build (`doCheck = true`). `modules/agent-github/package.nix` and `modules/agents/environment/deploy-runner.nix` are the pattern. NixOS VM test scripts stay Python, because the test driver requires it.

@@ -4,6 +4,8 @@
   ...
 }:
 {
+  imports = [ ../modules/profiles/workstation.nix ];
+
   system.stateVersion = 5;
 
   homebrew = {

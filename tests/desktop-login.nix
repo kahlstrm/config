@@ -9,12 +9,12 @@ pkgs.testers.runNixOSTest {
         specialArgs.flakeRoot = ../.;
       })
       ../modules/nixos/base.nix
+      ../modules/nixos/graphical-defaults.nix
       ../modules/hyprland-session.nix
       ../modules/fingerprint.nix
     ];
     _module.args = {
       currentSystemUser = "alice";
-      guiEnabled = true;
     };
     virtualisation = {
       memorySize = 4096;
