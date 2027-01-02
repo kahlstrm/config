@@ -53,10 +53,7 @@
   services.fstrim.enable = true;
 
   # NVIDIA open kernel modules.
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
+  hardware.graphics.enable = true;
   services.xserver.videoDrivers = [ "nvidia" ];
   hardware.nvidia = {
     modesetting.enable = true;

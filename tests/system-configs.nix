@@ -64,7 +64,9 @@ assert lib.all (
 assert lib.all
   (
     cfg:
-    !cfg.services.printing.enable
+    cfg.hardware.graphics.enable32Bit == cfg.programs.steam.enable
+    && cfg.services.pipewire.alsa.support32Bit == cfg.hardware.graphics.enable32Bit
+    && !cfg.services.printing.enable
     && cfg.services.avahi.enable
     && cfg.services.avahi.nssmdns4
     && !(cfg.systemd.services ? cups)
@@ -195,6 +197,7 @@ assert
   ]);
 assert dockerEnabled pannu;
 assert pannu.jovian.steam.enable && pannu.services.sunshine.enable;
+assert pannu.hardware.graphics.enable32Bit && pannu.services.pipewire.alsa.support32Bit;
 assert !(pannu.systemd.services ? inputplumber);
 assert lib.all
   (cfg: !(cfg.environment.etc ? npmrc) && !(cfg.environment.variables ? NPM_CONFIG_GLOBALCONFIG))

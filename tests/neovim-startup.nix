@@ -2,14 +2,13 @@
 { pkgs, inputs }:
 let
   inherit (pkgs) lib;
-  evalHome = import ./fixtures/home.nix { inherit inputs; };
-  devHm = evalHome { inherit pkgs; };
+  editorPkgs = pkgs.extend (import ../overlays/neovim.nix);
+  evalHome = args: import ./fixtures/home.nix { inherit inputs; } (args // { pkgs = editorPkgs; });
+  devHm = evalHome { };
   baseHm = evalHome {
-    inherit pkgs;
     profiles = [ ];
   };
   jvmHm = evalHome {
-    inherit pkgs;
     settings.local.neovim.jvmLsp.enable = true;
   };
 
@@ -51,6 +50,16 @@ pkgs.runCommand "neovim-startup-tests"
   }
   ''
     set -euo pipefail
+
+    # Avoid per-file fixup work without losing any of the editor's runtime.
+    for wrapper in ${devNvim} ${baseNvim}; do
+      test -x "$wrapper/bin/vim"
+      test -s "$wrapper/share/man/man1/nvim.1.gz" || test -s "$wrapper/share/man/man1/nvim.1"
+      if [[ ! "$wrapper/share/nvim/runtime" -ef "${pkgs.neovim-unwrapped}/share/nvim/runtime" ]]; then
+        echo "Neovim wrapper does not share the original runtime directory" >&2
+        exit 1
+      fi
+    done
 
     run_nvim_check() {
       local mode="$1"
