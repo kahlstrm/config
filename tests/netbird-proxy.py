@@ -3,9 +3,11 @@
 import time
 
 
-proxy_a.wait_until_succeeds("curl -fsS http://10.1.1.61:8989/ | grep -qi Sonarr", timeout=15)
-listeners = proxy_a.succeed("ss -ltnH 'sport = :8989' | awk '{print $4}'").split()
-assert listeners == ["10.1.1.61:8989"], listeners
+sonarr_port = json.loads(fake_client.succeed("cat /etc/inventory/services.json"))["sonarr"]["port"]
+origin = f"10.1.1.61:{sonarr_port}"
+proxy_a.wait_until_succeeds(f"curl -fsS http://{origin}/ | grep -qi Sonarr", timeout=15)
+listeners = proxy_a.succeed(f"ss -ltnH 'sport = :{sonarr_port}' | awk '{{print $4}}'").split()
+assert listeners == [origin], listeners
 
 
 def api_command(path, body=None, method=None):
@@ -32,16 +34,43 @@ def renew(node, name):
     return serial
 
 
-def provision(node, name):
-    response = fake_client.succeed(proxy_api("proxy-tokens", {"name": name}))
-    record = json.loads(response)
-    token = record["plain_token"]
-    node.succeed(f"umask 077 && echo NB_PROXY_TOKEN={token} > /run/proxy.env")
-    return record["id"]
+tokens_dir = "/tmp/registrations"
+tokens_tf = f"{tf_env} tofu -chdir={tokens_dir}"
+fake_client.succeed(
+    f"umask 077; mkdir -p {tokens_dir}/hosts/{{alpha,beta}} && "
+    f"cp -rL /etc/tokens/* /tmp/tf/provider.tf {tokens_dir}/ && "
+    f"cd {tokens_dir} && age-keygen -o recovery && "
+    "age-keygen -y recovery > recovery.pub"
+)
+fake_client.succeed(f"{tokens_tf} get -no-color")
+
+
+def issue(*slots):
+    bindings = json.dumps({"registrations": {"alpha": slots, "beta": ["first"]}})
+    fake_client.succeed(f"echo '{bindings}' > {tokens_dir}/terraform.tfvars.json")
+    fake_client.succeed(f"{tokens_tf} apply -auto-approve -input=false -no-color")
+    return json.loads(fake_client.succeed(f"{tokens_tf} output -json ids"))
+
+
+def deliver(node, name, slot):
+    # Only public keys and ciphertext cross the test driver.
+    public = node.succeed("cut -d' ' -f1,2 /var/lib/lab-host.pub").strip()
+    recovery = fake_client.succeed(f"cat {tokens_dir}/recovery.pub").strip()
+    keys = json.dumps({"hosts": {name + ".kalski.xyz": public}, "recovery": recovery})
+    path = f"hosts/{name}/netbird-proxy.env"
+    fake_client.succeed(
+        f"set -o pipefail; cd {tokens_dir} && {tf_env} just -f proxy.just encrypt {name} {slot} . '{keys}' tofu && "
+        f"SOPS_AGE_KEY_FILE=$PWD/recovery sops decrypt --input-type binary --output-type binary {path} "
+        "| grep -q '^NB_PROXY_TOKEN=nbx_'"
+    )
+    encrypted = fake_client.succeed(f"base64 -w0 {tokens_dir}/{path}")
+    node.succeed(f"echo {encrypted} | base64 -d > /var/lib/proxy.enc")
+    node.succeed("systemctl restart sops-install-secrets")
 
 
 def register(node, name):
-    token_id = provision(node, name)
+    node.succeed("ssh-keygen -q -t ed25519 -N '' -f /var/lib/lab-host")
+    deliver(node, name, "first")
     node.succeed(f"cat <<'EOF' > /run/management.crt\n{caddy_ca}\nEOF")
     renew(node, name)
     node.succeed("systemctl start proxy")
@@ -49,7 +78,6 @@ def register(node, name):
         proxy_api("clusters") + f""" | jq -e '.[] | select(.address == "{name}.example.test" and .online and .private)'""",
         timeout=30,
     )
-    return token_id
 
 
 def publish(name, ip, label, group=None, *, port=None):
@@ -140,7 +168,8 @@ fake_client.wait_until_succeeds(proxy_api("clusters"), timeout=30)
 
 proxy_a.wait_until_succeeds("curl -fsS http://127.0.0.1:8096/Startup/User >/dev/null", timeout=45)
 proxy_a.succeed("sh /etc/setup-media")
-alpha_token_id = register(proxy_a, "alpha")
+alpha_token_id = issue("first")["alpha.first"]
+register(proxy_a, "alpha")
 register(proxy_b, "beta")
 admin_mesh, alpha_lan, alpha_denied = check_host(proxy_a, "alpha", "61", "admin", fake_admin, fake_media)
 media_mesh, beta_lan, beta_denied = check_host(proxy_b, "beta", "62", "media", fake_media, fake_admin)
@@ -150,7 +179,23 @@ media_mesh, beta_lan, beta_denied = check_host(proxy_b, "beta", "62", "media", f
 admin_peer, = [peer for peer in json.loads(management("peers")) if peer["ip"] == admin_nb_ip]
 membership = {"name": "lab-sonarr", "peers": [admin_peer["id"]]}
 group_ids["lab-sonarr"] = json.loads(management("groups", "POST", membership))["id"]
-sonarr_host = publish("alpha", "10.1.1.61", "sonarr", "lab-sonarr", port=8989)
+# Use the same JSON as the NixOS guest, with lab-only host and group bindings.
+private_dir = "/tmp/private"
+bindings = json.dumps({"sonarr_group": group_ids["lab-sonarr"]})
+fake_client.succeed(
+    f"mkdir -p {private_dir}/infra/netbird && "
+    f"cp -rL /etc/inventory {private_dir}/ && "
+    f"cp -rL /etc/lab-services/private-services {private_dir}/infra/netbird/ && "
+    f"cp /tmp/tf/provider.tf /etc/lab-services/lab.tf {private_dir}/ && "
+    f"echo '{bindings}' > {private_dir}/terraform.tfvars.json"
+)
+private_tf = f"{tf_env} tofu -chdir={private_dir}"
+fake_client.succeed(f"{private_tf} get -no-color")
+fake_client.succeed(f"{private_tf} apply -auto-approve -input=false -no-color")
+fake_client.succeed(f"{private_tf} plan -detailed-exitcode -input=false -no-color")
+sonarr_host = fake_client.succeed(f"{private_tf} output -raw sonarr_host").strip()
+assert sonarr_host == "sonarr.alpha.example.test", sonarr_host
+print("private inventory applied and refreshed with no changes")
 sonarr_curl = "curl -sS --max-time 4 --cacert /run/lab-ca.crt"
 sonarr_ui = f"{sonarr_curl} -f https://{sonarr_host}/ | grep -qi Sonarr"
 first_check = time.monotonic()
@@ -162,7 +207,7 @@ assert status_code(fake_admin, f"{sonarr_curl} https://{sonarr_host}/") == "200"
 fake_media.fail(shared_request(sonarr_curl, sonarr_host, sonarr_ip) + " -f")
 for guest in (fake_lanhost, fake_tv):
     assert status_code(guest, shared_request(sonarr_curl, sonarr_host, "10.1.1.61")) == "404"
-    guest.fail("curl --max-time 3 http://10.1.1.61:8989/")
+    guest.fail(f"curl --max-time 3 http://{origin}/")
 print("Sonarr lab: admin UI allowed, media and LAN excluded, firewalled origin")
 
 # Observe the proxy headers separately from Sonarr's external auth mode.
@@ -325,7 +370,7 @@ set_membership(True)
 
 # Revoke the lab registration through the account API, leaving beta running.
 started = time.monotonic()
-fake_client.succeed(proxy_api(f"proxy-tokens/{alpha_token_id}") + " -X DELETE")
+issue()
 fake_client.succeed(proxy_api("proxy-tokens") + f""" | jq -e '.[] | select(.id == "{alpha_token_id}" and .revoked)'""")
 proxy_a.wait_until_succeeds(
     "journalctl -u proxy --no-pager | grep 'Unauthenticated.*token expired or revoked' >/dev/null",
@@ -340,7 +385,8 @@ print(f"LAN HTTP status after registration disconnect: {revoked_status}")
 assert revoked_status in ("200", "404", "503"), revoked_status
 assert status_code(fake_lanhost, request + " -H 'X-Lab: wrong'") in ("401", "404", "503")
 proxy_a.succeed("systemctl stop proxy")
-replacement_id = provision(proxy_a, "alpha-replacement")
+replacement_id = issue("second")["alpha.second"]
+deliver(proxy_a, "alpha", "second")
 assert replacement_id != alpha_token_id
 proxy_a.succeed("systemctl start proxy")
 fake_lanhost.wait_until_succeeds(alpha_lan, timeout=60)
@@ -350,6 +396,29 @@ fake_admin.wait_until_succeeds(sonarr_ui, timeout=60)
 print("membership lab: access restored after regrant and proxy replacement")
 print("replacement registration restored service, independent cluster still available")
 
+# A bad deployment must leave the preceding credential available for recovery.
+ids = issue("second", "third")
+assert ids["alpha.second"] == replacement_id != ids["alpha.third"]
+proxy_a.succeed("cp /var/lib/proxy.enc /var/lib/previous.enc && echo broken > /var/lib/proxy.enc")
+proxy_a.fail("systemctl restart sops-install-secrets")
+proxy_a.succeed("mv /var/lib/previous.enc /var/lib/proxy.enc && systemctl restart sops-install-secrets")
+proxy_a.succeed("systemctl restart proxy")
+fake_admin.wait_until_succeeds(sonarr_ui, timeout=90)
+print("proxy credential recovered after invalid deployment")
+
+deliver(proxy_a, "alpha", "third")
+proxy_a.succeed("systemctl restart proxy")
+fake_admin.wait_until_succeeds(sonarr_ui, timeout=90)
+assert issue("third")["alpha.third"] == ids["alpha.third"]
+fake_client.succeed(proxy_api("proxy-tokens") + f""" | jq -e '.[] | select(.id == "{replacement_id}" and .revoked)'""")
+proxy_a.succeed("systemctl restart proxy")
+fake_admin.wait_until_succeeds(sonarr_ui, timeout=90)
+fake_lanhost.succeed(beta_lan)
+print("proxy credential rotated and reconnected after old token revocation")
+
+fake_client.succeed(f"{private_tf} destroy -auto-approve -input=false -no-color")
+print("private inventory destroyed")
+
 # Simulate losing the WAN at home. No existing proxy connection or cached
 # in-memory mapping may carry the request across the restart.
 fake_tv.succeed(tv_stream)
@@ -357,9 +426,14 @@ for guest in [proxy_a, fake_poenttoe]:
     guest.succeed("ip link set eth1 down")
     guest.fail("ip route get 192.0.2.63")
 proxy_a.succeed("getent ahostsv4 netbird.kalski.xyz | grep -F '10.1.1.60 '")
-proxy_a.succeed("systemctl restart proxy")
+proxy_a.succeed("systemctl stop proxy && rm /run/secrets/netbird-proxy && systemctl restart sops-install-secrets")
+proxy_a.succeed("test -s /run/secrets/netbird-proxy && systemctl start proxy")
 fake_tv.wait_until_succeeds(tv_stream, timeout=45)
 fake_lanhost.succeed(alpha_lan)
 assert status_code(fake_lanhost, request + " -H 'X-Lab: wrong'") == "401"
 print(fake_tv.succeed(player + " tv"))
 print("home primary restored the cold LAN route with WAN disconnected")
+# The issuing client reaches management through the simulated WAN.
+fake_poenttoe.succeed("ip link set eth1 up")
+fake_client.wait_until_succeeds(proxy_api("clusters"), timeout=60)
+fake_client.succeed(f"{tokens_tf} destroy -auto-approve -input=false -no-color")

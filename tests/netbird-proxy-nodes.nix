@@ -1,5 +1,10 @@
-{ pkgs, httpService }:
+{
+  pkgs,
+  httpService,
+  sopsModule,
+}:
 let
+  inventory = builtins.fromJSON (builtins.readFile ../inventory/services.json);
   labPython = pkgs.python3.withPackages (ps: [
     ps.aiohttp
     ps.requests
@@ -26,7 +31,21 @@ let
     EOF
   '';
   proxy = name: suffix: {
-    imports = [ (acmeFixtures + "/client") ];
+    imports = [
+      (acmeFixtures + "/client")
+      sopsModule
+      ../modules/netbird-proxy-credential.nix
+    ];
+    # The lab issues its first ciphertext after Management boots.
+    sops = {
+      useSystemdActivation = true;
+      validateSopsFiles = false;
+      age.sshKeyFile = "/var/lib/lab-host";
+      age.sshKeyPaths = [ ];
+      gnupg.sshKeyPaths = [ ];
+      secrets.netbird-proxy.sopsFile = "/var/lib/proxy.enc";
+    };
+    systemd.services.sops-install-secrets.unitConfig.ConditionPathExists = "/var/lib/proxy.enc";
     security.acme.certs."${name}.example.test" = {
       domain = "*.${name}.example.test";
       dnsProvider = "exec";
@@ -110,7 +129,6 @@ let
         SSL_CERT_FILE = "/run/management.crt";
       };
       serviceConfig = {
-        EnvironmentFile = "/run/proxy.env";
         ExecStart = "${pkgs.netbird-proxy}/bin/netbird-proxy";
         WorkingDirectory = "/run";
       };
@@ -149,6 +167,19 @@ in
   };
   fake_admin.environment.etc."player".text = player;
   fake_tv.environment.etc."player".text = player;
+  fake_client.environment.systemPackages = [
+    pkgs.age
+    pkgs.sops
+    pkgs.just
+  ];
+  fake_client.environment.etc = {
+    "tokens/proxy.just".source = ../infra/netbird/proxy.just;
+    "tokens/proxy-tokens".source = ../infra/netbird/proxy-tokens;
+    "tokens/lab.tf".source = ./netbird-tokens.tf;
+    "inventory/services.json".source = ../inventory/services.json;
+    "lab-services/private-services".source = ../infra/netbird/private-services;
+    "lab-services/lab.tf".source = ./netbird-private.tf;
+  };
   fake_admin.environment.systemPackages = [ pkgs.openssl ];
   fake_lanhost.networking.hosts."10.1.1.61" = [ "shared.alpha.example.test" ];
   fake_lanhost.environment.etc."lab-client".text = "${fixture} applications";
@@ -207,6 +238,7 @@ in
       enable = true;
       openFirewall = false;
       settings.server.bindaddress = "10.1.1.61";
+      settings.server.port = inventory.sonarr.port;
     };
     services.jellyfin = {
       enable = true;

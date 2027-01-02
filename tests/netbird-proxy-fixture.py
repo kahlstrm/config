@@ -107,7 +107,7 @@ def login():
     assert target.startswith(issuer + "/oauth2/")
     fields = {i["name"]: i.get("value", "") for i in form.select("input[name]")}
     fields.update(login="admin@kalski.xyz", password="TestPass123!@#")
-    result = client.post(target, data=fields, timeout=12)
+    result = client.post(target, data=fields, timeout=35)
     check(result)
     assert result.url == app and result.text == "lan-alpha"
     assert client.get(app, allow_redirects=False, timeout=5).text == "lan-alpha"

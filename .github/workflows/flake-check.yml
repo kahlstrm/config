@@ -12,6 +12,8 @@ on:
       - config/**
       - secrets/**
       - tests/**
+      - inventory/services.json
+      - infra/netbird/private-services/**
       - infra/local-kubernetes/apps/agent-debug/**
       - .github/workflows/flake-check.yml
       - .github/actions/secrets-repo/**
@@ -28,6 +30,8 @@ on:
       - config/**
       - secrets/**
       - tests/**
+      - inventory/services.json
+      - infra/netbird/private-services/**
       - infra/local-kubernetes/apps/agent-debug/**
       - .github/workflows/flake-check.yml
       - .github/actions/secrets-repo/**

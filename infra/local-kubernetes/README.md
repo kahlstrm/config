@@ -82,8 +82,8 @@ as `<secret-name>.sops.yaml` and listed in the kustomization. The `platform` and
 `apps` layers decrypt them with the cluster's age key, which the `sops-age`
 ExternalSecret provides. The repository's [.sops.yaml](../../.sops.yaml) encrypts
 to the offline recovery key and the cluster key, both in
-[lib/ssh-keys.nix](../../lib/ssh-keys.nix); after changing them, run
-`just sops-config`.
+[lib/ssh-keys.nix](../../lib/ssh-keys.nix). Edit the JSON in `.sops.yaml` directly
+and run `just sops-config` to validate it without rewriting it.
 
 Write a Secret whole, with only public keys, instead of decrypting it to change
 one value. Files written before the recovery key replaced the administrator

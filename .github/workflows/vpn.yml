@@ -8,6 +8,8 @@ on:
       - modules/netbird-server/**
       - modules/netbird-client/**
       - infra/netbird/**
+      - tests/netbird-provision.nix
+      - .sops.yaml
       - tests/vpn-layer1-relay.nix
       - tests/vpn-layer2-netbird.nix
       - .github/workflows/vpn.yml
@@ -20,6 +22,8 @@ on:
       - modules/netbird-server/**
       - modules/netbird-client/**
       - infra/netbird/**
+      - tests/netbird-provision.nix
+      - .sops.yaml
       - tests/vpn-layer1-relay.nix
       - tests/vpn-layer2-netbird.nix
       - .github/workflows/vpn.yml
@@ -44,5 +48,7 @@ jobs:
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
+      - name: Check proxy token provisioning with disposable keys
+        run: nix build .#checks.x86_64-linux.netbird-provision --no-link -L
       - name: Run Layer 2 NetBird control-plane VM test
         run: nix build .#checks.x86_64-linux.vpn-layer2-netbird --no-link -L

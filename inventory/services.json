@@ -1,0 +1,10 @@
+{
+  "sonarr": {
+    "host": "zima",
+    "port": 8989,
+    "access": {
+      "auth": "netbird",
+      "groups": ["sonarr"]
+    }
+  }
+}

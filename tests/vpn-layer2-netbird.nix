@@ -9,13 +9,18 @@
 {
   pkgs,
   proxyLab ? false,
+  sopsModule ? null,
 }:
 let
-  netbirdProvider = pkgs.fetchzip {
-    url = "https://github.com/netbirdio/terraform-provider-netbird/releases/download/v0.0.11/terraform-provider-netbird_0.0.11_linux_amd64.zip";
-    hash = "sha256-WXSO1CRgw8un2f1rHjAoNAtvKqJ0tQRZAN3OyTzLfa4=";
-    stripRoot = false;
-  };
+  netbirdProvider =
+    if proxyLab then
+      "${pkgs.callPackage ./netbird-provider.nix { }}/bin"
+    else
+      pkgs.fetchzip {
+        url = "https://github.com/netbirdio/terraform-provider-netbird/releases/download/v0.0.11/terraform-provider-netbird_0.0.11_linux_amd64.zip";
+        hash = "sha256-WXSO1CRgw8un2f1rHjAoNAtvKqJ0tQRZAN3OyTzLfa4=";
+        stripRoot = false;
+      };
 
   # Bundle only the NetBird IaC files (excluding GCS backend & GCP Secret Manager) so
   # Terraform applies the real production HCL verbatim against the test poenttoe VM.
@@ -255,7 +260,7 @@ pkgs.testers.runNixOSTest {
   name = if proxyLab then "vpn-netbird-proxy" else "vpn-layer2-netbird";
 
   imports = pkgs.lib.optional proxyLab {
-    nodes = import ./netbird-proxy-nodes.nix { inherit pkgs httpService; };
+    nodes = import ./netbird-proxy-nodes.nix { inherit pkgs httpService sopsModule; };
     testScript = pkgs.lib.mkAfter (builtins.readFile ./netbird-proxy.py);
   };
   nodes = {

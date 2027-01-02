@@ -2,6 +2,7 @@
 help:
     #!/usr/bin/env bash
     echo "Secret Management Commands:"
+    echo "  just netbird-proxy-env ROOT HOST SLOT PRIVATE_CHECKOUT - Encrypt one issued proxy credential"
     echo "  just edit <secret>      - View or edit a secret (skips upload if unchanged)"
     echo "  just clean [secret...]  - Clean old versions (keep latest 2; all secrets if omitted)"
     echo ""
@@ -265,6 +266,16 @@ wg-breakglass mode="raw":
         printf '%s\n' "$CONF"
     fi
 
-# Regenerate the repository's .sops.yaml from lib/ssh-keys.nix
+# Check the JSON creation rule and recipients without rewriting .sops.yaml
 sops-config:
-    cd {{justfile_directory()}}/.. && nix eval --json --file lib/sops-config.nix | jq . > .sops.yaml
+    nix eval --file ../tests/sops-config.nix
+
+# Encrypt an issued registration from the caller's Terraform root into the private checkout.
+netbird-proxy-env $root $host $slot $secrets:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    keys=$(nix eval --json --file ../lib/ssh-keys.nix)
+    recipe="$PWD/netbird/proxy.just"
+    destination=$(realpath -e "$secrets")
+    cd "$root"
+    just -f "$recipe" encrypt "$host" "$slot" "$destination" "$keys"
