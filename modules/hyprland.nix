@@ -251,6 +251,8 @@ in
               enabled = true;
               speed = 2.5;
             };
+            launcher.layout = "simple";
+            launcher.categories = false;
             launcher.dmenu.entry.actions = {
               label = "Actions";
               prefix = "actions";
