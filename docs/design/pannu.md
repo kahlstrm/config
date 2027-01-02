@@ -4,6 +4,7 @@ Storage maintenance for Pannu's system Docker daemon, the T3 host, and Sunshine 
 
 ## Decisions
 
+- **Use Jovian’s Steam launchers.** Install Jovian’s existing launcher for the gaming user so Gamescope can open links through `steam-http-loader` and register Steam URI handlers. Keep the NixOS Steam module disabled to avoid a second pair of runtimes. Provide 32-bit PipeWire ALSA support and local game transfer rules explicitly.
 - **Disable InputPlumber on this desktop.** Steam Input and Sunshine handle controller input here. Disabling InputPlumber also removes SteamOS Manager’s automatic conversion of composite devices into virtual Steam Deck controllers. Revisit this override if a controller needs device aggregation or Steam Deck emulation.
 - **Keep Docker, Node, pnpm and agent tools on the host.** Use project shells for compilers and language servers. The host omits the cloud CLI bundle. Guest environments and services select their own tools.
 - **Prune dangling images weekly.** The persistent `docker-image-prune` timer catches up after downtime. Docker measures the 30 days from image creation, so an older image can qualify as soon as it loses its tag and its last container reference. We use `docker image prune` to preserve tagged images, stopped containers, volumes and networks. NixOS's Docker auto-prune runs the broader `docker system prune`.

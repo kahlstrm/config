@@ -197,6 +197,15 @@ assert
   ]);
 assert dockerEnabled pannu;
 assert pannu.jovian.steam.enable && pannu.services.sunshine.enable;
+assert pannu.hardware.steam-hardware.enable;
+# Gamescope’s HTTP handler resolves steam on the gaming user’s PATH.
+assert lib.any (pkg: lib.getName pkg == "steam") pannu.users.users.steam-machine.packages;
+assert lib.elem 27036 pannu.networking.firewall.allowedUDPPorts;
+assert lib.elem 27040 pannu.networking.firewall.allowedTCPPorts;
+assert
+  !(lib.any (
+    pkg: lib.getName pkg == "steam" || lib.getName pkg == "steam-run"
+  ) pannu.environment.systemPackages);
 assert pannu.hardware.graphics.enable32Bit && pannu.services.pipewire.alsa.support32Bit;
 assert !(pannu.systemd.services ? inputplumber);
 assert lib.all

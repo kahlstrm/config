@@ -86,6 +86,8 @@ in
   users.groups."steam-machine" = { };
   users.users."steam-machine" = {
     isNormalUser = true;
+    # steam-http-loader resolves steam on PATH. Reuse the Gamescope launcher.
+    packages = [ pkgs.jovianPackages.steam ];
     extraGroups = [
       "audio"
       "networkmanager"
@@ -150,7 +152,11 @@ in
     };
   };
 
-  programs.steam.localNetworkGameTransfers.openFirewall = true;
+  # Jovian launches its own Steam. Keep 32-bit audio and LAN game transfers.
+  programs.steam.enable = false;
+  services.pipewire.alsa.support32Bit = true;
+  networking.firewall.allowedUDPPorts = [ 27036 ];
+  networking.firewall.allowedTCPPorts = [ 27040 ];
 
   # Gamescope has no desktop notification service; Sunshine can block its RTSP
   # worker on tray notifications: https://github.com/LizardByte/Sunshine/issues/4031

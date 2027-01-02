@@ -6,7 +6,7 @@ Tiling desktop architecture, cross-platform window-management parity, and config
 
 - **Keep Chrome and Slack host-specific on Linux.** Install both on `frame-work` only. Brave and Chrome use the Chromium Entra integration there. Leave Firefox out of the managed browser set.
 - **Use the cached locale archive on graphical NixOS hosts.** `i18n.extraLocales = "all"` reuses the prebuilt archive without changing the English interface or Finnish regional settings. This also keeps local locale compilation out of the graphical login VM.
-- **Match workstation audio compatibility to graphics support.** Kiuas and Framework use 64-bit graphics and audio by default. Leave 32-bit graphics and ALSA support to the NixOS Steam module on local gaming hosts such as `pannu`.
+- **Match workstation audio compatibility to graphics support.** Kiuas and Framework use 64-bit graphics and audio by default. On [Pannu](pannu.md), Jovian enables 32-bit graphics and the Steam machine module enables 32-bit ALSA.
 - **Leave printing disabled on NixOS workstations.** Neither workstation needs a local print queue or automatic printer discovery. Enable CUPS per host if needed.
 - **Keep Speech Dispatcher disabled by default.** NixOS hosts and the graphical login VM share `modules/nixos/base.nix` so both omit the unused speech service and its voice data.
 - **Share Adwaita across Hyprland sessions.** The greeter and Home Manager use the same cursor theme. Home Manager sets both cursor sizes from one logical size of 24, and Hyprland applies each display’s scale.
