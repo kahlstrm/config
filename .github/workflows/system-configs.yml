@@ -74,7 +74,8 @@ jobs:
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Check non-agent system configs
-        run: nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L
+        run: |
+          nix build .#checks.x86_64-linux.system-configs .#checks.x86_64-linux.zsh-startup .#checks.x86_64-linux.wallpaper-cycle .#checks.x86_64-linux.neovim-startup --no-link -L --json > "$RUNNER_TEMP/checks.json"
       - name: Check Noctalia override warnings
         run: nix build .#checks.x86_64-linux.noctalia-overrides --no-link -L
       - name: Check battery and AC idle behavior
@@ -83,7 +84,8 @@ jobs:
         if: github.event_name == 'push'
         run: |
           i=0
-          nix-store --query --requisites "$(nix eval --raw .#checks.x86_64-linux.system-configs.drvPath)" |
+          drv=$(jq -er '.[] | .drvPath | select(endswith("-system-configs-contracts.drv"))' "$RUNNER_TEMP/checks.json")
+          nix-store --query --requisites "$drv" |
             grep -E -- '-t3code-(unwrapped|resource-monitor)-[0-9][^/]*\.drv$' |
             grep -vE -- '-vendor(-staging)?\.drv$' |
             while read -r drv; do

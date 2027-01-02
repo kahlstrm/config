@@ -260,6 +260,11 @@ pkgs.runCommand "system-configs-contracts" { nativeBuildInputs = [ pkgs.jq ]; } 
     exit 1
   fi
 
+  # Share the dependency tree without mirroring every file into the desktop wrapper.
+  test ${t3Desktop}/libexec -ef ${t3code.unwrapped}/libexec
+  test -f ${t3Desktop}/share/applications/t3code.desktop
+  HOME=$TMPDIR ${t3Desktop}/bin/t3 --version
+
   # html_preview: T3 cannot run the browser it downloads on NixOS, so each wrapper supplies one that renders.
   for program in ${t3Desktop}/bin/*; do
     browser=$(${pkgs.binutils}/bin/strings "$program" | sed -n "s/^ *--set-default 'T3CODE_PREVIEW_BROWSER_PATH' '\\(.*\\)'$/\\1/p" | grep -m1 .) || { echo "$program sets no preview browser" >&2; exit 1; }

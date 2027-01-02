@@ -6,7 +6,7 @@
   fetchFromGitHub,
   applyPatches,
   playwright-driver,
-  symlinkJoin,
+  runCommand,
   makeBinaryWrapper,
   ps ? null,
   darwin ? null,
@@ -136,15 +136,24 @@ bumped.overrideAttrs (old: {
     // lib.optionalAttrs isLinux {
       # The unwrapped desktop app that Linux GUI machines install, plus the preview
       # browser its server child inherits.
-      desktop = symlinkJoin {
-        name = "t3code-desktop-${bumped.version}";
-        paths = [ bumped.unwrapped ];
-        nativeBuildInputs = [ makeBinaryWrapper ];
-        postBuild = ''
-          for program in "$out/bin"/*; do
-            wrapProgram "$program" --set-default T3CODE_PREVIEW_BROWSER_PATH ${previewBrowser}
-          done
-        '';
-      };
+      desktop =
+        runCommand "t3code-desktop-${bumped.version}"
+          {
+            nativeBuildInputs = [ makeBinaryWrapper ];
+          }
+          ''
+            # Only bin needs individual links for wrapProgram.
+            mkdir -p "$out/bin"
+            shopt -s dotglob
+            for entry in ${bumped.unwrapped}/*; do
+              if [[ $entry != */bin ]]; then
+                ln -s "$entry" "$out/"
+              fi
+            done
+            ln -s ${bumped.unwrapped}/bin/* "$out/bin/"
+            for program in "$out/bin"/*; do
+              wrapProgram "$program" --set-default T3CODE_PREVIEW_BROWSER_PATH ${previewBrowser}
+            done
+          '';
     };
 })
